@@ -134,8 +134,8 @@ export async function POST(req: NextRequest) {
         if (verificationCheck.reason === 'ALREADY_USED') {
           return NextResponse.json(
             {
-              error: 'This WhatsApp verification code has already been used. Please request a new code.',
-              errorAr: 'تم استخدام كود واتساب هذا بالفعل. يرجى طلب كود تحقق جديد.',
+              error: 'This WhatsApp verification code has already been used. Please generate a new code and send it via WhatsApp.',
+              errorAr: 'تم استخدام كود واتساب هذا بالفعل. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
             },
             { status: 403 }
           );
@@ -143,8 +143,8 @@ export async function POST(req: NextRequest) {
         if (verificationCheck.reason === 'EXPIRED') {
           return NextResponse.json(
             {
-              error: 'Your WhatsApp verification code has expired. Please request a new code.',
-              errorAr: 'انتهت صلاحية كود واتساب. يرجى طلب كود تحقق جديد.',
+              error: 'Your WhatsApp verification code has expired. Please generate a new code and send it via WhatsApp.',
+              errorAr: 'انتهت صلاحية كود واتساب. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
             },
             { status: 403 }
           );

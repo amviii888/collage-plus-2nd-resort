@@ -31,16 +31,17 @@ export async function GET() {
     const adminApp = getFirebaseAdmin();
     if (!adminApp) {
       const fallback: PublicTeacherCatalogItem[] = REGISTERED_PROFESSORS.map((p) => ({
-        id: p.firebaseUid || p.id,
+        id: p.id || p.code,
         teacherCode: p.code,
         name: p.name,
-        title: p.title,
-        subject: p.subject,
-        specialty: p.specialty,
-        university: p.university,
-        avatarUrl: p.avatar,
-        coursesCount: 0,
-        studentsCount: 0,
+        title: p.titleEn || p.titleAr,
+        subject: p.subjectEn || p.subjectAr,
+        university: p.facultyEn || p.facultyAr,
+        avatarUrl: p.avatarUrl,
+        appIconPath: p.appIconPath,
+        themeColor: p.themeColor,
+        coursesCount: p.coursesCount || 0,
+        studentsCount: p.studentsCount || 0,
       }));
       return NextResponse.json({ teachers: fallback }, {
         headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' },

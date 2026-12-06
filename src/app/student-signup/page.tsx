@@ -594,6 +594,14 @@ export default function StudentSignupPage() {
       description: isArabic ? `تم اعتماد وتثبيت الرقم [ ${candidate} ] لحسابك وللعلامة المائية.` : `Number [ ${candidate} ] locked for your account and watermark.`,
       duration: 5000
     });
+    if (
+      !isPhoneVerified &&
+      (!verificationCode || (verificationExpiresAt > 0 && Date.now() >= verificationExpiresAt)) &&
+      !isRequestingCode &&
+      waCooldownSeconds === 0
+    ) {
+      void handleRequestVerificationCode({ phoneOverride: candidate, silentToast: true });
+    }
     return true;
   };
 
@@ -654,16 +662,23 @@ export default function StudentSignupPage() {
     }
   }, [verificationCode, firestore, isPhoneVerified, isArabic, phoneInput, lockedPhone, toast]);
 
-  const handleRequestVerificationCode = async () => {
-    const candidatePhone = (lockedPhone || phoneInput || '').trim();
+  const handleRequestVerificationCode = async (options?: {
+    phoneOverride?: string;
+    openWhatsapp?: boolean;
+    silentToast?: boolean;
+  }) => {
+    const candidatePhone = (options?.phoneOverride || lockedPhone || phoneInput || '').trim();
     const cleanDigits = candidatePhone.replace(/[^\d+]/g, '');
     if (cleanDigits.length < 10) {
+      if (typeof document !== 'undefined') {
+        document.getElementById('phone')?.focus();
+      }
       toast({
         variant: 'destructive',
-        title: isArabic ? 'رقم الهاتف غير مكتمل' : 'Incomplete Phone Number',
+        title: isArabic ? 'أدخل رقم هاتفك أولاً' : 'Enter Your Phone Number First',
         description: isArabic
-          ? 'يرجى كتابة رقم هاتفك المكون من 11 رقماً أولاً قبل طلب كود واتساب.'
-          : 'Please enter your 11-digit phone number before requesting a WhatsApp code.',
+          ? 'يرجى كتابة رقم هاتفك المكون من 11 رقماً أعلاه ثم إرسال كود التفعيل عبر واتساب.'
+          : 'Please enter your 11-digit phone number above, then send your code via WhatsApp.',
       });
       return;
     }
@@ -680,7 +695,14 @@ export default function StudentSignupPage() {
     }
 
     if (!isPhoneLocked) {
-      handleLockPhone(candidatePhone);
+      setIsPhoneLocked(true);
+      setLockedPhone(candidatePhone);
+      setVerifiedPhoneNumber(candidatePhone);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('student_phone', candidatePhone);
+        localStorage.setItem('last_entered_phone', candidatePhone);
+        localStorage.setItem('verified_student_phone', candidatePhone);
+      }
     }
 
     setIsRequestingCode(true);
@@ -718,7 +740,7 @@ export default function StudentSignupPage() {
       if (!res.ok || !data.verificationCode) {
         toast({
           variant: 'destructive',
-          title: isArabic ? 'تعذر إنشاء الكود' : 'Could Not Generate Code',
+          title: isArabic ? 'تعذر تجهيز الكود' : 'Could Not Prepare Code',
           description:
             (isArabic ? data.errorAr || data.error : data.error) ||
             (isArabic ? 'حاول مرة أخرى.' : 'Please try again.'),
@@ -728,12 +750,13 @@ export default function StudentSignupPage() {
 
       const newCode = String(data.verificationCode);
       const expMs = data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 15 * 60 * 1000;
+      const activeBot = data.botPhone ? String(data.botPhone) : botPhone;
       setVerificationCode(newCode);
       setVerificationExpiresAt(expMs);
       setIsPhoneVerified(false);
       setVerifiedPhoneNumber('');
       if (data.botPhone) {
-        setBotPhone(String(data.botPhone));
+        setBotPhone(activeBot);
       }
       if (typeof data.remaining === 'number') {
         setWaRemaining(data.remaining);
@@ -749,19 +772,30 @@ export default function StudentSignupPage() {
         verifiedPhoneNumber: '',
       });
 
-      toast({
-        title: isArabic ? 'كود واتساب جاهز' : 'WhatsApp Code Ready',
-        description: isArabic
-          ? `تم إنشاء الكود: VERIFY-${newCode}. اضغط على زر واتساب أدناه لإرساله.`
-          : `Generated code: VERIFY-${newCode}. Tap the WhatsApp button below to send it.`,
-      });
+      if (options?.openWhatsapp && typeof document !== 'undefined') {
+        const waUrl = `https://wa.me/${activeBot.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${newCode}`)}`;
+        const link = document.createElement('a');
+        link.href = waUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } else if (!options?.silentToast) {
+        toast({
+          title: isArabic ? 'الكود جاهز للإرسال' : 'Code Ready to Send',
+          description: isArabic
+            ? `أرسل الرسالة VERIFY-${newCode} عبر زر واتساب أدناه لتأكيد رقمك.`
+            : `Send VERIFY-${newCode} via the WhatsApp button below to verify your number.`,
+        });
+      }
     } catch {
       toast({
         variant: 'destructive',
         title: isArabic ? 'خطأ في الاتصال' : 'Network Error',
         description: isArabic
-          ? 'تعذر الاتصال بالخادم لإنشاء كود التحقق.'
-          : 'Could not reach the server to issue a verification code.',
+          ? 'تعذر الاتصال بالخادم لتجهيز كود واتساب.'
+          : 'Could not reach the server to prepare your WhatsApp verification code.',
       });
     } finally {
       setIsRequestingCode(false);
@@ -1469,7 +1503,7 @@ export default function StudentSignupPage() {
                       {verificationCode && (
                         <button
                           type="button"
-                          onClick={handleRequestVerificationCode}
+                          onClick={() => handleRequestVerificationCode()}
                           disabled={isRequestingCode || waCooldownSeconds > 0}
                           className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
                           title={isArabic ? 'توليد كود جديد (الحد الأقصى 2 في الساعة)' : 'Generate new code (max 2/hour)'}
@@ -1484,10 +1518,10 @@ export default function StudentSignupPage() {
                       {verificationCode
                         ? (isArabic
                             ? 'أرسل كود التفعيل في رسالة إلى رقم البوت على واتساب. بمجرد الإرسال سيتفعل حسابك تلقائياً وبشكل فوري!'
-                            : 'Send the verification code via WhatsApp to verify your number immediately.')
+                            : 'Send the verification code via WhatsApp to our bot to verify your number immediately.')
                         : (isArabic
-                            ? 'أدخل رقم هاتفك أعلاه ثم اضغط للحصول على كود التحقق عبر واتساب (الحد الأقصى: مرتان في الساعة).'
-                            : 'Enter your phone number above, then request your WhatsApp verification code (limit: 2 per hour).')}
+                            ? 'أدخل رقم هاتفك أعلاه ثم اضغط لإرسال كود التفعيل (VERIFY) عبر واتساب إلى رقم البوت (الحد الأقصى: مرتان في الساعة).'
+                            : 'Enter your phone number above, then send your VERIFY code to our WhatsApp bot (limit: 2 per hour).')}
                     </p>
                   </div>
 
@@ -1498,7 +1532,7 @@ export default function StudentSignupPage() {
                       <span>
                         {isArabic
                           ? `تم الوصول للحد الأقصى للتحقق عبر واتساب (2/ساعة). يمكنك المحاولة بعد ${formatCooldown(waCooldownSeconds)}.`
-                          : `WhatsApp verification limit reached (2/hour). You can request a new code in ${formatCooldown(waCooldownSeconds)}.`}
+                          : `WhatsApp verification limit reached (2/hour). Try again in ${formatCooldown(waCooldownSeconds)}.`}
                       </span>
                     </div>
                   )}
@@ -1507,23 +1541,26 @@ export default function StudentSignupPage() {
                     <div className="space-y-2">
                       <Button
                         type="button"
-                        onClick={handleRequestVerificationCode}
+                        onClick={() => handleRequestVerificationCode({ openWhatsapp: true })}
                         disabled={isRequestingCode || waCooldownSeconds > 0}
-                        className="w-full h-11 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2"
+                        className="w-full h-11 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
                       >
                         {isRequestingCode ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
-                          <MessageCircle className="w-4 h-4" />
+                          <MessageCircle className="w-4 h-4 fill-white" />
                         )}
                         <span>
                           {isRequestingCode
-                            ? (isArabic ? 'جاري إصدار كود واتساب...' : 'Generating WhatsApp Code...')
-                            : (isArabic ? 'الحصول على كود التحقق عبر واتساب' : 'Get WhatsApp Verification Code')}
+                            ? (isArabic ? 'جاري تجهيز كود واتساب...' : 'Opening WhatsApp...')
+                            : (isArabic ? '📱 إرسال كود التفعيل عبر واتساب بنقرة واحدة' : '📱 Send Code via WhatsApp (1-Click)')}
                         </span>
+                        {!isRequestingCode && <ExternalLink className="w-3.5 h-3.5 opacity-80" />}
                       </Button>
                       <p className="text-[10px] text-center text-slate-400">
-                        {isArabic ? 'حماية ضد الإزعاج: متاح محاولتان فقط كل ساعة لكل مستخدم.' : 'Anti-spam protection: limited to 2 verification requests per hour.'}
+                        {isArabic
+                          ? 'أنت من يرسل الكود إلى البوت على واتساب • الحد الأقصى: مرتان كل ساعة.'
+                          : 'You send the VERIFY code to our WhatsApp bot • Limited to 2 attempts per hour.'}
                       </p>
                     </div>
                   ) : (
