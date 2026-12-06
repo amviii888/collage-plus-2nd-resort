@@ -348,6 +348,7 @@ export default function StudentSignupPage() {
   const [tempBotPhone, setTempBotPhone] = useState<string>('201201921424');
   const [showQrCode, setShowQrCode] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [copiedBotPhone, setCopiedBotPhone] = useState<boolean>(false);
   const [honeypot, setHoneypot] = useState<string>('');
   const [isRequestingCode, setIsRequestingCode] = useState<boolean>(false);
   const [verificationExpiresAt, setVerificationExpiresAt] = useState<number>(0);
@@ -405,9 +406,21 @@ export default function StudentSignupPage() {
     setTempBotPhone(activeBotPhone);
     localStorage.setItem('mol5saty_bot_phone', activeBotPhone);
 
-    // 2. Restore Full Form Draft
+    // 2. Restore Full Form Draft & ensure a 6-digit verification code is immediately ready to copy or send
+    const generateRandomSixDigits = () => {
+      try {
+        if (window.crypto?.getRandomValues) {
+          const arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          return String(100000 + (arr[0] % 900000));
+        }
+      } catch {}
+      return String(Math.floor(100000 + Math.random() * 900000));
+    };
+
     try {
       const rawDraft = localStorage.getItem('mol5saty_signup_form_draft') || sessionStorage.getItem('mol5saty_signup_form_draft');
+      let restoredValidCode = false;
       if (rawDraft) {
         const d = JSON.parse(rawDraft);
         if (d.name) setNameInput(d.name);
@@ -422,6 +435,7 @@ export default function StudentSignupPage() {
         if (d.verificationCode && (!d.verificationExpiresAt || Date.now() < d.verificationExpiresAt)) {
           setVerificationCode(d.verificationCode);
           if (d.verificationExpiresAt) setVerificationExpiresAt(d.verificationExpiresAt);
+          restoredValidCode = true;
         }
         if (d.university) setUniversity(d.university);
         if (d.customUniversity) setCustomUniversity(d.customUniversity);
@@ -444,6 +458,12 @@ export default function StudentSignupPage() {
           setLockedPhone(storedDirectPhone);
           setIsPhoneLocked(true);
         }
+      }
+
+      if (!restoredValidCode) {
+        const freshCode = generateRandomSixDigits();
+        setVerificationCode(freshCode);
+        setVerificationExpiresAt(Date.now() + 15 * 60 * 1000);
       }
 
       // Restore UI cooldown hints (true limits are always enforced server-side)
@@ -810,6 +830,17 @@ export default function StudentSignupPage() {
     toast({
       title: isArabic ? 'تم نسخ كود التفعيل' : 'Code Copied',
       description: text
+    });
+  };
+
+  const handleCopyBotPhone = () => {
+    const formatted = `+${botPhone.replace(/[^\d]/g, '')}`;
+    navigator.clipboard.writeText(formatted);
+    setCopiedBotPhone(true);
+    setTimeout(() => setCopiedBotPhone(false), 2500);
+    toast({
+      title: isArabic ? 'تم نسخ رقم واتساب البوت' : 'WhatsApp Number Copied',
+      description: formatted
     });
   };
 
@@ -1537,83 +1568,81 @@ export default function StudentSignupPage() {
                     </div>
                   )}
 
-                  {!verificationCode ? (
-                    <div className="space-y-2">
-                      <Button
-                        type="button"
-                        onClick={() => handleRequestVerificationCode({ openWhatsapp: true })}
-                        disabled={isRequestingCode || waCooldownSeconds > 0}
-                        className="w-full h-11 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        {isRequestingCode ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <MessageCircle className="w-4 h-4 fill-white" />
-                        )}
-                        <span>
-                          {isRequestingCode
-                            ? (isArabic ? 'جاري تجهيز كود واتساب...' : 'Opening WhatsApp...')
-                            : (isArabic ? '📱 إرسال كود التفعيل عبر واتساب بنقرة واحدة' : '📱 Send Code via WhatsApp (1-Click)')}
-                        </span>
-                        {!isRequestingCode && <ExternalLink className="w-3.5 h-3.5 opacity-80" />}
-                      </Button>
-                      <p className="text-[10px] text-center text-slate-400">
-                        {isArabic
-                          ? 'أنت من يرسل الكود إلى البوت على واتساب • الحد الأقصى: مرتان كل ساعة.'
-                          : 'You send the VERIFY code to our WhatsApp bot • Limited to 2 attempts per hour.'}
-                      </p>
-                    </div>
-                  ) : (
+                  {verificationCode && (() => {
+                    const cleanBot = botPhone.replace(/[^\d]/g, '') || '201201921424';
+                    const verifyMsg = `VERIFY-${verificationCode}`;
+                    const encodedVerifyMsg = encodeURIComponent(verifyMsg);
+                    const apiWaUrl = `https://api.whatsapp.com/send?phone=${cleanBot}&text=${encodedVerifyMsg}`;
+                    const webWaUrl = `https://web.whatsapp.com/send?phone=${cleanBot}&text=${encodedVerifyMsg}`;
+                    const waMeUrl = `https://wa.me/${cleanBot}?text=${encodedVerifyMsg}`;
+
+                    return (
                     <>
-                      {/* Verification Code Box */}
-                      <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      {/* Verification Code Box (Always Visible & Copyable) */}
+                      <div className="flex items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0">
                             {isArabic ? 'كود التحقق:' : 'Code:'}
                           </span>
-                          <code className="px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-sm tracking-wider">
-                            VERIFY-{verificationCode}
+                          <code className="px-2.5 py-1 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-sm tracking-wider select-all">
+                            {verifyMsg}
                           </code>
                         </div>
 
                         <button
                           type="button"
                           onClick={handleCopyCode}
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                          className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
                         >
                           {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
-                          <span>{copiedCode ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ' : 'Copy')}</span>
+                          <span>{copiedCode ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ الكود' : 'Copy Code')}</span>
+                        </button>
+                      </div>
+
+                      {/* Bot Phone Number Box (Copyable for PC / Manual WhatsApp) */}
+                      <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/80 rounded-xl px-2.5 py-2 border border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center gap-2 text-xs min-w-0">
+                          <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                            {isArabic ? 'أرسل الكود إلى رقم واتساب:' : 'Send to WhatsApp #:'}
+                          </span>
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200 select-all" dir="ltr">
+                            +{cleanBot}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleCopyBotPhone}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
+                        >
+                          {copiedBotPhone ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-slate-500" />}
+                          <span>{copiedBotPhone ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ الرقم' : 'Copy Number')}</span>
                         </button>
                       </div>
 
                       {waRemaining !== null && (
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 px-1">
                           {isArabic
-                            ? `المحاولات المتبقية لواتساب خلال هذه الساعة: ${waRemaining} من 2`
-                            : `WhatsApp verification attempts left this hour: ${waRemaining} of 2`}
+                            ? `المحاولات المتبقية لتحديث الكود خلال هذه الساعة: ${waRemaining} من 2`
+                            : `New code requests left this hour: ${waRemaining} of 2`}
                         </p>
                       )}
 
-                      {/* WhatsApp Direct Action Button */}
+                      {/* Direct Synchronous WhatsApp Link (Never blocked by async popup guards) */}
                       <div className="space-y-2">
                         <a
-                          href={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
+                          href={apiWaUrl}
                           onClick={() => {
-                            // 1. Auto-lock student's entered phone
                             const curPhone = (phoneInput || '').trim();
-                            if (curPhone) {
-                              handleLockPhone(curPhone);
-                            }
-                            // 2. Explicitly persist entire form state to local and session storage
                             saveFormDraft({
                               name: nameInput,
                               age: ageInput,
                               password: passwordInput,
                               phone: curPhone,
-                              lockedPhone: curPhone,
-                              isPhoneLocked: true,
-                              verificationCode: verificationCode,
-                              verificationExpiresAt: verificationExpiresAt,
+                              lockedPhone: curPhone || lockedPhone,
+                              isPhoneLocked: Boolean(curPhone || isPhoneLocked),
+                              verificationCode,
+                              verificationExpiresAt,
                               governorate,
                               university,
                               customUniversity,
@@ -1633,20 +1662,25 @@ export default function StudentSignupPage() {
                           <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                         </a>
 
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-1 pt-1">
                           <button
                             type="button"
                             onClick={() => setShowQrCode(!showQrCode)}
                             className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <QrCode className="w-3.5 h-3.5 text-[#2563eb]" />
-                            <span>{showQrCode ? (isArabic ? 'إخفاء رمز QR' : 'Hide QR') : (isArabic ? 'مسح رمز QR من هاتف آخر' : 'Scan QR Code')}</span>
+                            <span>{showQrCode ? (isArabic ? 'إخفاء رمز QR' : 'Hide QR') : (isArabic ? 'مسح QR من الهاتف' : 'Scan QR Code')}</span>
                           </button>
 
-                          <div className="flex items-center gap-1 text-[10px]">
-                            <span>{isArabic ? 'رقم خادم التفعيل:' : 'Verification Server:'}</span>
-                            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">+{botPhone}</span>
-                          </div>
+                          <a
+                            href={webWaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-[#25d366] font-semibold flex items-center gap-1 transition-colors"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>{isArabic ? 'فتح واتساب ويب (كمبيوتر)' : 'Open WhatsApp Web (PC)'}</span>
+                          </a>
                         </div>
                       </div>
 
@@ -1658,7 +1692,7 @@ export default function StudentSignupPage() {
                           </p>
                           <div className="p-2 bg-white rounded-lg shadow-xs">
                             <QRCodeSVG
-                              value={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
+                              value={waMeUrl}
                               size={150}
                               level="M"
                             />
@@ -1666,7 +1700,8 @@ export default function StudentSignupPage() {
                         </div>
                       )}
                     </>
-                  )}
+                    );
+                  })()}
 
                   {/* Edit Bot Phone Drawer */}
                   {isEditingBotPhone && (

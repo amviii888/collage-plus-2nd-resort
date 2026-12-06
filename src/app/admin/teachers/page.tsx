@@ -255,9 +255,10 @@ export default function AdminTeacherManagementPage() {
                     snap.forEach((docSnap) => {
                         const dt = docSnap.data() as any;
                         const code = String(dt?.code || docSnap.id || '').trim().toUpperCase();
-                        if (!code || code.length < 2 || code.length > 4) return;
+                        if (!code || !/^[A-Z0-9]{2,4}$/.test(code)) return;
+                        const resolvedId = dt.id || docSnap.id;
                         saveAdminTeacherCodeMapping({
-                            id: dt.id || docSnap.id,
+                            id: resolvedId,
                             code,
                             name: dt.name || 'أستاذ المادة',
                             titleAr: dt.titleAr || '',
@@ -279,6 +280,30 @@ export default function AdminTeacherManagementPage() {
                             descriptionEn: dt.descriptionEn || '',
                             assignedThemeId: dt.assignedThemeId || 'default',
                         });
+                        // Ensure zero-PII public_teachers entry exists for signup lookup
+                        setDoc(doc(firestore, 'public_teachers', resolvedId), {
+                            id: resolvedId,
+                            code,
+                            teacherCode: code,
+                            name: dt.name || 'أستاذ المادة',
+                            titleAr: dt.titleAr || '',
+                            titleEn: dt.titleEn || '',
+                            subject: dt.subjectAr || dt.subjectEn || '',
+                            subjectAr: dt.subjectAr || '',
+                            subjectEn: dt.subjectEn || '',
+                            facultyAr: dt.facultyAr || '',
+                            facultyEn: dt.facultyEn || '',
+                            avatarUrl: normalizeImagePath(dt.avatarUrl || dt.profilePictureUrl || ''),
+                            heroImageUrl: normalizeImagePath(dt.heroImageUrl || ''),
+                            appIconPath: normalizeImagePath(dt.appIconPath || dt.avatarUrl || ''),
+                            appIconEmoji: dt.appIconEmoji || '',
+                            appNameAr: dt.appNameAr || '',
+                            appNameEn: dt.appNameEn || '',
+                            themeColor: dt.themeColor || '#2563eb',
+                            assignedThemeId: dt.assignedThemeId || 'default',
+                            coursesCount: dt.coursesCount || 0,
+                            studentsCount: dt.studentsCount || 0,
+                        }, { merge: true }).catch(() => {});
                     });
                 })
                 .catch(() => {});
@@ -287,6 +312,51 @@ export default function AdminTeacherManagementPage() {
         window.addEventListener('admin_teacher_codes_updated', loadCodes);
         return () => window.removeEventListener('admin_teacher_codes_updated', loadCodes);
     }, [firestore]);
+
+    // Ensure any already-linked teacher in teachers collection is synced to teacher_codes + public_teachers
+    useEffect(() => {
+        if (!firestore || !cloudTeachers || cloudTeachers.length === 0) return;
+        cloudTeachers.forEach((t: any) => {
+            const rawCode = String(t?.code || t?.teacherCode || '').trim().toUpperCase();
+            if (!/^[A-Z0-9]{2,4}$/.test(rawCode)) return;
+            const avatar = normalizeImagePath(t.profilePictureUrl || t.avatarUrl || t.appIconPath || '');
+            const hero = normalizeImagePath(t.heroImageUrl || '');
+            const subj = Array.isArray(t.subjects) && t.subjects[0] ? String(t.subjects[0]) : (t.subject || 'الجامعة');
+            setDoc(doc(firestore, 'teacher_codes', rawCode), {
+                id: t.id,
+                code: rawCode,
+                name: t.name || 'أستاذ المادة',
+                subjectAr: subj,
+                subjectEn: subj,
+                avatarUrl: avatar,
+                profilePictureUrl: avatar,
+                heroImageUrl: hero,
+                appIconPath: normalizeImagePath(t.appIconPath || avatar),
+                appIconEmoji: t.appIconEmoji || '',
+                appNameAr: t.appNameAr || `منصة ${t.name} [${rawCode}]`,
+                appNameEn: t.appNameEn || `${t.name} Portal [${rawCode}]`,
+                themeColor: t.themeColor || '#2563eb',
+                assignedThemeId: t.assignedThemeId || t.customTheme?.themeClass || 'default',
+            }, { merge: true }).catch(() => {});
+            setDoc(doc(firestore, 'public_teachers', t.id), {
+                id: t.id,
+                code: rawCode,
+                teacherCode: rawCode,
+                name: t.name || 'أستاذ المادة',
+                subject: subj,
+                subjectAr: subj,
+                subjectEn: subj,
+                avatarUrl: avatar,
+                heroImageUrl: hero,
+                appIconPath: normalizeImagePath(t.appIconPath || avatar),
+                appIconEmoji: t.appIconEmoji || '',
+                appNameAr: t.appNameAr || `منصة ${t.name} [${rawCode}]`,
+                appNameEn: t.appNameEn || `${t.name} Portal [${rawCode}]`,
+                themeColor: t.themeColor || '#2563eb',
+                assignedThemeId: t.assignedThemeId || t.customTheme?.themeClass || 'default',
+            }, { merge: true }).catch(() => {});
+        });
+    }, [firestore, cloudTeachers]);
 
     // Combine cloud teachers + preset professors for comprehensive management
     const allManageableTeachers = useMemo(() => {
@@ -389,8 +459,8 @@ export default function AdminTeacherManagementPage() {
         setMappingError('');
 
         const cleanCode = (mappingCode || '').trim().toUpperCase();
-        if (!cleanCode || cleanCode.length < 2 || cleanCode.length > 4) {
-            setMappingError('الكود يجب أن يتكون من 2 إلى 4 أحرف إنجليزية كبيرة حصراً (مثل VV أو VX أو PHYS أو MATH).');
+        if (!/^[A-Z0-9]{2,4}$/.test(cleanCode)) {
+            setMappingError('الكود يجب أن يتكون من 2 إلى 4 أحرف إنجليزية أو أرقام فقط (مثل VV أو VX أو PHYS أو MATH).');
             return;
         }
 

@@ -657,16 +657,13 @@ export async function resolveProfessorFromCloudOrLocal(
         // Ignore if public_teachers query fails
       }
 
-      // 3b. Signed-in direct Firestore fallback (teacher_codes / teachers)
-      const { getAuth } = await import('firebase/auth');
-      const isSignedInClient = Boolean(firestore?.app && getAuth(firestore.app)?.currentUser);
-      if (!isSignedInClient) {
-        return undefined;
-      }
+      // 3b. Direct exact-code lookup in teacher_codes (allowed pre-auth with zero PII)
+      const upperSnap = await getDoc(doc(firestore, 'teacher_codes', normalized)).catch(() => null);
+      const codeSnap = upperSnap && upperSnap.exists()
+        ? upperSnap
+        : await getDoc(doc(firestore, 'teacher_codes', normalized.toLowerCase())).catch(() => null);
 
-      // Check central teacher_codes collection
-      const codeSnap = await getDoc(doc(firestore, 'teacher_codes', normalized));
-      if (codeSnap.exists()) {
+      if (codeSnap && codeSnap.exists()) {
         const data = codeSnap.data() as any;
         const prof: ProfessorItem = {
           id: data.id || codeSnap.id,
@@ -693,6 +690,13 @@ export async function resolveProfessorFromCloudOrLocal(
         };
         saveAdminTeacherCodeMapping(prof);
         return prof;
+      }
+
+      // 3c. Signed-in direct Firestore fallback (teachers collection)
+      const { getAuth } = await import('firebase/auth');
+      const isSignedInClient = Boolean(firestore?.app && getAuth(firestore.app)?.currentUser);
+      if (!isSignedInClient) {
+        return undefined;
       }
 
       // Check teachers collection by ID / code

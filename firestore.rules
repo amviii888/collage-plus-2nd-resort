@@ -226,9 +226,11 @@ service cloud.firestore {
     // TEACHER CODES & SYNC DATA
     // ===============================================================
     match /teacher_codes/{codeId} {
-      allow get: if isSignedIn();
+      allow get: if isValidId(codeId);
       allow list: if isAdmin() || isTeacherUser();
-      allow write: if (isAdmin() || isTeacherUser()) && noPlaintextPasswordFields();
+      allow write: if (isAdmin() || isTeacherUser())
+        && noPlaintextPasswordFields()
+        && !incoming().keys().hasAny(['email', 'phoneNumber', 'password', 'passcode', 'initialPassword', 'assistantCode']);
     }
 
     match /studentSyncData/{barcodeId} {

@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
       const teachersSnap = await db.collection('teachers').limit(250).get();
       for (const d of teachersSnap.docs) {
         const dt = d.data() || {};
-        const candidates = [dt.code, dt.teacherCode, dt.assistantCode, d.id]
+        const candidates = [dt.code, dt.teacherCode, d.id]
           .filter((v): v is string => typeof v === 'string')
           .map((v) => v.trim().toUpperCase());
         if (candidates.includes(normalized)) {

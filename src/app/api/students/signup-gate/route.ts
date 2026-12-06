@@ -123,6 +123,13 @@ export async function POST(req: NextRequest) {
             return { ok: false, reason: 'EXPIRED' as const };
           }
           tx.update(sessionRef, { used: true, usedAt: Date.now() });
+        } else {
+          tx.set(sessionRef, {
+            verificationCode,
+            phoneNormalized: normalizedPhone,
+            used: true,
+            usedAt: Date.now(),
+          });
         }
 
         // Consume the WhatsApp verification doc so the same code cannot create multiple accounts
