@@ -2,40 +2,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getFirebaseAdmin } from '@/lib/firebase-admin';
 import { maskPhoneNumber, normalizePhoneNumber } from '@/lib/server-security';
+import {
+  ONE_HOUR_MS,
+  WHATSAPP_MAX_PER_HOUR,
+  buildRateLimitMessage,
+  consumeDurableRateLimit,
+  extractClientIp,
+  isSuspiciousBotUserAgent,
+} from '@/lib/rate-limit';
 
-const startRateLimitMap = new Map<string, { count: number; windowStart: number }>();
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_ATTEMPTS = 6;
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = startRateLimitMap.get(ip);
-  if (!entry || now - entry.windowStart > WINDOW_MS) {
-    startRateLimitMap.set(ip, { count: 1, windowStart: now });
-    return true;
-  }
-  if (entry.count >= MAX_ATTEMPTS) return false;
-  entry.count += 1;
-  return true;
-}
+const LOOKUP_MAX_PER_HOUR = 12;
 
 export async function POST(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip') ||
-      '127.0.0.1';
+    const ip = extractClientIp(req);
 
-    if (!checkRateLimit(ip)) {
-      return NextResponse.json(
-        { error: 'Too many password reset requests. Please try again in 15 minutes.' },
-        { status: 429 }
-      );
-    }
-
-    const ua = req.headers.get('user-agent') || '';
-    if (!ua || ua.length < 6) {
+    if (isSuspiciousBotUserAgent(req)) {
       return NextResponse.json({ error: 'Invalid request client.' }, { status: 400 });
     }
 
@@ -57,6 +40,31 @@ export async function POST(req: NextRequest) {
 
     if (!rawCode || rawCode.length < 2 || rawCode.length > 64) {
       return NextResponse.json({ error: 'Please enter a valid Student Code.' }, { status: 400 });
+    }
+
+    // Prevent student-code enumeration flooding before DB query
+    const lookupCheck = await consumeDurableRateLimit([
+      {
+        namespace: 'reset_lookup_ip',
+        identifier: ip,
+        maxRequests: LOOKUP_MAX_PER_HOUR,
+        windowMs: ONE_HOUR_MS,
+      },
+    ]);
+    if (!lookupCheck.allowed) {
+      const msg = buildRateLimitMessage('whatsapp', lookupCheck.retryAfterSeconds);
+      return NextResponse.json(
+        {
+          error: msg.error,
+          errorAr: msg.errorAr,
+          retryAfterSeconds: lookupCheck.retryAfterSeconds,
+          resetAt: lookupCheck.resetAt,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(lookupCheck.retryAfterSeconds) },
+        }
+      );
     }
 
     const adminApp = getFirebaseAdmin();
@@ -103,6 +111,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Enforce strict durable 2 WhatsApp authentications per hour (per user phone, account, and IP)
+    const waLimit = await consumeDurableRateLimit([
+      {
+        namespace: 'wa_auth_phone',
+        identifier: expectedPhoneNormalized,
+        maxRequests: WHATSAPP_MAX_PER_HOUR,
+        windowMs: ONE_HOUR_MS,
+      },
+      {
+        namespace: 'wa_auth_student',
+        identifier: studentDoc.id,
+        maxRequests: WHATSAPP_MAX_PER_HOUR,
+        windowMs: ONE_HOUR_MS,
+      },
+      {
+        namespace: 'wa_auth_ip',
+        identifier: ip,
+        maxRequests: WHATSAPP_MAX_PER_HOUR,
+        windowMs: ONE_HOUR_MS,
+      },
+    ]);
+
+    if (!waLimit.allowed) {
+      const msg = buildRateLimitMessage('whatsapp', waLimit.retryAfterSeconds);
+      return NextResponse.json(
+        {
+          error: msg.error,
+          errorAr: msg.errorAr,
+          retryAfterSeconds: waLimit.retryAfterSeconds,
+          resetAt: waLimit.resetAt,
+          remaining: 0,
+          limit: waLimit.limit,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(waLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const challengeId = crypto.randomBytes(18).toString('hex');
     const verificationCode = String(crypto.randomInt(100000, 999999));
     const expiresAtMs = Date.now() + CHALLENGE_TTL_MS;
@@ -131,6 +179,9 @@ export async function POST(req: NextRequest) {
       maskedPhone: maskPhoneNumber(rawPhone),
       botPhone,
       expiresAt: new Date(expiresAtMs).toISOString(),
+      remaining: waLimit.remaining,
+      limit: waLimit.limit,
+      resetAt: waLimit.resetAt,
     });
   } catch (error) {
     console.error('Reset password start error:', error);

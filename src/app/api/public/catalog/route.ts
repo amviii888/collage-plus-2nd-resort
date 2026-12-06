@@ -48,10 +48,27 @@ export async function GET() {
     }
 
     const db = adminApp.db();
-    const [teachersSnap, hiddenStaff] = await Promise.all([
+    const [teachersSnap, codesSnap, hiddenStaff] = await Promise.all([
       db.collection('teachers').limit(200).get(),
+      db.collection('teacher_codes').limit(200).get().catch(() => null),
       getHiddenStaffIdentifiers(),
     ]);
+
+    const codeByTeacherId = new Map<string, string>();
+    const codeByName = new Map<string, string>();
+    if (codesSnap) {
+      for (const cDoc of codesSnap.docs) {
+        const cData = cDoc.data() || {};
+        const cCode = String(cData.code || cDoc.id || '').trim().toUpperCase();
+        if (!cCode) continue;
+        if (typeof cData.id === 'string' && cData.id.trim()) {
+          codeByTeacherId.set(cData.id.trim(), cCode);
+        }
+        if (typeof cData.name === 'string' && cData.name.trim()) {
+          codeByName.set(cData.name.trim(), cCode);
+        }
+      }
+    }
 
     const hiddenEmails = new Set(hiddenStaff.emails.map((e) => e.toLowerCase()));
     const hiddenUids = new Set(hiddenStaff.uids);
@@ -87,15 +104,34 @@ export async function GET() {
               ? d.studentCount
               : 0;
 
+        const name = String(d.name || d.displayName || '').trim();
+        const resolvedCode = String(
+          d.teacherCode ||
+            d.code ||
+            codeByTeacherId.get(docSnap.id) ||
+            (name ? codeByName.get(name) : '') ||
+            ''
+        ).trim();
+
         return {
           id: docSnap.id,
-          teacherCode: String(d.teacherCode || d.code || '').trim(),
-          name: String(d.name || d.displayName || '').trim(),
+          teacherCode: resolvedCode,
+          name,
           title: typeof d.title === 'string' ? d.title : undefined,
-          subject: typeof d.subject === 'string' ? d.subject : undefined,
+          subject:
+            typeof d.subject === 'string'
+              ? d.subject
+              : Array.isArray(d.subjects) && d.subjects.length > 0
+                ? String(d.subjects[0])
+                : undefined,
           specialty: typeof d.specialty === 'string' ? d.specialty : undefined,
           university: typeof d.university === 'string' ? d.university : undefined,
-          avatarUrl: typeof d.avatarUrl === 'string' ? d.avatarUrl : undefined,
+          avatarUrl:
+            typeof d.avatarUrl === 'string' && d.avatarUrl
+              ? d.avatarUrl
+              : typeof d.profilePictureUrl === 'string' && d.profilePictureUrl
+                ? d.profilePictureUrl
+                : undefined,
           appIconPath: typeof d.appIconPath === 'string' ? d.appIconPath : undefined,
           themeColor: typeof d.themeColor === 'string' ? d.themeColor : undefined,
           gradesTaught: Array.isArray(d.gradesTaught) ? d.gradesTaught.map(String) : undefined,

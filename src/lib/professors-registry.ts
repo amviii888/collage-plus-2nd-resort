@@ -326,9 +326,11 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
   const cleanIcon = normalizeImagePath(mapping.appIconPath);
   const cleanAvatar = normalizeImagePath(mapping.avatarUrl || cleanIcon);
   const cleanHero = normalizeImagePath(mapping.heroImageUrl);
+  const cleanCode = mapping.code.trim().toUpperCase();
 
   const normalizedMapping = {
     ...mapping,
+    code: cleanCode,
     appIconPath: cleanIcon,
     avatarUrl: cleanAvatar,
     heroImageUrl: cleanHero
@@ -338,7 +340,6 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
 
   if (firestore) {
     try {
-      const cleanCode = mapping.code.trim().toUpperCase();
       const { doc, setDoc, serverTimestamp, collection, getDocs, query, where } = await import('firebase/firestore');
 
       // 1. Save to central teacher_codes collection
@@ -365,12 +366,39 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
-      // 2. Update direct teacher document if id exists
+      const resolvedTeacherId = mapping.id || `teacher_${cleanCode.toLowerCase()}`;
+
+      // 2. Sync sanitized zero-PII record to public_teachers (readable publicly on signup)
+      await setDoc(doc(firestore, 'public_teachers', resolvedTeacherId), {
+        id: resolvedTeacherId,
+        code: cleanCode,
+        teacherCode: cleanCode,
+        name: mapping.name,
+        titleAr: mapping.titleAr || '',
+        titleEn: mapping.titleEn || '',
+        subject: mapping.subjectAr || mapping.subjectEn || '',
+        subjectAr: mapping.subjectAr || '',
+        subjectEn: mapping.subjectEn || '',
+        facultyAr: mapping.facultyAr || '',
+        facultyEn: mapping.facultyEn || '',
+        avatarUrl: cleanAvatar,
+        heroImageUrl: cleanHero,
+        appIconPath: cleanIcon,
+        appIconEmoji: mapping.appIconEmoji || '',
+        appNameAr: mapping.appNameAr || '',
+        appNameEn: mapping.appNameEn || '',
+        themeColor: mapping.themeColor || '#2563eb',
+        assignedThemeId: mapping.assignedThemeId || 'default',
+        coursesCount: mapping.coursesCount || 0,
+        studentsCount: mapping.studentsCount || 0,
+        updatedAt: serverTimestamp(),
+      }, { merge: true }).catch(() => {});
+
+      // 3. Update direct teacher document if id exists (do not overwrite assistantCode)
       if (mapping.id) {
         const teacherRef = doc(firestore, 'teachers', mapping.id);
         await setDoc(teacherRef, {
           code: cleanCode,
-          assistantCode: cleanCode,
           teacherCode: cleanCode,
           profilePictureUrl: cleanAvatar,
           avatarUrl: cleanAvatar,
@@ -385,7 +413,7 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
         }, { merge: true });
       }
 
-      // 3. Find and update any matching teacher documents by name or code to ensure profile sync
+      // 4. Find and update any matching teacher documents by name to ensure profile sync
       try {
         const teachersCol = collection(firestore, 'teachers');
         const qName = query(teachersCol, where('name', '==', mapping.name));
@@ -394,6 +422,7 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
           if (d.id !== mapping.id) {
             await setDoc(doc(firestore, 'teachers', d.id), {
               code: cleanCode,
+              teacherCode: cleanCode,
               profilePictureUrl: cleanAvatar,
               avatarUrl: cleanAvatar,
               appIconPath: cleanIcon,
@@ -407,6 +436,7 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
       }
     } catch (err) {
       console.error('Failed to sync teacher code mapping to Firestore:', err);
+      throw err;
     }
   }
 }
@@ -519,9 +549,11 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
       await deleteDoc(doc(firestore, 'teacher_codes', cleanUpper)).catch(() => {});
       await deleteDoc(doc(firestore, 'teacher_codes', target)).catch(() => {});
       
-      // Delete from teachers collection
+      // Delete from public_teachers & teachers collections
+      await deleteDoc(doc(firestore, 'public_teachers', target)).catch(() => {});
       await deleteDoc(doc(firestore, 'teachers', target)).catch(() => {});
       if (cleanUpper !== target) {
+        await deleteDoc(doc(firestore, 'public_teachers', cleanUpper)).catch(() => {});
         await deleteDoc(doc(firestore, 'teachers', cleanUpper)).catch(() => {});
       }
 
@@ -543,7 +575,7 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
 }
 
 /**
- * Asynchronously resolve professor by 2-4 letter code across Firestore and local registry
+ * Asynchronously resolve professor by 2-4 letter code across local registry, public API, and Firestore
  */
 export async function resolveProfessorFromCloudOrLocal(
   code: string | null | undefined, 
@@ -557,10 +589,80 @@ export async function resolveProfessorFromCloudOrLocal(
   const localProf = findProfessorByCode(normalized);
   if (localProf) return localProf;
 
-  // 2. Check Firestore if available
+  // 2. Query public sanitized server lookup (works before sign-in on /student-signup)
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/public/resolve-professor?code=${encodeURIComponent(normalized)}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data?.found && data?.professor) {
+          const prof = data.professor as ProfessorItem;
+          saveAdminTeacherCodeMapping(prof);
+          return prof;
+        }
+      }
+    } catch {
+      // Fall through to Firestore fallbacks
+    }
+  }
+
+  // 3. Check public_teachers (readable without auth) and authenticated teacher collections in Firestore
   if (firestore) {
     try {
       const { doc, getDoc, collection, query, where, getDocs } = await import('firebase/firestore');
+
+      // 3a. Public sanitized catalog collection (readable even before sign-in)
+      try {
+        const [qPubTeacherCode, qPubCode] = await Promise.all([
+          getDocs(query(collection(firestore, 'public_teachers'), where('teacherCode', '==', normalized))),
+          getDocs(query(collection(firestore, 'public_teachers'), where('code', '==', normalized))),
+        ]);
+        const pubDoc = !qPubTeacherCode.empty
+          ? qPubTeacherCode.docs[0]
+          : !qPubCode.empty
+          ? qPubCode.docs[0]
+          : null;
+
+        if (pubDoc) {
+          const data = pubDoc.data() as any;
+          const prof: ProfessorItem = {
+            id: data.id || pubDoc.id,
+            code: normalized,
+            name: data.name || 'أستاذ المادة',
+            titleAr: data.titleAr || `أستاذ ${data.subjectAr || data.subject || ''}`,
+            titleEn: data.titleEn || `Professor of ${data.subjectEn || data.subject || ''}`,
+            subjectAr: data.subjectAr || data.subject || 'الجامعة',
+            subjectEn: data.subjectEn || data.subject || 'Faculty',
+            facultyAr: data.facultyAr || 'الجامعة والكلية',
+            facultyEn: data.facultyEn || 'Faculty & University',
+            avatarUrl: data.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400',
+            heroImageUrl: data.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
+            appIconPath: data.appIconPath || '/icons/professors/vv.svg',
+            appIconEmoji: data.appIconEmoji || '⚡',
+            appNameAr: data.appNameAr || `منصة ${data.name} [${normalized}]`,
+            appNameEn: data.appNameEn || `${data.name} Portal [${normalized}]`,
+            themeColor: data.themeColor || '#2563eb',
+            coursesCount: data.coursesCount || 3,
+            studentsCount: data.studentsCount || 100,
+            descriptionAr: data.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${data.name}.`,
+            descriptionEn: data.descriptionEn || `Official academic portal for ${data.name}.`,
+            assignedThemeId: data.assignedThemeId || 'default'
+          };
+          saveAdminTeacherCodeMapping(prof);
+          return prof;
+        }
+      } catch {
+        // Ignore if public_teachers query fails
+      }
+
+      // 3b. Signed-in direct Firestore fallback (teacher_codes / teachers)
+      const { getAuth } = await import('firebase/auth');
+      const isSignedInClient = Boolean(firestore?.app && getAuth(firestore.app)?.currentUser);
+      if (!isSignedInClient) {
+        return undefined;
+      }
 
       // Check central teacher_codes collection
       const codeSnap = await getDoc(doc(firestore, 'teacher_codes', normalized));
@@ -593,7 +695,7 @@ export async function resolveProfessorFromCloudOrLocal(
         return prof;
       }
 
-      // Check teachers collection by ID
+      // Check teachers collection by ID / code
       const directTeacherDoc = await getDoc(doc(firestore, 'teachers', normalized));
       let matchedDoc: any = directTeacherDoc.exists() ? { id: directTeacherDoc.id, data: directTeacherDoc.data() } : null;
 
@@ -606,22 +708,11 @@ export async function resolveProfessorFromCloudOrLocal(
       }
 
       if (!matchedDoc) {
-        const qAssist = query(collection(firestore, 'teachers'), where('assistantCode', '==', normalized));
-        const snap = await getDocs(qAssist);
+        const qTeacherCode = query(collection(firestore, 'teachers'), where('teacherCode', '==', normalized));
+        const snap = await getDocs(qTeacherCode);
         if (!snap.empty) {
           matchedDoc = { id: snap.docs[0].id, data: snap.docs[0].data() };
         }
-      }
-
-      if (!matchedDoc) {
-        const allSnap = await getDocs(collection(firestore, 'teachers'));
-        allSnap.forEach(d => {
-          const dt = d.data();
-          const c = (dt.code || dt.assistantCode || dt.teacherCode || '').trim().toUpperCase();
-          if (c === normalized || d.id.toUpperCase() === normalized) {
-            matchedDoc = { id: d.id, data: dt };
-          }
-        });
       }
 
       if (matchedDoc) {

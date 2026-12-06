@@ -241,16 +241,52 @@ export default function AdminTeacherManagementPage() {
         }
     }, [isUserLoading, router]);
 
-    // Load admin custom codes on mount
+    // Load admin custom codes on mount & sync from Firestore teacher_codes collection
     useEffect(() => {
         const loadCodes = () => {
             setCustomCodes(getAdminCustomTeacherCodes());
             setRefreshKey(prev => prev + 1);
         };
         loadCodes();
+
+        if (firestore) {
+            getDocs(collection(firestore, 'teacher_codes'))
+                .then((snap) => {
+                    snap.forEach((docSnap) => {
+                        const dt = docSnap.data() as any;
+                        const code = String(dt?.code || docSnap.id || '').trim().toUpperCase();
+                        if (!code || code.length < 2 || code.length > 4) return;
+                        saveAdminTeacherCodeMapping({
+                            id: dt.id || docSnap.id,
+                            code,
+                            name: dt.name || 'أستاذ المادة',
+                            titleAr: dt.titleAr || '',
+                            titleEn: dt.titleEn || '',
+                            subjectAr: dt.subjectAr || 'المادة',
+                            subjectEn: dt.subjectEn || 'Subject',
+                            facultyAr: dt.facultyAr || '',
+                            facultyEn: dt.facultyEn || '',
+                            avatarUrl: dt.avatarUrl || dt.profilePictureUrl || '',
+                            heroImageUrl: dt.heroImageUrl || '',
+                            appIconPath: dt.appIconPath || dt.avatarUrl || '',
+                            appIconEmoji: dt.appIconEmoji || '',
+                            appNameAr: dt.appNameAr || '',
+                            appNameEn: dt.appNameEn || '',
+                            themeColor: dt.themeColor || '#2563eb',
+                            coursesCount: dt.coursesCount || 0,
+                            studentsCount: dt.studentsCount || 0,
+                            descriptionAr: dt.descriptionAr || '',
+                            descriptionEn: dt.descriptionEn || '',
+                            assignedThemeId: dt.assignedThemeId || 'default',
+                        });
+                    });
+                })
+                .catch(() => {});
+        }
+
         window.addEventListener('admin_teacher_codes_updated', loadCodes);
         return () => window.removeEventListener('admin_teacher_codes_updated', loadCodes);
-    }, []);
+    }, [firestore]);
 
     // Combine cloud teachers + preset professors for comprehensive management
     const allManageableTeachers = useMemo(() => {
@@ -268,17 +304,19 @@ export default function AdminTeacherManagementPage() {
         // Add cloud registered teachers
         if (cloudTeachers) {
             cloudTeachers.forEach(t => {
-                if (isDeleted(t.id, t.name, (t as any).code || (t as any).teacherCode)) return;
-                const custom = Object.values(customCodes).find(c => c.id === t.id || c.name === t.name);
+                const cloudCode = ((t as any).code || (t as any).teacherCode || '').trim().toUpperCase();
+                if (isDeleted(t.id, t.name, cloudCode)) return;
+                const custom = Object.values(customCodes).find(c => c.id === t.id || c.name === t.name || (cloudCode && c.code === cloudCode));
                 const rawPfp = custom?.avatarUrl || custom?.appIconPath || t.profilePictureUrl || (t as any).avatarUrl || getTeacherCustomAvatar(t.id || t.name);
                 list.push({
                     id: t.id,
                     name: t.name,
                     email: t.email,
+                    code: custom?.code || cloudCode || undefined,
                     pfp: normalizeImagePath(rawPfp),
                     hero: normalizeImagePath(t.heroImageUrl),
                     subject: t.subjects?.join(', ') || 'General'
-                });
+                } as any);
             });
         }
 
@@ -383,23 +421,32 @@ export default function AdminTeacherManagementPage() {
             assignedThemeId: mappingAssignedThemeId // Store assigned theme
         };
 
-        await saveTeacherCodeMappingToCloudAndLocal(updatedItem, firestore);
-        const current = getAdminCustomTeacherCodes();
-        setCustomCodes(current);
-        setRefreshKey(prev => prev + 1);
+        try {
+            await saveTeacherCodeMappingToCloudAndLocal(updatedItem, firestore);
+            const current = getAdminCustomTeacherCodes();
+            setCustomCodes(current);
+            setRefreshKey(prev => prev + 1);
 
-        if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('app_branding_changed'));
-            window.dispatchEvent(new Event('app_icon_changed'));
-            window.dispatchEvent(new Event('connected_professors_updated'));
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('app_branding_changed'));
+                window.dispatchEvent(new Event('app_icon_changed'));
+                window.dispatchEvent(new Event('connected_professors_updated'));
+            }
+
+            toast({
+                title: 'تم ربط الكود والأيقونة بنجاح! 🎓',
+                description: `تم ربط الدكتور ${updatedItem.name} بالكود [${cleanCode}] وحفظه في السحابة ليعمل في التسجيل فوراً.`,
+            });
+
+            setIsMappingModalOpen(false);
+        } catch (err: any) {
+            setMappingError(err?.message || 'فشل حفظ الكود في قاعدة البيانات. تأكد من صلاحيات الأدمن ثم أعد المحاولة.');
+            toast({
+                variant: 'destructive',
+                title: 'فشل حفظ كود الدكتور في السحابة',
+                description: err?.message || 'لم يتم حفظ الربط في Firestore.',
+            });
         }
-
-        toast({
-            title: 'تم ربط الكود والأيقونة بنجاح! 🎓',
-            description: `تم ربط الدكتور ${updatedItem.name} بالكود [${cleanCode}] والأيقونة (${effectiveIconPath}) وحفظه في السحابة.`,
-        });
-
-        setIsMappingModalOpen(false);
     };
 
     const handleDeleteMapping = async (code: string, teacherId?: string, teacherName?: string) => {
@@ -509,6 +556,20 @@ export default function AdminTeacherManagementPage() {
                 role: 'teacher',
                 createdAt: new Date().toISOString()
             });
+
+            // Sync sanitized zero-PII record to public_teachers
+            await setDoc(doc(firestore, 'public_teachers', teacherId), {
+                id: teacherId,
+                name: data.name,
+                subject: (data.subjects && data.subjects[0]) || 'General',
+                subjectAr: (data.subjects && data.subjects[0]) || 'General',
+                avatarUrl: data.profilePictureUrl || defaultPfp,
+                heroImageUrl: data.heroImageUrl || defaultHero,
+                gradesTaught: data.gradesTaught || ['Year 1'],
+                coursesCount: 0,
+                studentsCount: 0,
+                updatedAt: new Date().toISOString(),
+            }, { merge: true }).catch(() => {});
 
             // Plaintext passwords are never stored in Firestore (managed solely by Firebase Auth).
             
@@ -736,9 +797,10 @@ export default function AdminTeacherManagementPage() {
                                     const deletedRaw = getDeletedBuiltinProfessors();
                                     const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
                                     const customMatch = Object.entries(customCodes).find(([c, val]) => val.name === tItem.name || val.id === tItem.id)?.[0];
+                                    const itemCloudCode = ((tItem as any).code || '').trim().toUpperCase() || null;
                                     const defaultFallback = (tItem.name.includes('فاروق') && !deletedUpper.includes('VV')) ? 'VV' : 
                                                            (tItem.name.includes('خليل') && !deletedUpper.includes('VX')) ? 'VX' : null;
-                                    const linkedCode = customMatch || defaultFallback;
+                                    const linkedCode = customMatch || itemCloudCode || defaultFallback;
                                     return (
                                         <div key={tItem.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                                             <div className="flex items-center gap-3">
@@ -859,13 +921,11 @@ export default function AdminTeacherManagementPage() {
                                             <Input 
                                                 value={pfpUrl} 
                                                 onChange={(e) => {
-                                                    setPfpUrl(e.target.value);
-                                                    form.setValue('profilePictureUrl', normalizeImagePath(e.target.value));
+                                                    form.setValue('profilePictureUrl', e.target.value, { shouldValidate: true });
                                                 }}
                                                 onBlur={(e) => {
                                                     const clean = normalizeImagePath(e.target.value);
-                                                    setPfpUrl(clean);
-                                                    form.setValue('profilePictureUrl', clean);
+                                                    form.setValue('profilePictureUrl', clean, { shouldValidate: true });
                                                 }}
                                                 placeholder="/professors-custom/photo.png or https://..."
                                                 className="h-10 text-xs font-mono"

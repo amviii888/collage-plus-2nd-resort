@@ -92,6 +92,32 @@
         "used": { "type": "boolean" }
       },
       "required": ["challengeId", "studentDocId", "verificationCode", "used"]
+    },
+    "RateLimitBucket": {
+      "title": "RateLimitBucket",
+      "description": "Server-only sliding-window rate limit counter (Admin SDK access only).",
+      "type": "object",
+      "properties": {
+        "namespace": { "type": "string" },
+        "timestamps": { "type": "array", "items": { "type": "number" } },
+        "windowMs": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "expiresAt": { "type": "number" }
+      },
+      "required": ["namespace", "timestamps", "windowMs"]
+    },
+    "SignupVerificationSession": {
+      "title": "SignupVerificationSession",
+      "description": "Server-only single-use WhatsApp signup verification code session.",
+      "type": "object",
+      "properties": {
+        "verificationCode": { "type": "string" },
+        "phoneNormalized": { "type": "string" },
+        "used": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "expiresAt": { "type": "number" }
+      },
+      "required": ["verificationCode", "phoneNormalized", "used"]
     }
   },
   "firestore": {
@@ -122,6 +148,14 @@
     "/password_reset_challenges/{challengeId}": {
       "schema": { "$ref": "#/entities/PasswordResetChallenge" },
       "description": "Server-only WhatsApp password reset challenges."
+    },
+    "/rate_limits/{bucketId}": {
+      "schema": { "$ref": "#/entities/RateLimitBucket" },
+      "description": "Server-only durable sliding-window rate limits."
+    },
+    "/signup_verification_sessions/{code}": {
+      "schema": { "$ref": "#/entities/SignupVerificationSession" },
+      "description": "Server-only single-use signup WhatsApp verification sessions."
     }
   }
 }

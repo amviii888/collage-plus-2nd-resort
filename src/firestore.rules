@@ -79,6 +79,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /rate_limits/{bucketId} {
+      allow read, write: if false;
+    }
+
+    match /signup_verification_sessions/{code} {
+      allow read, write: if false;
+    }
+
     // WhatsApp bot verification records:
     // - Exact-code `get` allowed for real-time signup check on unguessable code
     // - `list` strictly denied to prevent phone number harvesting

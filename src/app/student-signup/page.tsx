@@ -32,7 +32,8 @@ import {
   ShieldCheck,
   RefreshCw,
   ExternalLink,
-  Edit2
+  Edit2,
+  Clock
 } from 'lucide-react';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { setDoc, doc, serverTimestamp, onSnapshot } from 'firebase/firestore';
@@ -347,6 +348,13 @@ export default function StudentSignupPage() {
   const [tempBotPhone, setTempBotPhone] = useState<string>('201201921424');
   const [showQrCode, setShowQrCode] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [honeypot, setHoneypot] = useState<string>('');
+  const [isRequestingCode, setIsRequestingCode] = useState<boolean>(false);
+  const [verificationExpiresAt, setVerificationExpiresAt] = useState<number>(0);
+  const [waRemaining, setWaRemaining] = useState<number | null>(null);
+  const [waRateLimitUntil, setWaRateLimitUntil] = useState<number>(0);
+  const [signupRateLimitUntil, setSignupRateLimitUntil] = useState<number>(0);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   // Form Draft Persistence Helper
   const saveFormDraft = useCallback((overrides: Record<string, any> = {}) => {
@@ -363,6 +371,7 @@ export default function StudentSignupPage() {
         isPhoneVerified: overrides.isPhoneVerified !== undefined ? overrides.isPhoneVerified : isPhoneVerified,
         verifiedPhoneNumber: overrides.verifiedPhoneNumber !== undefined ? overrides.verifiedPhoneNumber : verifiedPhoneNumber,
         verificationCode: overrides.verificationCode !== undefined ? overrides.verificationCode : verificationCode,
+        verificationExpiresAt: overrides.verificationExpiresAt !== undefined ? overrides.verificationExpiresAt : verificationExpiresAt,
         university: overrides.university !== undefined ? overrides.university : university,
         customUniversity: overrides.customUniversity !== undefined ? overrides.customUniversity : customUniversity,
         isCustomUniversityMode: overrides.isCustomUniversityMode !== undefined ? overrides.isCustomUniversityMode : isCustomUniversityMode,
@@ -380,7 +389,7 @@ export default function StudentSignupPage() {
     }
   }, [
     nameInput, ageInput, passwordInput, governorate, phoneInput, isPhoneLocked, lockedPhone,
-    isPhoneVerified, verifiedPhoneNumber, verificationCode, university, customUniversity,
+    isPhoneVerified, verifiedPhoneNumber, verificationCode, verificationExpiresAt, university, customUniversity,
     isCustomUniversityMode, facultyCategory, academicYear, professorCodeInput, agreed
   ]);
 
@@ -410,7 +419,10 @@ export default function StudentSignupPage() {
         if (d.lockedPhone) setLockedPhone(d.lockedPhone);
         if (d.isPhoneVerified) setIsPhoneVerified(true);
         if (d.verifiedPhoneNumber) setVerifiedPhoneNumber(d.verifiedPhoneNumber);
-        if (d.verificationCode) setVerificationCode(d.verificationCode);
+        if (d.verificationCode && (!d.verificationExpiresAt || Date.now() < d.verificationExpiresAt)) {
+          setVerificationCode(d.verificationCode);
+          if (d.verificationExpiresAt) setVerificationExpiresAt(d.verificationExpiresAt);
+        }
         if (d.university) setUniversity(d.university);
         if (d.customUniversity) setCustomUniversity(d.customUniversity);
         if (d.isCustomUniversityMode) setIsCustomUniversityMode(true);
@@ -433,10 +445,49 @@ export default function StudentSignupPage() {
           setIsPhoneLocked(true);
         }
       }
+
+      // Restore UI cooldown hints (true limits are always enforced server-side)
+      const savedWaUntil = Number(localStorage.getItem('mol5saty_wa_ratelimit_until') || '0');
+      if (savedWaUntil > Date.now()) setWaRateLimitUntil(savedWaUntil);
+      const savedSignupUntil = Number(localStorage.getItem('mol5saty_signup_ratelimit_until') || '0');
+      if (savedSignupUntil > Date.now()) setSignupRateLimitUntil(savedSignupUntil);
     } catch (err) {
       console.warn('Draft restore notice:', err);
     }
   }, []);
+
+  // Tick cooldown countdown while any rate limit is active
+  useEffect(() => {
+    const now = Date.now();
+    if (waRateLimitUntil <= now && signupRateLimitUntil <= now) return;
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNowTick(current);
+      if (waRateLimitUntil > 0 && current >= waRateLimitUntil) {
+        setWaRateLimitUntil(0);
+        try { localStorage.removeItem('mol5saty_wa_ratelimit_until'); } catch {}
+      }
+      if (signupRateLimitUntil > 0 && current >= signupRateLimitUntil) {
+        setSignupRateLimitUntil(0);
+        try { localStorage.removeItem('mol5saty_signup_ratelimit_until'); } catch {}
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [waRateLimitUntil, signupRateLimitUntil]);
+
+  const waCooldownSeconds = waRateLimitUntil > nowTick ? Math.ceil((waRateLimitUntil - nowTick) / 1000) : 0;
+  const signupCooldownSeconds = signupRateLimitUntil > nowTick ? Math.ceil((signupRateLimitUntil - nowTick) / 1000) : 0;
+
+  const formatCooldown = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (mins > 0) {
+      return isArabic
+        ? `${mins} دقيقة و ${secs} ثانية`
+        : `${mins}m ${String(secs).padStart(2, '0')}s`;
+    }
+    return isArabic ? `${secs} ثانية` : `${secs}s`;
+  };
 
   // Continuous Auto-Save Draft on Change
   useEffect(() => {
@@ -444,30 +495,10 @@ export default function StudentSignupPage() {
     saveFormDraft();
   }, [
     nameInput, ageInput, passwordInput, governorate, phoneInput, isPhoneLocked, lockedPhone,
-    isPhoneVerified, verifiedPhoneNumber, verificationCode, university, customUniversity,
+    isPhoneVerified, verifiedPhoneNumber, verificationCode, verificationExpiresAt, university, customUniversity,
     isCustomUniversityMode, facultyCategory, academicYear, professorCodeInput, agreed,
     hasMounted, saveFormDraft
   ]);
-
-  // Ensure Verification Code Exists Without Overwriting Restored Code
-  useEffect(() => {
-    if (!verificationCode) {
-      if (typeof window !== 'undefined') {
-        try {
-          const rawDraft = localStorage.getItem('mol5saty_signup_form_draft');
-          if (rawDraft) {
-            const d = JSON.parse(rawDraft);
-            if (d.verificationCode) {
-              setVerificationCode(d.verificationCode);
-              return;
-            }
-          }
-        } catch (e) {}
-      }
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
-      setVerificationCode(code);
-    }
-  }, [verificationCode]);
 
   // Window Focus / Visibility Event: Check for WhatsApp Verification Arrival on Return
   useEffect(() => {
@@ -623,16 +654,118 @@ export default function StudentSignupPage() {
     }
   }, [verificationCode, firestore, isPhoneVerified, isArabic, phoneInput, lockedPhone, toast]);
 
-  const handleRegenerateCode = () => {
-    const newCode = Math.floor(100000 + Math.random() * 900000).toString();
-    setVerificationCode(newCode);
-    setIsPhoneVerified(false);
-    setVerifiedPhoneNumber('');
-    saveFormDraft({ verificationCode: newCode, isPhoneVerified: false, verifiedPhoneNumber: '' });
-    toast({
-      title: isArabic ? 'كود تحقق جديد' : 'New Verification Code',
-      description: isArabic ? `تم إنشاء كود جديد: VERIFY-${newCode}` : `Generated code: VERIFY-${newCode}`
-    });
+  const handleRequestVerificationCode = async () => {
+    const candidatePhone = (lockedPhone || phoneInput || '').trim();
+    const cleanDigits = candidatePhone.replace(/[^\d+]/g, '');
+    if (cleanDigits.length < 10) {
+      toast({
+        variant: 'destructive',
+        title: isArabic ? 'رقم الهاتف غير مكتمل' : 'Incomplete Phone Number',
+        description: isArabic
+          ? 'يرجى كتابة رقم هاتفك المكون من 11 رقماً أولاً قبل طلب كود واتساب.'
+          : 'Please enter your 11-digit phone number before requesting a WhatsApp code.',
+      });
+      return;
+    }
+
+    if (waCooldownSeconds > 0) {
+      toast({
+        variant: 'destructive',
+        title: isArabic ? 'تم الوصول للحد الأقصى مؤقتاً' : 'Rate Limit Reached',
+        description: isArabic
+          ? `الحد الأقصى للتحقق عبر واتساب هو مرتان في الساعة. حاول بعد ${formatCooldown(waCooldownSeconds)}.`
+          : `WhatsApp verification is limited to 2 attempts per hour. Try again in ${formatCooldown(waCooldownSeconds)}.`,
+      });
+      return;
+    }
+
+    if (!isPhoneLocked) {
+      handleLockPhone(candidatePhone);
+    }
+
+    setIsRequestingCode(true);
+    try {
+      const res = await fetch('/api/auth/whatsapp-verification/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: candidatePhone,
+          website: honeypot,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 429) {
+        const until =
+          typeof data.resetAt === 'number' && data.resetAt > Date.now()
+            ? data.resetAt
+            : Date.now() + (Number(data.retryAfterSeconds) || 3600) * 1000;
+        setWaRateLimitUntil(until);
+        setWaRemaining(0);
+        setNowTick(Date.now());
+        try {
+          localStorage.setItem('mol5saty_wa_ratelimit_until', String(until));
+        } catch {}
+        toast({
+          variant: 'destructive',
+          title: isArabic ? 'تم تجاوز الحد المسموح (2/ساعة)' : 'Hourly Limit Reached (2/hour)',
+          description: isArabic ? data.errorAr || data.error : data.error,
+          duration: 8000,
+        });
+        return;
+      }
+
+      if (!res.ok || !data.verificationCode) {
+        toast({
+          variant: 'destructive',
+          title: isArabic ? 'تعذر إنشاء الكود' : 'Could Not Generate Code',
+          description:
+            (isArabic ? data.errorAr || data.error : data.error) ||
+            (isArabic ? 'حاول مرة أخرى.' : 'Please try again.'),
+        });
+        return;
+      }
+
+      const newCode = String(data.verificationCode);
+      const expMs = data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 15 * 60 * 1000;
+      setVerificationCode(newCode);
+      setVerificationExpiresAt(expMs);
+      setIsPhoneVerified(false);
+      setVerifiedPhoneNumber('');
+      if (data.botPhone) {
+        setBotPhone(String(data.botPhone));
+      }
+      if (typeof data.remaining === 'number') {
+        setWaRemaining(data.remaining);
+      }
+
+      saveFormDraft({
+        phone: candidatePhone,
+        lockedPhone: candidatePhone,
+        isPhoneLocked: true,
+        verificationCode: newCode,
+        verificationExpiresAt: expMs,
+        isPhoneVerified: false,
+        verifiedPhoneNumber: '',
+      });
+
+      toast({
+        title: isArabic ? 'كود واتساب جاهز' : 'WhatsApp Code Ready',
+        description: isArabic
+          ? `تم إنشاء الكود: VERIFY-${newCode}. اضغط على زر واتساب أدناه لإرساله.`
+          : `Generated code: VERIFY-${newCode}. Tap the WhatsApp button below to send it.`,
+      });
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: isArabic ? 'خطأ في الاتصال' : 'Network Error',
+        description: isArabic
+          ? 'تعذر الاتصال بالخادم لإنشاء كود التحقق.'
+          : 'Could not reach the server to issue a verification code.',
+      });
+    } finally {
+      setIsRequestingCode(false);
+    }
   };
 
   const handleCopyCode = () => {
@@ -847,6 +980,57 @@ export default function StudentSignupPage() {
     }
 
     try {
+      // 0. Server-side Signup Rate Limit (max 2/hour) & Single-Use WhatsApp Verification Check
+      const gateRes = await fetch('/api/students/signup-gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: finalVerifiedPhone,
+          verificationCode,
+          website: honeypot,
+        }),
+      });
+      const gateData = await gateRes.json().catch(() => ({}));
+
+      if (gateRes.status === 429) {
+        const until =
+          typeof gateData.resetAt === 'number' && gateData.resetAt > Date.now()
+            ? gateData.resetAt
+            : Date.now() + (Number(gateData.retryAfterSeconds) || 3600) * 1000;
+        setSignupRateLimitUntil(until);
+        setNowTick(Date.now());
+        try {
+          localStorage.setItem('mol5saty_signup_ratelimit_until', String(until));
+        } catch {}
+        toast({
+          variant: 'destructive',
+          title: isArabic ? 'تم الوصول للحد الأقصى للتسجيل (2/ساعة)' : 'Signup Rate Limit Reached (2/hour)',
+          description: isArabic ? gateData.errorAr || gateData.error : gateData.error,
+          duration: 8000,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (!gateRes.ok) {
+        if (gateRes.status === 403) {
+          setIsPhoneVerified(false);
+          setVerificationCode('');
+          setVerificationExpiresAt(0);
+          saveFormDraft({ isPhoneVerified: false, verificationCode: '', verificationExpiresAt: 0 });
+        }
+        toast({
+          variant: 'destructive',
+          title: isArabic ? 'يلزم تأكيد واتساب' : 'Verification Required',
+          description:
+            (isArabic ? gateData.errorAr || gateData.error : gateData.error) ||
+            (isArabic ? 'يرجى تأكيد رقمك عبر واتساب أولاً.' : 'Please verify your WhatsApp number first.'),
+          duration: 7000,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
       // 1. Generate unique 5-digit Student Code (Barcode) and register in Firebase Auth
       let barcodeId = '';
       let userCred: any = null;
@@ -1028,7 +1212,29 @@ export default function StudentSignupPage() {
           </div>
 
           <form onSubmit={handleSignup} className="space-y-5">
+            {/* Hidden Honeypot Field for Anti-Spam */}
+            <input
+              type="text"
+              name="website"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             
+            {signupCooldownSeconds > 0 && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2 font-semibold">
+                <Clock className="w-4 h-4 shrink-0" />
+                <span>
+                  {isArabic
+                    ? `تم الوصول للحد الأقصى لمحاولات إنشاء الحساب (2/ساعة). يرجى الانتظار ${formatCooldown(signupCooldownSeconds)}.`
+                    : `Signup limit reached (2 per hour). Please wait ${formatCooldown(signupCooldownSeconds)}.`}
+                </span>
+              </div>
+            )}
+
             {/* Full Name */}
             <div className="space-y-1.5">
               <Label htmlFor="name" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
@@ -1233,7 +1439,15 @@ export default function StudentSignupPage() {
                       setIsPhoneVerified(false);
                       setIsPhoneLocked(false);
                       setVerifiedPhoneNumber('');
-                      handleRegenerateCode();
+                      setVerificationCode('');
+                      setVerificationExpiresAt(0);
+                      saveFormDraft({
+                        isPhoneVerified: false,
+                        isPhoneLocked: false,
+                        verifiedPhoneNumber: '',
+                        verificationCode: '',
+                        verificationExpiresAt: 0,
+                      });
                     }}
                     className="text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline self-end sm:self-auto cursor-pointer"
                   >
@@ -1241,125 +1455,180 @@ export default function StudentSignupPage() {
                   </button>
                 </div>
               ) : (
-                /* Unverified: Interactive WhatsApp Step */
+                /* Unverified: Server Rate-Limited Interactive WhatsApp Step (Max 2/hour) */
                 <div className="rounded-2xl bg-white dark:bg-[#070e1f] border border-blue-200 dark:border-blue-900/60 p-3.5 sm:p-4 space-y-3 shadow-xs">
                   
                   {/* Step Description */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                         <MessageCircle className="w-4 h-4 text-[#25d366]" />
                         <span>{isArabic ? 'خطوة التحقق عبر واتساب:' : 'WhatsApp Verification Step:'}</span>
                       </span>
 
-                      <button
-                        type="button"
-                        onClick={handleRegenerateCode}
-                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-                        title={isArabic ? 'توليد كود جديد' : 'Generate new code'}
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        <span>{isArabic ? 'كود جديد' : 'New Code'}</span>
-                      </button>
+                      {verificationCode && (
+                        <button
+                          type="button"
+                          onClick={handleRequestVerificationCode}
+                          disabled={isRequestingCode || waCooldownSeconds > 0}
+                          className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                          title={isArabic ? 'توليد كود جديد (الحد الأقصى 2 في الساعة)' : 'Generate new code (max 2/hour)'}
+                        >
+                          <RefreshCw className={`w-3 h-3 ${isRequestingCode ? 'animate-spin' : ''}`} />
+                          <span>{isArabic ? 'كود جديد' : 'New Code'}</span>
+                        </button>
+                      )}
                     </div>
 
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      {isArabic
-                        ? 'أرسل كود التفعيل في رسالة إلى رقم البوت على واتساب. بمجرد الإرسال سيتفعل حسابك تلقائياً وبشكل فوري!'
-                        : 'Send the verification code via WhatsApp to verify your number immediately.'}
+                      {verificationCode
+                        ? (isArabic
+                            ? 'أرسل كود التفعيل في رسالة إلى رقم البوت على واتساب. بمجرد الإرسال سيتفعل حسابك تلقائياً وبشكل فوري!'
+                            : 'Send the verification code via WhatsApp to verify your number immediately.')
+                        : (isArabic
+                            ? 'أدخل رقم هاتفك أعلاه ثم اضغط للحصول على كود التحقق عبر واتساب (الحد الأقصى: مرتان في الساعة).'
+                            : 'Enter your phone number above, then request your WhatsApp verification code (limit: 2 per hour).')}
                     </p>
                   </div>
 
-                  {/* Verification Code Box */}
-                  <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        {isArabic ? 'كود التحقق:' : 'Code:'}
+                  {/* Rate Limit Cooldown Banner */}
+                  {waCooldownSeconds > 0 && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-2 font-semibold">
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isArabic
+                          ? `تم الوصول للحد الأقصى للتحقق عبر واتساب (2/ساعة). يمكنك المحاولة بعد ${formatCooldown(waCooldownSeconds)}.`
+                          : `WhatsApp verification limit reached (2/hour). You can request a new code in ${formatCooldown(waCooldownSeconds)}.`}
                       </span>
-                      <code className="px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-sm tracking-wider">
-                        VERIFY-{verificationCode}
-                      </code>
                     </div>
+                  )}
 
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                    >
-                      {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
-                      <span>{copiedCode ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ' : 'Copy')}</span>
-                    </button>
-                  </div>
-
-                  {/* WhatsApp Direct Action Button */}
-                  <div className="space-y-2">
-                    <a
-                      href={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
-                      onClick={() => {
-                        // 1. Auto-lock student's entered phone
-                        const curPhone = (phoneInput || '').trim();
-                        if (curPhone) {
-                          handleLockPhone(curPhone);
-                        }
-                        // 2. Explicitly persist entire form state to local and session storage
-                        saveFormDraft({
-                          name: nameInput,
-                          age: ageInput,
-                          password: passwordInput,
-                          phone: curPhone,
-                          lockedPhone: curPhone,
-                          isPhoneLocked: true,
-                          verificationCode: verificationCode,
-                          governorate,
-                          university,
-                          customUniversity,
-                          isCustomUniversityMode,
-                          facultyCategory,
-                          academicYear,
-                          professorCode: professorCodeInput,
-                          agreed
-                        });
-                      }}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all text-center cursor-pointer"
-                    >
-                      <MessageCircle className="w-4 h-4 fill-white" />
-                      <span>{isArabic ? '📱 إرسال كود التفعيل عبر واتساب بنقرة واحدة' : '📱 Send Code via WhatsApp (1-Click)'}</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                    </a>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1 pt-1">
-                      <button
+                  {!verificationCode ? (
+                    <div className="space-y-2">
+                      <Button
                         type="button"
-                        onClick={() => setShowQrCode(!showQrCode)}
-                        className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer transition-colors"
+                        onClick={handleRequestVerificationCode}
+                        disabled={isRequestingCode || waCooldownSeconds > 0}
+                        className="w-full h-11 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2"
                       >
-                        <QrCode className="w-3.5 h-3.5 text-[#2563eb]" />
-                        <span>{showQrCode ? (isArabic ? 'إخفاء رمز QR' : 'Hide QR') : (isArabic ? 'مسح رمز QR من هاتف آخر' : 'Scan QR Code')}</span>
-                      </button>
-
-                      <div className="flex items-center gap-1 text-[10px]">
-                        <span>{isArabic ? 'رقم خادم التفعيل:' : 'Verification Server:'}</span>
-                        <span className="font-mono font-bold text-slate-700 dark:text-slate-300">+{botPhone}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* QR Code Expandable View */}
-                  {showQrCode && (
-                    <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-2">
-                      <p className="text-[11px] text-slate-500 text-center">
-                        {isArabic ? 'امسح الرمز بكاميرا الهاتف لإرسال كود التفعيل فوراً عبر واتساب:' : 'Scan with your phone camera to send WhatsApp verification:'}
+                        {isRequestingCode ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <MessageCircle className="w-4 h-4" />
+                        )}
+                        <span>
+                          {isRequestingCode
+                            ? (isArabic ? 'جاري إصدار كود واتساب...' : 'Generating WhatsApp Code...')
+                            : (isArabic ? 'الحصول على كود التحقق عبر واتساب' : 'Get WhatsApp Verification Code')}
+                        </span>
+                      </Button>
+                      <p className="text-[10px] text-center text-slate-400">
+                        {isArabic ? 'حماية ضد الإزعاج: متاح محاولتان فقط كل ساعة لكل مستخدم.' : 'Anti-spam protection: limited to 2 verification requests per hour.'}
                       </p>
-                      <div className="p-2 bg-white rounded-lg shadow-xs">
-                        <QRCodeSVG
-                          value={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
-                          size={150}
-                          level="M"
-                        />
-                      </div>
                     </div>
+                  ) : (
+                    <>
+                      {/* Verification Code Box */}
+                      <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                            {isArabic ? 'كود التحقق:' : 'Code:'}
+                          </span>
+                          <code className="px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-sm tracking-wider">
+                            VERIFY-{verificationCode}
+                          </code>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleCopyCode}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                        >
+                          {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                          <span>{copiedCode ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ' : 'Copy')}</span>
+                        </button>
+                      </div>
+
+                      {waRemaining !== null && (
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 px-1">
+                          {isArabic
+                            ? `المحاولات المتبقية لواتساب خلال هذه الساعة: ${waRemaining} من 2`
+                            : `WhatsApp verification attempts left this hour: ${waRemaining} of 2`}
+                        </p>
+                      )}
+
+                      {/* WhatsApp Direct Action Button */}
+                      <div className="space-y-2">
+                        <a
+                          href={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
+                          onClick={() => {
+                            // 1. Auto-lock student's entered phone
+                            const curPhone = (phoneInput || '').trim();
+                            if (curPhone) {
+                              handleLockPhone(curPhone);
+                            }
+                            // 2. Explicitly persist entire form state to local and session storage
+                            saveFormDraft({
+                              name: nameInput,
+                              age: ageInput,
+                              password: passwordInput,
+                              phone: curPhone,
+                              lockedPhone: curPhone,
+                              isPhoneLocked: true,
+                              verificationCode: verificationCode,
+                              verificationExpiresAt: verificationExpiresAt,
+                              governorate,
+                              university,
+                              customUniversity,
+                              isCustomUniversityMode,
+                              facultyCategory,
+                              academicYear,
+                              professorCode: professorCodeInput,
+                              agreed
+                            });
+                          }}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all text-center cursor-pointer"
+                        >
+                          <MessageCircle className="w-4 h-4 fill-white" />
+                          <span>{isArabic ? '📱 إرسال كود التفعيل عبر واتساب بنقرة واحدة' : '📱 Send Code via WhatsApp (1-Click)'}</span>
+                          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                        </a>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setShowQrCode(!showQrCode)}
+                            className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-[#2563eb]" />
+                            <span>{showQrCode ? (isArabic ? 'إخفاء رمز QR' : 'Hide QR') : (isArabic ? 'مسح رمز QR من هاتف آخر' : 'Scan QR Code')}</span>
+                          </button>
+
+                          <div className="flex items-center gap-1 text-[10px]">
+                            <span>{isArabic ? 'رقم خادم التفعيل:' : 'Verification Server:'}</span>
+                            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">+{botPhone}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* QR Code Expandable View */}
+                      {showQrCode && (
+                        <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-2">
+                          <p className="text-[11px] text-slate-500 text-center">
+                            {isArabic ? 'امسح الرمز بكاميرا الهاتف لإرسال كود التفعيل فوراً عبر واتساب:' : 'Scan with your phone camera to send WhatsApp verification:'}
+                          </p>
+                          <div className="p-2 bg-white rounded-lg shadow-xs">
+                            <QRCodeSVG
+                              value={`https://wa.me/${botPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(`VERIFY-${verificationCode}`)}`}
+                              size={150}
+                              level="M"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {/* Edit Bot Phone Drawer */}
@@ -1666,15 +1935,24 @@ export default function StudentSignupPage() {
             <div className="space-y-2 pt-2">
               <Button
                 type="submit"
-                disabled={isSubmitting || !agreed || !isPhoneVerified}
+                disabled={isSubmitting || !agreed || !isPhoneVerified || signupCooldownSeconds > 0}
                 className={`w-full h-12 rounded-xl text-white font-bold text-sm shadow-lg transition-all cursor-pointer ${
-                  isPhoneVerified
+                  isPhoneVerified && signupCooldownSeconds === 0
                     ? 'bg-[#2563eb] hover:bg-[#1d4ed8] shadow-blue-500/25'
                     : 'bg-slate-400 dark:bg-slate-700 opacity-60 cursor-not-allowed shadow-none'
                 }`}
               >
                 {isSubmitting ? (
                   <span>{isArabic ? 'جاري إنشاء حسابك الجامعي...' : 'Creating College Account...'}</span>
+                ) : signupCooldownSeconds > 0 ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-300" />
+                    <span>
+                      {isArabic
+                        ? `انتظر ${formatCooldown(signupCooldownSeconds)} للمحاولة مجدداً`
+                        : `Wait ${formatCooldown(signupCooldownSeconds)} before signing up again`}
+                    </span>
+                  </span>
                 ) : !isPhoneVerified ? (
                   <span className="flex items-center justify-center gap-2">
                     <Lock className="w-4 h-4 text-amber-300" />

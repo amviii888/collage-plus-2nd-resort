@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirebaseAdmin } from '@/lib/firebase-admin';
-import { headers } from 'next/headers';
-
-// Simple in-memory rate limiting map for registration attempts (IP -> timestamp/count)
-const rateLimitMap = new Map<string, { count: number; lastRequest: number }>();
+import { normalizePhoneNumber } from '@/lib/server-security';
+import {
+  ONE_HOUR_MS,
+  SIGNUP_MAX_PER_HOUR,
+  buildRateLimitMessage,
+  consumeDurableRateLimit,
+  extractClientIp,
+  isSuspiciousBotUserAgent,
+} from '@/lib/rate-limit';
 
 async function generateUniqueBarcodeOnServer(db: any): Promise<string> {
   let barcode = '';
@@ -22,30 +27,8 @@ async function generateUniqueBarcodeOnServer(db: any): Promise<string> {
 
 export async function POST(req: NextRequest) {
   try {
-    const reqHeaders = await headers();
-    const ip = reqHeaders.get('x-forwarded-for') || reqHeaders.get('x-real-ip') || '127.0.0.1';
-    
-    // IP Cooldown and Registration Throttling
-    const now = Date.now();
-    const limit = rateLimitMap.get(ip);
-    if (limit) {
-      if (now - limit.lastRequest > 10 * 60 * 1000) {
-        rateLimitMap.set(ip, { count: 1, lastRequest: now });
-      } else if (limit.count >= 3) {
-        return NextResponse.json(
-          { error: 'Too many registration requests from this IP. Please try again in 10 minutes.' },
-          { status: 429 }
-        );
-      } else {
-        rateLimitMap.set(ip, { count: limit.count + 1, lastRequest: now });
-      }
-    } else {
-      rateLimitMap.set(ip, { count: 1, lastRequest: now });
-    }
-
     // Client/User-Agent Validation
-    const userAgent = reqHeaders.get('user-agent') || '';
-    if (!userAgent || userAgent.includes('curl') || userAgent.includes('python-requests') || userAgent.includes('postman')) {
+    if (isSuspiciousBotUserAgent(req)) {
       return NextResponse.json(
         { error: 'Access denied. Suspicious client agent.' },
         { status: 403 }
@@ -88,6 +71,45 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Missing required signup fields.' },
         { status: 400 }
+      );
+    }
+
+    const ip = extractClientIp(req);
+    const normalizedPhone = normalizePhoneNumber(String(phoneNumber));
+
+    // Durable Firestore rate limit: max 2 signups per hour per IP and per phone number
+    const rateCheck = await consumeDurableRateLimit([
+      {
+        namespace: 'signup_submit_ip',
+        identifier: ip,
+        maxRequests: SIGNUP_MAX_PER_HOUR,
+        windowMs: ONE_HOUR_MS,
+      },
+      ...(normalizedPhone.length >= 8
+        ? [
+            {
+              namespace: 'signup_submit_phone',
+              identifier: normalizedPhone,
+              maxRequests: SIGNUP_MAX_PER_HOUR,
+              windowMs: ONE_HOUR_MS,
+            },
+          ]
+        : []),
+    ]);
+
+    if (!rateCheck.allowed) {
+      const msg = buildRateLimitMessage('signup', rateCheck.retryAfterSeconds);
+      return NextResponse.json(
+        {
+          error: msg.error,
+          errorAr: msg.errorAr,
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+          resetAt: rateCheck.resetAt,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) },
+        }
       );
     }
 
