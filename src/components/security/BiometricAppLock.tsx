@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Fingerprint, Lock, ShieldCheck, KeyRound, Sparkles, CheckCircle, ArrowRight, Shield, ScanFace, Smartphone, RefreshCw, LogOut } from 'lucide-react';
+import { Fingerprint, Lock, KeyRound, CheckCircle, ScanFace, Smartphone, RefreshCw, LogOut, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { useUser, useAuth } from '@/firebase';
 import { EmailAuthProvider, reauthenticateWithCredential, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { NativeBiometric, BiometricAuthError } from '@capgo/capacitor-native-biometric';
 
 const PUBLIC_ROUTES = [
   '/login',
@@ -41,6 +43,7 @@ export function BiometricAppLock() {
 
   const [isLocked, setIsLocked] = useState(false);
   const [deviceType, setDeviceType] = useState<'ios' | 'android' | 'other'>('other');
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isVerifyingPasscode, setIsVerifyingPasscode] = useState(false);
   const [scanSuccess, setScanSuccess] = useState(false);
@@ -123,13 +126,18 @@ export function BiometricAppLock() {
     };
   }, []);
 
-  // Detect iOS vs Android
+  // Detect iOS vs Android and native Capacitor container
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const ua = navigator.userAgent || '';
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isAndroid = /Android/i.test(ua);
     setDeviceType(isIOS ? 'ios' : isAndroid ? 'android' : 'other');
+    try {
+      setIsNativeApp(Capacitor.isNativePlatform());
+    } catch {
+      setIsNativeApp(false);
+    }
   }, []);
 
   // Determine initial lock state when app opens (wait for auth hydration so user email is ready)
@@ -154,6 +162,258 @@ export function BiometricAppLock() {
 
     setIsLocked(true);
   }, [isUserLoading, isExemptRoute, hasActiveSession, isSessionUnlocked]);
+
+  const completeBiometricUnlock = useCallback(() => {
+    markSessionUnlocked();
+    lastHiddenTimeRef.current = null;
+    setErrorMessage(null);
+    setScanSuccess(true);
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([40, 60]);
+      } catch {}
+    }
+
+    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    unlockTimerRef.current = setTimeout(() => {
+      isAuthenticatingRef.current = false;
+      setIsLocked(false);
+      setIsAuthenticating(false);
+      setScanSuccess(false);
+    }, 180);
+  }, [markSessionUnlocked]);
+
+  // Trigger Native iOS Face ID / Android Fingerprint Sheet (Capacitor native first, then real WebAuthn)
+  const handleAuthorizeAndUnlock = useCallback(async (fromUserGesture = true) => {
+    if (isAuthenticatingRef.current) return;
+    isAuthenticatingRef.current = true;
+    setIsAuthenticating(true);
+    setErrorMessage(null);
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([25, 40, 25]);
+      } catch {}
+    }
+
+    let verified = false;
+
+    try {
+      const nativePlatform = typeof window !== 'undefined' && Capacitor.isNativePlatform();
+
+      // 1. NATIVE CAPACITOR APP (Android APK / iOS IPA) -> Use hardware BiometricPrompt / FaceID
+      if (nativePlatform) {
+        const availability = await NativeBiometric.isAvailable({ useFallback: false }).catch(async () => {
+          return await NativeBiometric.isAvailable({ useFallback: true });
+        });
+
+        if (!availability?.isAvailable) {
+          const code = availability?.errorCode;
+          if (code === BiometricAuthError.BIOMETRICS_NOT_ENROLLED) {
+            setErrorMessage(
+              isArabic
+                ? 'لا توجد بصمة مسجلة في إعدادات الهاتف. أضف بصمتك في الجهاز أو افتح بكود الطالب / كلمة المرور.'
+                : 'No fingerprint or Face ID is enrolled on this device. Enter your code or password below.'
+            );
+          } else {
+            setErrorMessage(
+              isArabic
+                ? 'مستشعر البصمة غير متاح حالياً. استخدم كود الطالب أو كلمة المرور للدخول.'
+                : 'Biometric sensor is unavailable right now. Use your Student Code or Password to unlock.'
+            );
+          }
+          setShowPasscodeField(true);
+          return;
+        }
+
+        await NativeBiometric.verifyIdentity({
+          reason: isArabic ? 'يرجى تأكيد هويتك بالبصمة لفتح التطبيق' : 'Verify your fingerprint or Face ID to unlock',
+          title: isArabic ? 'التحقق بالبصمة' : 'Fingerprint Verification',
+          subtitle: isArabic ? 'حماية حسابك في ملخصاتي' : 'Mol5saty Security Lock',
+          description: isArabic ? 'المس مستشعر البصمة أو انظر للكاميرا للمتابعة' : 'Touch the fingerprint sensor or use Face ID to continue',
+          negativeButtonText: isArabic ? 'إلغاء' : 'Cancel',
+          useFallback: true,
+          fallbackTitle: isArabic ? 'استخدام رمز الجهاز' : 'Use Device Passcode',
+          maxAttempts: 3,
+        });
+
+        verified = true;
+      } else {
+        // 2. MOBILE WEB / BROWSER / PWA -> Require real WebAuthn platform authenticator
+        if (typeof window === 'undefined' || !window.PublicKeyCredential || !navigator.credentials) {
+          setErrorMessage(
+            isArabic
+              ? 'هذا المتصفح لا يدعم البصمة مباشرة. أدخل كود الطالب أو كلمة المرور للمتابعة.'
+              : 'Hardware biometrics are not supported in this browser. Enter your Student Code or Password below.'
+          );
+          setShowPasscodeField(true);
+          return;
+        }
+
+        const platformAvail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+        if (!platformAvail) {
+          setErrorMessage(
+            isArabic
+              ? 'البصمة غير مفعلة على هذا الجهاز أو في وضع التصفح الحالي. استخدم كود الطالب أو كلمة المرور.'
+              : 'Device fingerprint / Face ID is unavailable in this browser context. Use your Student Code or Password.'
+          );
+          setShowPasscodeField(true);
+          return;
+        }
+
+        const runCreateCredential = async (): Promise<boolean> => {
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const seed = (
+            user?.uid ||
+            user?.email ||
+            localStorage.getItem('student_barcode') ||
+            localStorage.getItem('teacherId') ||
+            'mol5saty-user'
+          ).slice(0, 32);
+          const userIdBytes = new TextEncoder().encode(seed.padEnd(16, '0')).slice(0, 32);
+
+          const credResult = (await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: { name: 'Mol5saty University' },
+              user: {
+                id: userIdBytes,
+                name: user?.email || 'student@mol5saty.edu',
+                displayName: user?.displayName || 'Authorized User',
+              },
+              pubKeyCredParams: [
+                { alg: -7, type: 'public-key' },
+                { alg: -257, type: 'public-key' },
+              ],
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                userVerification: 'required',
+                residentKey: 'preferred',
+              },
+              timeout: 60000,
+            },
+          })) as PublicKeyCredential | null;
+
+          if (credResult && credResult.rawId) {
+            const rawIdStr = btoa(String.fromCharCode(...new Uint8Array(credResult.rawId)));
+            localStorage.setItem('mol5saty_saved_biometric_cred_id', rawIdStr);
+            localStorage.setItem('mol5saty_biometric_registered', 'true');
+            return true;
+          }
+          return false;
+        };
+
+        const savedCredId = localStorage.getItem('mol5saty_saved_biometric_cred_id');
+        const isRegistered = localStorage.getItem('mol5saty_biometric_registered') === 'true' && !!savedCredId;
+
+        if (isRegistered && savedCredId) {
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          let allowCredentialsList: PublicKeyCredentialDescriptor[] = [];
+          try {
+            const rawIdBytes = Uint8Array.from(atob(savedCredId), (c) => c.charCodeAt(0));
+            allowCredentialsList = [{ id: rawIdBytes, type: 'public-key' }];
+          } catch {
+            localStorage.removeItem('mol5saty_saved_biometric_cred_id');
+            localStorage.removeItem('mol5saty_biometric_registered');
+          }
+
+          if (allowCredentialsList.length > 0) {
+            try {
+              const assertion = await navigator.credentials.get({
+                publicKey: {
+                  challenge,
+                  allowCredentials: allowCredentialsList,
+                  userVerification: 'required',
+                  timeout: 60000,
+                },
+              });
+              if (assertion) {
+                localStorage.setItem('mol5saty_biometric_registered', 'true');
+                verified = true;
+              }
+            } catch (getErr: any) {
+              // Stale credential (e.g. origin changed / key removed from phone) -> re-register once cleanly
+              if (getErr?.name === 'InvalidStateError' || getErr?.name === 'NotFoundError') {
+                localStorage.removeItem('mol5saty_saved_biometric_cred_id');
+                localStorage.removeItem('mol5saty_biometric_registered');
+                verified = await runCreateCredential();
+              } else {
+                throw getErr;
+              }
+            }
+          } else {
+            verified = await runCreateCredential();
+          }
+        } else {
+          verified = await runCreateCredential();
+        }
+      }
+
+      if (verified) {
+        completeBiometricUnlock();
+        return;
+      }
+
+      setErrorMessage(
+        isArabic
+          ? 'لم يكتمل التحقق بالبصمة. اضغط على زر البصمة للمحاولة مجدداً أو أدخل كلمة المرور.'
+          : 'Biometric verification did not complete. Tap Scan again or use your password.'
+      );
+    } catch (err: any) {
+      const errCode = err?.code;
+      const errName = err?.name;
+      console.warn('Biometric verification error:', errName || errCode || err?.message);
+
+      if (
+        errName === 'NotAllowedError' ||
+        errName === 'AbortError' ||
+        errCode === BiometricAuthError.USER_CANCEL ||
+        errCode === BiometricAuthError.APP_CANCEL ||
+        errCode === BiometricAuthError.SYSTEM_CANCEL
+      ) {
+        if (fromUserGesture) {
+          setErrorMessage(
+            isArabic
+              ? 'تم إلغاء نافذة البصمة أو لم تتطابق البصمة. اضغط زر البصمة للمحاولة أو أدخل كلمة المرور.'
+              : 'Fingerprint prompt cancelled or blocked. Tap Scan again or enter your password below.'
+          );
+          setShowPasscodeField(true);
+        }
+      } else if (
+        errCode === BiometricAuthError.USER_LOCKOUT ||
+        errCode === BiometricAuthError.USER_TEMPORARY_LOCKOUT
+      ) {
+        setErrorMessage(
+          isArabic
+            ? 'تم إيقاف البصمة مؤقتاً لكثرة المحاولات الخاطئة. استخدم كود الطالب أو كلمة المرور.'
+            : 'Biometrics temporarily locked after failed attempts. Enter your Student Code or Password.'
+        );
+        setShowPasscodeField(true);
+      } else if (errName === 'SecurityError' || errName === 'NotSupportedError') {
+        setErrorMessage(
+          isArabic
+            ? 'البصمة غير مدعومة في هذا العرض (قد يكون داخل إطار محمي). استخدم كود الطالب أو كلمة المرور.'
+            : 'Biometric hardware cannot run in this embedded/non-secure browser view. Use your Student Code or Password.'
+        );
+        setShowPasscodeField(true);
+      } else {
+        setErrorMessage(
+          isArabic
+            ? 'تعذر فتح مستشعر البصمة. يمكنك المحاولة مرة أخرى أو استخدام كود الطالب / كلمة المرور.'
+            : 'Could not open biometric scanner. Try again or enter your Student Code / Password.'
+        );
+        setShowPasscodeField(true);
+      }
+    } finally {
+      if (!verified) {
+        isAuthenticatingRef.current = false;
+        setIsAuthenticating(false);
+      }
+    }
+  }, [user, isArabic, completeBiometricUnlock]);
 
   // Monitor app backgrounding / reopening so fingerprint runs every time the user reopens the app
   useEffect(() => {
@@ -199,7 +459,7 @@ export function BiometricAppLock() {
       }
     };
 
-    // Handle explicit manual trigger from Settings / Login buttons
+    // Handle explicit manual trigger from Settings / Login buttons (runs inside user click gesture!)
     const handleManualTrigger = () => {
       if (!hasActiveSession()) return;
       clearSessionUnlocked();
@@ -207,7 +467,8 @@ export function BiometricAppLock() {
       setScanSuccess(false);
       setErrorMessage(null);
       setShowPasscodeField(false);
-      hasAutoTriggeredRef.current = false;
+      hasAutoTriggeredRef.current = true;
+      handleAuthorizeAndUnlock(true);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -218,132 +479,19 @@ export function BiometricAppLock() {
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('trigger_biometric_lock_prompt', handleManualTrigger);
     };
-  }, [isExemptRoute, hasActiveSession, clearSessionUnlocked]);
+  }, [isExemptRoute, hasActiveSession, clearSessionUnlocked, handleAuthorizeAndUnlock]);
 
-  // Trigger Native iOS Face ID / Android Fingerprint Sheet
-  const handleAuthorizeAndUnlock = useCallback(async () => {
-    if (isAuthenticatingRef.current) return;
-    isAuthenticatingRef.current = true;
-    setIsAuthenticating(true);
-    setErrorMessage(null);
-
-    // Haptic vibration feedback
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate([25, 40, 25]);
-      } catch (e) {}
-    }
-
-    // Trigger platform WebAuthn credentials prompt (triggers Apple Face ID on iOS, Google Biometrics on Android)
-    if (typeof window !== 'undefined' && window.PublicKeyCredential && navigator.credentials) {
-      try {
-        const savedCredId = localStorage.getItem('mol5saty_saved_biometric_cred_id');
-        const isRegistered = localStorage.getItem('mol5saty_biometric_registered') === 'true' || !!savedCredId;
-        const challenge = new Uint8Array(32);
-        window.crypto.getRandomValues(challenge);
-
-        if (isRegistered) {
-          // 1. Subsequent unlocks: ALWAYS verify existing saved fingerprint/Face ID via credentials.get
-          let allowCredentialsList: PublicKeyCredentialDescriptor[] | undefined = undefined;
-          if (savedCredId) {
-            try {
-              const rawIdBytes = Uint8Array.from(atob(savedCredId), c => c.charCodeAt(0));
-              allowCredentialsList = [
-                {
-                  id: rawIdBytes,
-                  type: 'public-key',
-                }
-              ];
-            } catch (e) {}
-          }
-
-          const getOptions: CredentialRequestOptions = {
-            publicKey: {
-              challenge,
-              ...(allowCredentialsList && allowCredentialsList.length > 0 ? { allowCredentials: allowCredentialsList } : {}),
-              userVerification: 'preferred',
-              timeout: 60000,
-            }
-          };
-
-          const getAssertion = await navigator.credentials.get(getOptions);
-          if (getAssertion) {
-            localStorage.setItem('mol5saty_biometric_registered', 'true');
-          }
-        } else {
-          // 2. First-time registration: Create and save the credential ID once
-          const userId = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-          const credResult: any = await navigator.credentials.create({
-            publicKey: {
-              challenge,
-              rp: { name: 'Mol5saty University' },
-              user: {
-                id: userId,
-                name: user?.email || 'student@mol5saty.edu',
-                displayName: user?.displayName || 'Authorized Scholar',
-              },
-              pubKeyCredParams: [
-                { alg: -7, type: 'public-key' },
-                { alg: -257, type: 'public-key' }
-              ],
-              authenticatorSelection: {
-                authenticatorAttachment: 'platform',
-                userVerification: 'preferred',
-              },
-              timeout: 60000,
-            }
-          });
-
-          if (credResult && credResult.rawId) {
-            const rawIdStr = btoa(String.fromCharCode(...new Uint8Array(credResult.rawId)));
-            localStorage.setItem('mol5saty_saved_biometric_cred_id', rawIdStr);
-          }
-          localStorage.setItem('mol5saty_biometric_registered', 'true');
-        }
-      } catch (err: any) {
-        console.warn('Biometric platform prompt note:', err?.name);
-        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
-          // User deliberately cancelled the biometric sheet
-          isAuthenticatingRef.current = false;
-          setIsAuthenticating(false);
-          setShowPasscodeField(true);
-          setErrorMessage(isArabic ? 'تم إلغاء فحص البصمة. يمكنك إدخال كلمة المرور أو المحاولة مجدداً.' : 'Biometric prompt cancelled. Enter your password or try again.');
-          return;
-        }
-      }
-    }
-
-    // CRITICAL: Mark unlocked synchronously BEFORE any transition so route changes,
-    // admin verification redirects, or clicks can NEVER re-trigger the lock overlay.
-    markSessionUnlocked();
-    lastHiddenTimeRef.current = null;
-    setScanSuccess(true);
-
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate([40, 60]);
-      } catch (e) {}
-    }
-
-    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
-    unlockTimerRef.current = setTimeout(() => {
-      isAuthenticatingRef.current = false;
-      setIsLocked(false);
-      setIsAuthenticating(false);
-      setScanSuccess(false);
-    }, 180);
-  }, [user, isArabic, markSessionUnlocked]);
-
-  // Auto-trigger on mount so Face ID / Fingerprint prompt fires immediately upon app launch
+  // Auto-trigger biometric sheet on native Capacitor app launch (browsers block non-gesture WebAuthn)
   useEffect(() => {
+    if (!isNativeApp) return;
     if (isLocked && !hasAutoTriggeredRef.current && !showPasscodeField && !isSessionUnlocked()) {
       hasAutoTriggeredRef.current = true;
       const timer = setTimeout(() => {
-        handleAuthorizeAndUnlock();
+        handleAuthorizeAndUnlock(false);
       }, 250);
       return () => clearTimeout(timer);
     }
-  }, [isLocked, showPasscodeField, isSessionUnlocked, handleAuthorizeAndUnlock]);
+  }, [isNativeApp, isLocked, showPasscodeField, isSessionUnlocked, handleAuthorizeAndUnlock]);
 
   // Passcode / Student Code / Password Unlock
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
@@ -488,7 +636,7 @@ export function BiometricAppLock() {
   }
 
   const isIOS = deviceType === 'ios';
-  const biometricName = isIOS ? 'Apple Face ID' : (deviceType === 'android' ? 'بصمة الإصبع (Fingerprint)' : 'Face ID / Fingerprint');
+  const biometricName = isIOS ? 'Apple Face ID' : (deviceType === 'android' ? (isArabic ? 'بصمة الإصبع (Fingerprint)' : 'Fingerprint') : 'Face ID / Fingerprint');
 
   return (
     <AnimatePresence>
@@ -497,7 +645,7 @@ export function BiometricAppLock() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className={`fixed inset-0 z-[2147483646] flex flex-col items-center justify-center bg-[#09090b]/98 backdrop-blur-2xl text-foreground p-4 sm:p-6 select-none overflow-hidden ${
+        className={`fixed inset-0 z-[2147483646] flex flex-col items-center justify-center bg-[#09090b]/98 backdrop-blur-2xl text-foreground p-4 sm:p-6 select-none overflow-y-auto overflow-x-hidden ${
           scanSuccess ? 'pointer-events-none' : ''
         }`}
         style={{ direction: isArabic ? 'rtl' : 'ltr' }}
@@ -506,10 +654,16 @@ export function BiometricAppLock() {
         <div className="absolute top-1/4 -left-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-1/4 -right-20 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative w-full max-w-sm rounded-3xl bg-[#131316]/95 border border-zinc-800 p-6 sm:p-8 shadow-2xl backdrop-blur-xl flex flex-col items-center text-center space-y-6">
+        <div className="relative w-full max-w-sm rounded-3xl bg-[#131316]/95 border border-zinc-800 p-5 sm:p-8 shadow-2xl backdrop-blur-xl flex flex-col items-center text-center space-y-5 my-auto">
           
           {/* Device Biometric Scanner Target */}
-          <div className="relative">
+          <button
+            type="button"
+            onClick={() => handleAuthorizeAndUnlock(true)}
+            disabled={isAuthenticating || scanSuccess}
+            className="relative cursor-pointer focus:outline-none"
+            aria-label={isArabic ? 'فحص البصمة' : 'Scan Biometrics'}
+          >
             <div className={`w-24 h-24 rounded-3xl flex items-center justify-center transition-all duration-300 relative ${
               scanSuccess
                 ? 'bg-emerald-500/20 border-2 border-emerald-400 text-emerald-400 shadow-[0_0_40px_rgba(34,197,94,0.4)]'
@@ -517,7 +671,7 @@ export function BiometricAppLock() {
                 ? (isIOS
                     ? 'bg-blue-500/15 border-2 border-blue-400 text-blue-400 shadow-[0_0_35px_rgba(59,130,246,0.35)]'
                     : 'bg-emerald-500/15 border-2 border-emerald-400 text-emerald-400 shadow-[0_0_35px_rgba(34,197,94,0.35)]')
-                : 'bg-zinc-900 border border-zinc-700 text-zinc-300 hover:border-emerald-500/50'
+                : 'bg-zinc-900 border border-zinc-700 text-zinc-300 hover:border-emerald-500/50 active:scale-95'
             }`}>
               
               {/* iOS Viewfinder Framing Corners */}
@@ -552,14 +706,14 @@ export function BiometricAppLock() {
                 <Lock className="w-4 h-4 text-amber-400" />
               )}
             </div>
-          </div>
+          </button>
 
           {/* Title & Prompt */}
           <div className="space-y-1.5">
-            <h2 className="text-xl font-black text-white tracking-tight flex items-center justify-center gap-1.5">
+            <h2 className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center justify-center gap-1.5">
               <span>{isArabic ? (isIOS ? 'التحقق عبر Face ID' : 'التحقق عبر بصمة الهاتف') : (isIOS ? 'Apple Face ID Verification' : 'Fingerprint Verification')}</span>
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed max-w-[270px] mx-auto">
+            <p className="text-xs text-zinc-400 leading-relaxed max-w-[280px] mx-auto">
               {scanSuccess ? (
                 <span className="text-emerald-400 font-bold">{isArabic ? 'تم التحقق بنجاح! جاري فتح التطبيق...' : 'Verified! Opening session...'}</span>
               ) : isAuthenticating ? (
@@ -571,18 +725,26 @@ export function BiometricAppLock() {
               ) : (
                 <span>
                   {isArabic
-                    ? `اضغط للتحقق عبر ${biometricName} لفتح حسابك أو استخدم كود الطالب.`
-                    : `Authenticate via ${biometricName} or enter student code.`}
+                    ? `اضغط بالأسفل للتحقق عبر ${biometricName} لفتح حسابك أو استخدم كود الطالب.`
+                    : `Tap below to authenticate via ${biometricName} or enter student code.`}
                 </span>
               )}
             </p>
           </div>
 
+          {/* Always-visible Biometric Error Banner */}
+          {errorMessage && (
+            <div className="w-full rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-300 font-semibold flex items-start gap-2 text-start animate-in fade-in duration-150">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{errorMessage}</span>
+            </div>
+          )}
+
           {/* Action Trigger Buttons */}
           <div className="w-full space-y-3 pt-1">
             <button
               type="button"
-              onClick={handleAuthorizeAndUnlock}
+              onClick={() => handleAuthorizeAndUnlock(true)}
               disabled={isAuthenticating || scanSuccess}
               className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
                 scanSuccess
@@ -594,17 +756,17 @@ export function BiometricAppLock() {
             >
               {scanSuccess ? (
                 <>
-                  <CheckCircle className="w-5 h-5 text-white" />
+                  <CheckCircle className="w-5 h-5 text-white shrink-0" />
                   <span>{isArabic ? 'تم تأكيد الهوية' : 'Identity Verified'}</span>
                 </>
               ) : isAuthenticating ? (
                 <>
-                  <RefreshCw className="w-5 h-5 animate-spin" />
+                  <RefreshCw className="w-5 h-5 animate-spin shrink-0" />
                   <span>{isArabic ? 'جاري الفحص...' : 'Verifying...'}</span>
                 </>
               ) : (
                 <>
-                  {isIOS ? <ScanFace className="w-5 h-5" /> : <Fingerprint className="w-5 h-5" />}
+                  {isIOS ? <ScanFace className="w-5 h-5 shrink-0" /> : <Fingerprint className="w-5 h-5 shrink-0" />}
                   <span>{isArabic ? `تشغيل ${biometricName}` : `Scan with ${biometricName}`}</span>
                 </>
               )}
@@ -617,12 +779,12 @@ export function BiometricAppLock() {
                 onClick={() => setShowPasscodeField(true)}
                 className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
-                <KeyRound className="w-3.5 h-3.5 text-zinc-400" />
+                <KeyRound className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span>{isArabic ? 'استخدام كود الطالب أو كلمة المرور' : 'Use Student Code or Password'}</span>
               </button>
             ) : (
               <form onSubmit={handlePasscodeSubmit} className="pt-2 border-t border-zinc-800/80 space-y-2 text-start animate-in fade-in duration-200">
-                <div className="flex items-center justify-between text-[11px] font-bold text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-zinc-400">
                   <span>{isArabic ? 'أدخل كود الطالب أو كلمة المرور:' : 'Student Code or Password:'}</span>
                   <button
                     type="button"
@@ -638,22 +800,17 @@ export function BiometricAppLock() {
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder={isArabic ? 'كود الطالب (مثال 91234)' : 'Student code or password'}
-                    className="flex-1 py-2 px-3 rounded-xl bg-zinc-900/90 border border-zinc-700 text-white text-xs placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
+                    className="flex-1 min-w-0 py-2 px-3 rounded-xl bg-zinc-900/90 border border-zinc-700 text-white text-xs placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
                     autoFocus
                   />
                   <button
                     type="submit"
                     disabled={isVerifyingPasscode}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shrink-0"
                   >
                     {isVerifyingPasscode ? '...' : (isArabic ? 'دخول' : 'Enter')}
                   </button>
                 </div>
-                {errorMessage && (
-                  <p className="text-[11px] text-rose-400 font-bold mt-1 text-start animate-in fade-in duration-150">
-                    ⚠️ {errorMessage}
-                  </p>
-                )}
               </form>
             )}
 
@@ -663,7 +820,7 @@ export function BiometricAppLock() {
               onClick={handleSignOutEscape}
               className="w-full py-2 px-3 rounded-xl text-[11px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>{isArabic ? 'تسجيل الخروج والعودة لصفحة الدخول' : 'Sign out & go to Login'}</span>
             </button>
           </div>

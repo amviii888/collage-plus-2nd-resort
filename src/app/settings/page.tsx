@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { LocalDataProvider, useLocalData } from '@/context/LocalDataContext';
 import { useToast } from '@/hooks/use-toast';
 import { AppCache } from '@/lib/cache';
-import { isStudentEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
+import { isStudentEmail, getStudentBarcodeFromEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import {
@@ -261,7 +261,7 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
             setLocalAttendance(mappedAttendance);
 
             // 5. Restore courses directly to Firestore cloud
-            if (backupCourses && backupCourses.length > 0) {
+            if (firestore && backupCourses && backupCourses.length > 0) {
                 await Promise.all(
                     backupCourses.map((c: any) => {
                         const courseRef = doc(firestore, 'teachers', teacherId, 'courses', c.id);

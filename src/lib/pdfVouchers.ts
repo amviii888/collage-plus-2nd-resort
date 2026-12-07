@@ -9,6 +9,7 @@ export interface VoucherCodeItem {
   collectionTitle?: string;
   price?: number;
   viewLimit?: number;
+  allowedViews?: number;
 }
 
 export async function generateShareCodesPdfVouchers({

@@ -65,6 +65,9 @@ export type AppThemeAsset = {
   accentColor: string;
   iconName: string;
   isGlobalEventActive?: boolean;
+  teacherId?: string;
+  teacherName?: string;
+  themeTitle?: string;
 
   // Rich theme customization options
   bgType?: 'solid' | 'gradient' | 'cyber';

@@ -412,6 +412,7 @@ function SAdminProfile({ userId, needsSetupInitial = false }: { userId: string; 
 
 function TeacherDashboard({ teacherId }: { teacherId: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
   const { 
@@ -426,7 +427,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
     triggerTwoWaySync
   } = useLocalData();
   const { user: activeUser } = useUser();
-  const teacherRef = useMemoFirebase(() => doc(firestore, 'teachers', teacherId), [firestore, teacherId]);
+  const teacherRef = useMemoFirebase(() => firestore ? doc(firestore, 'teachers', teacherId) : null, [firestore, teacherId]);
   const { data: cloudTeacher, isLoading: teacherLoading } = useDoc<Teacher>(teacherRef);
   
   // Auto-provision teacher record if missing in cloud
@@ -624,7 +625,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       setLocalAttendance(mappedAttendance);
 
       // 5. Restore courses directly to Firestore cloud
-      if (backupCourses && backupCourses.length > 0) {
+      if (firestore && backupCourses && backupCourses.length > 0) {
         await Promise.all(
           backupCourses.map((c: any) => {
             const courseRef = doc(firestore, 'teachers', teacherId, 'courses', c.id);
@@ -809,7 +810,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
 
               {teacher.subjects && teacher.subjects.length > 0 && (
                 <div className="flex items-center justify-center md:justify-start gap-1.5 pt-1 flex-wrap">
-                  {teacher.subjects.map(s => (
+                  {teacher.subjects.map((s: string) => (
                     <span key={s} className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-zinc-800">
                       {s}
                     </span>
@@ -2111,7 +2112,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
                             <div className="min-h-[180px]">
                                 <Suspense fallback={<div className="text-xs text-slate-500 dark:text-zinc-400 font-mono py-8 text-center">Loading university courses...</div>}>
-                                    <StudentCourses studentId={studentId} />
+                                    <StudentCourses studentId={studentId || ''} />
                                 </Suspense>
                             </div>
                         </div>
@@ -2145,7 +2146,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 <Suspense fallback={<div className="text-xs text-slate-500 dark:text-zinc-400 font-mono py-8 text-center">Loading assessment results...</div>}>
                                     <LatestTestResultCard 
                                         testAttemptId={student?.latestTestAttemptId} 
-                                        studentId={studentId}
+                                        studentId={studentId || ''}
                                         studentPhone={student?.phoneNumber}
                                         studentBarcodeId={student?.barcodeId}
                                         playpen={false} 
@@ -2708,7 +2709,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                 <AttendanceHistoryModal
                     isOpen={isAttendanceModalOpen}
                     onClose={() => setIsAttendanceModalOpen(false)}
-                    studentId={studentId}
+                    studentId={studentId || ''}
                     barcodeId={student?.barcodeId}
                     studentName={student?.name}
                 />

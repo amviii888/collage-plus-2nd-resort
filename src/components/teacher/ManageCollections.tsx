@@ -529,6 +529,7 @@ export function ManageCollections({ teacherId }: { teacherId: string }) {
     const { data: courses, isLoading: coursesLoading } = useCollection<Course>(coursesQuery);
 
     const handleSaveCollection = async (data: CourseCollection) => {
+        if (!firestore) return;
         const collectionRef = doc(firestore, `teachers/${teacherId}/courseCollections`, data.id);
         try {
             await setDoc(collectionRef, data, { merge: true });
@@ -541,6 +542,7 @@ export function ManageCollections({ teacherId }: { teacherId: string }) {
     };
     
     const handleDeleteCollection = async (collectionId: string) => {
+        if (!firestore) return;
         if (window.confirm('Are you sure you want to delete this collection?')) {
             const collectionRef = doc(firestore, `teachers/${teacherId}/courseCollections`, collectionId);
             await deleteDoc(collectionRef);

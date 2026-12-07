@@ -163,7 +163,7 @@ function HomeworkForm({ teacherId, onFinished, homeworkToEdit, localPlans }: { t
                     mode="single"
                     selected={field.value || undefined}
                     onSelect={field.onChange}
-                    disabled={(date) => {
+                    disabled={(date: Date) => {
                       const today = new Date();
                       today.setHours(0, 0, 0, 0);
                       return date < today;

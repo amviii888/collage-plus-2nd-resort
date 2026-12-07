@@ -427,10 +427,11 @@ export default function TeacherProfilePage() {
 
             return {
                 ...cloudTeacher,
+                assistantCode: cloudTeacher.assistantCode || '',
                 profilePictureUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
                 avatarUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-                heroImageUrl: normalizedHero || cloudTeacher.heroImageUrl || matchedProf?.heroImageUrl,
-            };
+                heroImageUrl: normalizedHero || cloudTeacher.heroImageUrl || matchedProf?.heroImageUrl || '',
+            } as Teacher;
         }
         if (matchedProf) {
             const customAvatar = (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) || matchedProf.avatarUrl || matchedProf.appIconPath || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
@@ -442,16 +443,16 @@ export default function TeacherProfilePage() {
                 email: `${matchedProf.code.toLowerCase()}@faculty.mol5saty.com`,
                 bio: matchedProf.descriptionAr || matchedProf.descriptionEn || 'الأستاذ الجامعي المعتمد بالمنصة.',
                 profilePictureUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-                avatarUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
                 heroImageUrl: normalizedHero,
                 subjects: [matchedProf.subjectAr],
                 gradesTaught: ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
+                assistantCode: '',
                 approved: true,
                 averageRating: 4.9,
                 ratingCount: matchedProf.studentsCount || 120,
                 viewCount: (matchedProf.studentsCount || 120) * 8,
                 createdAt: new Date().toISOString() as any
-            };
+            } as Teacher;
         }
         if (teacherId) {
             const customAvatar = localStorage.getItem(`custom_teacher_avatar_${teacherId}`) || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
@@ -462,15 +463,15 @@ export default function TeacherProfilePage() {
                 email: 'teacher@faculty.mol5saty.com',
                 bio: 'البوابة الأكاديمية الرسمية للأستاذ.',
                 profilePictureUrl: normalizedPfp,
-                avatarUrl: normalizedPfp,
                 heroImageUrl: '',
                 subjects: ['المقررات الجامعية'],
                 gradesTaught: ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
+                assistantCode: '',
                 approved: true,
                 averageRating: 5.0,
                 ratingCount: 10,
                 createdAt: new Date().toISOString() as any
-            };
+            } as Teacher;
         }
         return null;
     }, [cloudTeacher, matchedProf, teacherId]);
@@ -484,13 +485,13 @@ export default function TeacherProfilePage() {
         const approvalDate = teacher.approvalExpiresAt;
         const paymentDate = teacher.paymentDueDate;
 
-        const isApprovalExpired = approvalDate && (typeof approvalDate === 'string' ? new Date(approvalDate) : (approvalDate as any).toDate()) < now;
-        const isPaymentDue = paymentDate && (typeof paymentDate === 'string' ? new Date(paymentDate) : (paymentDate as any).toDate()) < now;
+        const isApprovalExpired = Boolean(approvalDate && (typeof approvalDate === 'string' ? new Date(approvalDate) : (approvalDate as any).toDate()) < now);
+        const isPaymentDue = Boolean(paymentDate && (typeof paymentDate === 'string' ? new Date(paymentDate) : (paymentDate as any).toDate()) < now);
 
         return isApprovalExpired || isPaymentDue;
     }, [teacher, matchedProf]);
 
-    const showApprovalWall = !matchedProf && isOwner && ((teacher && !teacher.approved) || isExpired);
+    const showApprovalWall = Boolean(!matchedProf && isOwner && ((teacher && !teacher.approved) || isExpired));
 
     const [copiedCode, setCopiedCode] = useState(false);
     const doctorCode = matchedProf?.code || (teacher as any)?.code || (teacherId && teacherId.length <= 4 ? teacherId : '');

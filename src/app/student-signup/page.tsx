@@ -261,28 +261,28 @@ const AuthHeader = () => {
   };
 
   return (
-    <header className="px-4 sm:px-8 py-3.5 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 backdrop-blur-md sticky top-0 z-40 bg-white/85 dark:bg-[#070b14]/85 shadow-xs transition-colors">
-      <Link href="/" className="flex items-center gap-2.5 group">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1e40af] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
+    <header className="px-3 sm:px-8 py-3 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md sticky top-0 z-40 bg-white/85 dark:bg-[#070b14]/85 shadow-xs transition-colors">
+      <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1e40af] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
           <div className="w-full h-full bg-white dark:bg-slate-900 rounded-[9px] flex items-center justify-center">
             <BookOpen className="w-4 h-4 text-[#2563eb] group-hover:scale-110 transition-transform" />
           </div>
         </div>
-        <div className="flex flex-col">
-          <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#0f172a] dark:text-white">
+        <div className="flex flex-col min-w-0">
+          <span className="font-extrabold text-base sm:text-xl tracking-tight text-[#0f172a] dark:text-white leading-tight truncate">
             {isArabic ? 'ملخصاتي' : 'Mol5saty'}
           </span>
-          <span className="text-[9px] text-[#2563eb] dark:text-blue-400 font-bold tracking-wider uppercase">
+          <span className="text-[8.5px] sm:text-[9px] text-[#2563eb] dark:text-blue-400 font-bold tracking-wider uppercase truncate">
             {isArabic ? 'تسجيل طالب جامعي' : 'COLLEGE REGISTRATION'}
           </span>
         </div>
       </Link>
       
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <button
           onClick={toggleTheme}
           type="button"
-          className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+          className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
           title={isDarkMode ? 'Light Mode' : 'Dark Mode'}
         >
           {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
@@ -290,15 +290,16 @@ const AuthHeader = () => {
 
         <button 
           onClick={toggleLanguage} 
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shadow-xs active:scale-95"
+          type="button"
+          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
         >
-          <Globe className="w-3.5 h-3.5 text-[#2563eb]"/>
+          <Globe className="w-3.5 h-3.5 text-[#2563eb] shrink-0"/>
           <span>{isArabic ? 'English' : 'عربي'}</span>
         </button>
         
         <Link 
           href="/signup-options" 
-          className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563eb] px-3 py-1.5 border border-slate-200 dark:border-slate-800 hover:border-[#2563eb] bg-white dark:bg-slate-900 rounded-xl transition-all shadow-xs"
+          className="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563eb] px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-slate-800 hover:border-[#2563eb] bg-white dark:bg-slate-900 rounded-xl transition-all shadow-xs whitespace-nowrap"
         >
           {isArabic ? 'تغيير الدور' : 'Change Role'}
         </Link>
@@ -1242,34 +1243,36 @@ export default function StudentSignupPage() {
 
   return (
     <div 
-      className="min-h-screen bg-white dark:bg-[#070b14] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563eb] selection:text-white relative flex flex-col justify-between transition-colors" 
+      className="min-h-screen w-full overflow-x-hidden bg-white dark:bg-[#070b14] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563eb] selection:text-white relative flex flex-col justify-between transition-colors" 
       dir={isArabic ? 'rtl' : 'ltr'} 
       id="student-signup-root"
     >
       {/* Background Soft Glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[350px] bg-gradient-to-b from-blue-100/50 via-indigo-50/20 dark:from-blue-900/20 dark:via-transparent to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-10 right-0 w-[400px] h-[400px] bg-blue-50/60 dark:bg-blue-950/20 rounded-full blur-[140px] pointer-events-none -z-10" />
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[350px] bg-gradient-to-b from-blue-100/50 via-indigo-50/20 dark:from-blue-900/20 dark:via-transparent to-transparent blur-3xl" />
+        <div className="absolute bottom-10 right-0 w-[300px] sm:w-[400px] h-[300px] sm:h-[400px] bg-blue-50/60 dark:bg-blue-950/20 rounded-full blur-[140px]" />
+      </div>
 
       <AuthHeader />
 
-      <main className="px-3 sm:px-6 py-6 sm:py-10 max-w-2xl mx-auto w-full my-auto">
+      <main className="px-2.5 sm:px-6 py-4 sm:py-10 max-w-2xl mx-auto w-full min-w-0 my-auto">
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white dark:bg-[#0b1329] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/5 dark:shadow-black/60 p-4 sm:p-8 md:p-10"
+          className="bg-white dark:bg-[#0b1329] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/5 dark:shadow-black/60 p-3.5 sm:p-8 md:p-10 min-w-0"
         >
           {/* Form Header */}
-          <div className="text-center mb-6 sm:mb-8">
-            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-[#1d4ed8] dark:text-blue-400 text-[11px] sm:text-xs font-bold mb-2.5 sm:mb-3">
-              <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <div className="text-center mb-5 sm:mb-8">
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5 max-w-full px-2.5 sm:px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-[#1d4ed8] dark:text-blue-400 text-[11px] sm:text-xs font-bold mb-2.5 sm:mb-3 text-center leading-tight">
+              <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>{isArabic ? 'بوابة تسجيل طلاب الجامعات' : 'COLLEGE STUDENT REGISTRATION'}</span>
             </span>
 
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-[#0f172a] dark:text-white tracking-tight">
+            <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-[#0f172a] dark:text-white tracking-tight leading-snug">
               {isArabic ? 'إنشاء حساب طالب جامعي' : 'Register College Student Account'}
             </h1>
-            <p className="text-[11px] sm:text-xs md:text-sm text-slate-600 dark:text-slate-400 mt-1.5 sm:mt-2 font-medium">
+            <p className="text-[11px] sm:text-xs md:text-sm text-slate-600 dark:text-slate-400 mt-1.5 sm:mt-2 font-medium leading-relaxed">
               {isArabic 
                 ? 'أدخل بياناتك الجامعية للحصول على كود الطالب والوصول لملخصات ومقررات كليتك.' 
                 : 'Enter your university details to generate your Student Code and access your courses.'}
@@ -1324,9 +1327,9 @@ export default function StudentSignupPage() {
 
             {/* Age & Governorate Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label htmlFor="age" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#2563eb]" />
+                  <Calendar className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                   <span>{isArabic ? 'العمر *' : 'Age *'}</span>
                 </Label>
                 <Input
@@ -1347,16 +1350,16 @@ export default function StudentSignupPage() {
                 {errors.age && <p className="text-xs text-red-500">{errors.age[0]}</p>}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#2563eb]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                   <span>{isArabic ? 'المحافظة *' : 'Governorate *'}</span>
                 </Label>
                 <Select value={governorate} onValueChange={(val) => {
                   setGovernorate(val);
                   if (errors.governorate) setErrors((prev: any) => ({ ...prev, governorate: undefined }));
                 }}>
-                  <SelectTrigger className="h-11 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
+                  <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
                     <SelectValue placeholder={isArabic ? 'اختر المحافظة' : 'Select'} />
                   </SelectTrigger>
                   <SelectContent className="max-h-60 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
@@ -1372,25 +1375,25 @@ export default function StudentSignupPage() {
             </div>
 
             {/* Dedicated WhatsApp Phone Verification Card */}
-            <div className={`rounded-2xl border transition-all p-4 space-y-3 ${
+            <div className={`rounded-2xl border transition-all p-3 sm:p-4 space-y-3 min-w-0 ${
               isPhoneVerified 
                 ? 'bg-emerald-500/10 border-emerald-500/30 dark:bg-emerald-950/25 dark:border-emerald-500/40' 
                 : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800'
             }`}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="phone" className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-[#2563eb]" />
+                  <Phone className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                   <span>{isArabic ? 'رقم الهاتف وتأكيد واتساب *' : 'Phone & WhatsApp Verification *'}</span>
                 </Label>
 
                 {isPhoneVerified ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] sm:text-xs font-bold shrink-0">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>{isArabic ? 'تم التحقق بنجاح ✅' : 'Verified ✅'}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold">
-                    <Lock className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px] sm:text-xs font-bold shrink-0">
+                    <Lock className="w-3 h-3 shrink-0" />
                     <span>{isArabic ? 'يلزم التحقق' : 'Verification Required'}</span>
                   </span>
                 )}
@@ -1398,14 +1401,14 @@ export default function StudentSignupPage() {
 
               {/* Phone Input with Interactive Lock & Confirm Button */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
                   <div className="flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-[#2563eb]" />
+                    <Phone className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                     <span>{isArabic ? 'رقم الهاتف الخاص بك (11 رقماً) *' : 'Your Personal Phone Number *'}</span>
                   </div>
                   {isPhoneLocked ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      <Lock className="w-3 h-3" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/30 shrink-0">
+                      <Lock className="w-3 h-3 shrink-0" />
                       <span>{isArabic ? 'الرقم مؤكد ومغلق' : 'Number Locked'}</span>
                     </span>
                   ) : (
@@ -1415,8 +1418,8 @@ export default function StudentSignupPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
+                <div className="flex flex-col min-[380px]:flex-row items-stretch min-[380px]:items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
                     <Input
                       id="phone"
                       name="phone"
@@ -1435,13 +1438,13 @@ export default function StudentSignupPage() {
                       placeholder="01xxxxxxxxx"
                       className={`h-11 rounded-xl text-sm font-mono tracking-wider transition-all ${
                         isPhoneLocked || isPhoneVerified
-                          ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-bold'
+                          ? 'pr-10 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-bold'
                           : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white'
                       }`}
                       dir="ltr"
                     />
                     {(isPhoneLocked || isPhoneVerified) && (
-                      <div className="absolute inset-y-0 right-0 rtl:left-0 rtl:right-auto px-3 flex items-center text-emerald-600">
+                      <div className="absolute inset-y-0 right-0 px-3 flex items-center text-emerald-600 pointer-events-none">
                         <CheckCircle className="w-5 h-5" />
                       </div>
                     )}
@@ -1465,9 +1468,9 @@ export default function StudentSignupPage() {
                         type="button"
                         size="sm"
                         onClick={() => handleLockPhone()}
-                        className="h-11 px-3.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shrink-0 flex items-center gap-1.5"
+                        className="h-11 px-3.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shrink-0 flex items-center justify-center gap-1.5"
                       >
-                        <Lock className="w-3.5 h-3.5" />
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
                         <span>{isArabic ? 'قفل وتأكيد' : 'Lock & Confirm'}</span>
                       </Button>
                     )
@@ -1521,13 +1524,13 @@ export default function StudentSignupPage() {
                 </div>
               ) : (
                 /* Unverified: Server Rate-Limited Interactive WhatsApp Step (Max 2/hour) */
-                <div className="rounded-2xl bg-white dark:bg-[#070e1f] border border-blue-200 dark:border-blue-900/60 p-3.5 sm:p-4 space-y-3 shadow-xs">
+                <div className="rounded-2xl bg-white dark:bg-[#070e1f] border border-blue-200 dark:border-blue-900/60 p-3 sm:p-4 space-y-3 shadow-xs min-w-0">
                   
                   {/* Step Description */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                        <MessageCircle className="w-4 h-4 text-[#25d366]" />
+                        <MessageCircle className="w-4 h-4 text-[#25d366] shrink-0" />
                         <span>{isArabic ? 'خطوة التحقق عبر واتساب:' : 'WhatsApp Verification Step:'}</span>
                       </span>
 
@@ -1536,7 +1539,7 @@ export default function StudentSignupPage() {
                           type="button"
                           onClick={() => handleRequestVerificationCode()}
                           disabled={isRequestingCode || waCooldownSeconds > 0}
-                          className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                          className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer shrink-0"
                           title={isArabic ? 'توليد كود جديد (الحد الأقصى 2 في الساعة)' : 'Generate new code (max 2/hour)'}
                         >
                           <RefreshCw className={`w-3 h-3 ${isRequestingCode ? 'animate-spin' : ''}`} />
@@ -1560,7 +1563,7 @@ export default function StudentSignupPage() {
                   {waCooldownSeconds > 0 && (
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-2 font-semibold">
                       <Clock className="w-4 h-4 shrink-0" />
-                      <span>
+                      <span className="leading-snug">
                         {isArabic
                           ? `تم الوصول للحد الأقصى للتحقق عبر واتساب (2/ساعة). يمكنك المحاولة بعد ${formatCooldown(waCooldownSeconds)}.`
                           : `WhatsApp verification limit reached (2/hour). Try again in ${formatCooldown(waCooldownSeconds)}.`}
@@ -1579,12 +1582,12 @@ export default function StudentSignupPage() {
                     return (
                     <>
                       {/* Verification Code Box (Always Visible & Copyable) */}
-                      <div className="flex items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                           <span className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0">
                             {isArabic ? 'كود التحقق:' : 'Code:'}
                           </span>
-                          <code className="px-2.5 py-1 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-sm tracking-wider select-all">
+                          <code className="px-2 sm:px-2.5 py-1 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 font-mono font-bold text-xs sm:text-sm tracking-wider select-all break-all">
                             {verifyMsg}
                           </code>
                         </div>
@@ -1592,16 +1595,16 @@ export default function StudentSignupPage() {
                         <button
                           type="button"
                           onClick={handleCopyCode}
-                          className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
+                          className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shrink-0"
                         >
-                          {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                          {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
                           <span>{copiedCode ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ الكود' : 'Copy Code')}</span>
                         </button>
                       </div>
 
                       {/* Bot Phone Number Box (Copyable for PC / Manual WhatsApp) */}
-                      <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/80 rounded-xl px-2.5 py-2 border border-slate-200 dark:border-slate-800">
-                        <div className="flex items-center gap-2 text-xs min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/80 rounded-xl px-2.5 py-2 border border-slate-200 dark:border-slate-800 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs min-w-0">
                           <span className="text-slate-500 dark:text-slate-400 shrink-0">
                             {isArabic ? 'أرسل الكود إلى رقم واتساب:' : 'Send to WhatsApp #:'}
                           </span>
@@ -1615,7 +1618,7 @@ export default function StudentSignupPage() {
                           onClick={handleCopyBotPhone}
                           className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
                         >
-                          {copiedBotPhone ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-slate-500" />}
+                          {copiedBotPhone ? <Check className="w-3 h-3 text-emerald-600 shrink-0" /> : <Copy className="w-3 h-3 text-slate-500 shrink-0" />}
                           <span>{copiedBotPhone ? (isArabic ? 'تم النسخ!' : 'Copied!') : (isArabic ? 'نسخ الرقم' : 'Copy Number')}</span>
                         </button>
                       </div>
@@ -1655,11 +1658,11 @@ export default function StudentSignupPage() {
                           }}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all text-center cursor-pointer"
+                          className="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all text-center leading-snug cursor-pointer"
                         >
-                          <MessageCircle className="w-4 h-4 fill-white" />
+                          <MessageCircle className="w-4 h-4 fill-white shrink-0" />
                           <span>{isArabic ? '📱 إرسال كود التفعيل عبر واتساب بنقرة واحدة' : '📱 Send Code via WhatsApp (1-Click)'}</span>
-                          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                          <ExternalLink className="w-3.5 h-3.5 opacity-80 shrink-0" />
                         </a>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-1 pt-1">
@@ -1731,12 +1734,12 @@ export default function StudentSignupPage() {
                   )}
 
                   {/* Live Listening Radar Indicator */}
-                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 text-[11px] text-blue-700 dark:text-blue-300">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <div className="flex items-start sm:items-center gap-2.5 p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 text-[11px] text-blue-700 dark:text-blue-300">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0 mt-1 sm:mt-0">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500"></span>
                     </span>
-                    <span className="truncate">
+                    <span className="leading-snug min-w-0">
                       {isArabic
                         ? 'في انتظار رسالة التفعيل... يتم الاستماع تلقائياً بدون تحديث الصفحة.'
                         : 'Listening live for your message... No page reload needed.'}
@@ -1749,10 +1752,10 @@ export default function StudentSignupPage() {
             </div>
 
             {/* University Selection */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center justify-between">
+            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#2563eb]" />
+                  <Building2 className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                   <span>{isArabic ? 'الجامعة أو المعهد المقيد به في مصر *' : 'University or Institute in Egypt *'}</span>
                 </Label>
                 <button
@@ -1770,9 +1773,9 @@ export default function StudentSignupPage() {
                       setErrors((prev: any) => ({ ...prev, university: undefined }));
                     }
                   }}
-                  className="text-[11px] text-[#2563eb] dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                  className="text-[11px] text-[#2563eb] dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer shrink-0"
                 >
-                  <Edit2 className="w-3 h-3" />
+                  <Edit2 className="w-3 h-3 shrink-0" />
                   <span>
                     {isCustomUniversityMode || university === '__custom__'
                       ? (isArabic ? 'العودة للاختيار من القائمة' : 'Pick from list')
@@ -1794,10 +1797,10 @@ export default function StudentSignupPage() {
                     }
                   }}
                 >
-                  <SelectTrigger className="h-11 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
-                    <SelectValue placeholder={isArabic ? 'اختر جامعتك (القاهرة، عين شمس، المنصورة، بدر، أو اكتب يدوياً...)' : 'Select your university in Egypt'} />
+                  <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
+                    <SelectValue placeholder={isArabic ? 'اختر جامعتك أو اكتبها يدوياً...' : 'Select your university in Egypt'} />
                   </SelectTrigger>
-                  <SelectContent className="max-h-72 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                  <SelectContent className="max-h-72 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-w-[calc(100vw-2rem)]">
                     <SelectItem value="__custom__" className="font-extrabold text-[#2563eb] dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/40 border-b border-blue-100 dark:border-blue-900/50 mb-1 py-2 cursor-pointer">
                       {isArabic ? '✏️ أخرى - كتابة اسم الجامعة أو المعهد يدوياً (اكتب اسم جامعتك)' : '✏️ Other - Type Your Custom University Name'}
                     </SelectItem>
@@ -1809,10 +1812,10 @@ export default function StudentSignupPage() {
                   </SelectContent>
                 </Select>
               ) : (
-                <div className="space-y-2 p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 animate-in fade-in slide-in-from-top-1">
-                  <div className="flex items-center justify-between text-xs font-bold text-blue-900 dark:text-blue-200">
+                <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 animate-in fade-in slide-in-from-top-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-blue-900 dark:text-blue-200">
                     <span className="flex items-center gap-1.5">
-                      <Edit2 className="w-3.5 h-3.5 text-[#2563eb]" />
+                      <Edit2 className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                       <span>{isArabic ? 'اسم الجامعة أو المعهد العالي (كتابة يدوية):' : 'Custom University or Institute Name:'}</span>
                     </span>
                     <button
@@ -1822,7 +1825,7 @@ export default function StudentSignupPage() {
                         setUniversity('');
                         setCustomUniversity('');
                       }}
-                      className="text-[10px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
+                      className="text-[10px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer shrink-0"
                     >
                       {isArabic ? 'إلغاء والعودة للقائمة' : 'Back to list'}
                     </button>
@@ -1842,7 +1845,7 @@ export default function StudentSignupPage() {
                     className="h-11 rounded-xl border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-sm font-medium focus:border-blue-500 text-[#0f172a] dark:text-white"
                     autoFocus
                   />
-                  <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300 leading-relaxed">
                     {isArabic
                       ? '💡 سيتم اعتماد هذا الاسم في حسابك وكارنيه الطالب الجامعي وفي العلامة المائية للمحاضرات.'
                       : '💡 This custom name will appear on your student pass and lecture watermarks.'}
@@ -1853,19 +1856,19 @@ export default function StudentSignupPage() {
             </div>
 
             {/* Faculty / College Discipline */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#2563eb]" />
+                <BookOpen className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                 <span>{isArabic ? 'الكلية / التخصص الأكاديمي *' : 'Faculty / Discipline *'}</span>
               </Label>
               <Select value={facultyCategory} onValueChange={(val) => {
                 setFacultyCategory(val);
                 if (errors.facultyCategory) setErrors((prev: any) => ({ ...prev, facultyCategory: undefined }));
               }}>
-                <SelectTrigger className="h-11 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
-                  <SelectValue placeholder={isArabic ? 'اختر كليتك (طب، أسنان، صيدلة، هندسة، حاسبات، تجارة...)' : 'Select your faculty discipline'} />
+                <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
+                  <SelectValue placeholder={isArabic ? 'اختر كليتك (طب، أسنان، صيدلة، هندسة...)' : 'Select your faculty discipline'} />
                 </SelectTrigger>
-                <SelectContent className="max-h-64 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <SelectContent className="max-h-64 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-w-[calc(100vw-2rem)]">
                   {FACULTY_DISCIPLINES.map(f => (
                     <SelectItem key={f.id} value={f.id}>
                       {isArabic ? f.nameAr : f.nameEn}
@@ -1878,7 +1881,7 @@ export default function StudentSignupPage() {
 
             {/* Academic Year & Doctor Code */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   {isArabic ? 'الفرقة الدراسية *' : 'Academic Year *'}
                 </Label>
@@ -1886,10 +1889,10 @@ export default function StudentSignupPage() {
                   setAcademicYear(val);
                   if (errors.academicYear) setErrors((prev: any) => ({ ...prev, academicYear: undefined }));
                 }}>
-                  <SelectTrigger className="h-11 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
+                  <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
                     <SelectValue placeholder={isArabic ? 'اختر فرقتك الدراسية' : 'Select Year'} />
                   </SelectTrigger>
-                  <SelectContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                  <SelectContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-w-[calc(100vw-2rem)]">
                     {ACADEMIC_YEARS.map(y => (
                       <SelectItem key={y.id} value={y.id}>
                         {isArabic ? y.nameAr : y.nameEn}
@@ -1900,13 +1903,13 @@ export default function StudentSignupPage() {
                 {errors.academicYear && <p className="text-xs text-red-500">{errors.academicYear[0]}</p>}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="professorCode" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor="professorCode" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#2563eb]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                     <span>{isArabic ? 'كود أستاذ المادة (2-4 أحرف) *' : 'Doctor Code (2-4 letters) *'}</span>
                   </div>
-                  <span className="text-[10px] text-blue-600 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full font-mono font-bold">
+                  <span className="text-[10px] text-blue-600 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full font-mono font-bold shrink-0">
                     {isArabic ? 'مثل: VV أو PHYS' : 'e.g. VV or PHYS'}
                   </span>
                 </Label>
@@ -1926,15 +1929,15 @@ export default function StudentSignupPage() {
                 {/* Live verification indicator */}
                 {isCheckingProfCode && (
                   <div className="flex items-center gap-1.5 text-xs text-blue-500 animate-pulse pt-0.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     <span>{isArabic ? 'جاري التحقق من كود الدكتور...' : 'Verifying doctor code...'}</span>
                   </div>
                 )}
 
                 {resolvedProfessor && !isCheckingProfCode && (
-                  <div className="flex items-center gap-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold animate-in fade-in">
+                  <div className="flex items-center gap-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold animate-in fade-in min-w-0">
                     <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div className="truncate">
+                    <div className="min-w-0 truncate">
                       <span className="font-bold">{resolvedProfessor.name}</span>
                       <span className="opacity-75 text-[10px] ml-1">({resolvedProfessor.subjectAr || resolvedProfessor.subjectEn || resolvedProfessor.code})</span>
                     </div>
@@ -1942,14 +1945,14 @@ export default function StudentSignupPage() {
                 )}
 
                 {professorCodeInput.trim().length >= 2 && !resolvedProfessor && !isCheckingProfCode && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium leading-relaxed">
                     {isArabic
                       ? `⚠️ كود [ ${professorCodeInput.trim().toUpperCase()} ] غير مسجل بعد في المنظومة. تأكد من كود الدكتور.`
                       : `⚠️ Doctor code [ ${professorCodeInput.trim().toUpperCase()} ] not registered yet.`}
                   </p>
                 )}
 
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   {isArabic
                     ? 'أدخل كود الدكتور الخاص بك (2 إلى 4 أحرف) لربطك بفرقته وضبط هوية وأيقونة التطبيق باسمه.'
                     : 'Enter the 2-4 letter doctor code to link their portal and custom app icon.'}
@@ -1990,13 +1993,14 @@ export default function StudentSignupPage() {
             </div>
 
             {/* Terms Checkbox */}
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex items-start gap-2.5 pt-2">
               <Checkbox
                 id="terms"
                 checked={agreed}
                 onCheckedChange={(checked) => setAgreed(checked === true)}
+                className="mt-0.5 shrink-0"
               />
-              <label htmlFor="terms" className="text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+              <label htmlFor="terms" className="text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none leading-relaxed">
                 {isArabic 
                   ? 'أوافق على شروط الاستخدام وسياسة الخصوصية الأكاديمية للمنصة.' 
                   : 'I agree to the Terms of Service and Academic Privacy Policy.'}
@@ -2008,7 +2012,7 @@ export default function StudentSignupPage() {
               <Button
                 type="submit"
                 disabled={isSubmitting || !agreed || !isPhoneVerified || signupCooldownSeconds > 0}
-                className={`w-full h-12 rounded-xl text-white font-bold text-sm shadow-lg transition-all cursor-pointer ${
+                className={`w-full h-auto min-h-12 py-3 px-3 sm:px-4 rounded-xl text-white font-bold text-xs sm:text-sm shadow-lg transition-all cursor-pointer whitespace-normal text-center leading-snug ${
                   isPhoneVerified && signupCooldownSeconds === 0
                     ? 'bg-[#2563eb] hover:bg-[#1d4ed8] shadow-blue-500/25'
                     : 'bg-slate-400 dark:bg-slate-700 opacity-60 cursor-not-allowed shadow-none'
@@ -2018,7 +2022,7 @@ export default function StudentSignupPage() {
                   <span>{isArabic ? 'جاري إنشاء حسابك الجامعي...' : 'Creating College Account...'}</span>
                 ) : signupCooldownSeconds > 0 ? (
                   <span className="flex items-center justify-center gap-2">
-                    <Clock className="w-4 h-4 text-amber-300" />
+                    <Clock className="w-4 h-4 text-amber-300 shrink-0" />
                     <span>
                       {isArabic
                         ? `انتظر ${formatCooldown(signupCooldownSeconds)} للمحاولة مجدداً`
@@ -2027,20 +2031,20 @@ export default function StudentSignupPage() {
                   </span>
                 ) : !isPhoneVerified ? (
                   <span className="flex items-center justify-center gap-2">
-                    <Lock className="w-4 h-4 text-amber-300" />
-                    <span>{isArabic ? '🔒 يلزم تأكيد رقم الهاتف عبر واتساب لتفعيل التسجيل' : '🔒 WhatsApp Verification Required to Register'}</span>
+                    <Lock className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span>{isArabic ? 'يلزم تأكيد رقم الهاتف عبر واتساب لتفعيل التسجيل' : 'WhatsApp Verification Required to Register'}</span>
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                    <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
                     <span>{isArabic ? 'إنشاء الحساب وتوليد كود الطالب' : 'Create Account & Generate Student Code'}</span>
-                    {isArabic ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                    {isArabic ? <ArrowLeft className="w-4 h-4 shrink-0" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
                   </span>
                 )}
               </Button>
 
               {!isPhoneVerified && (
-                <p className="text-[11px] text-center text-amber-600 dark:text-amber-400 font-medium">
+                <p className="text-[11px] text-center text-amber-600 dark:text-amber-400 font-medium leading-relaxed">
                   {isArabic
                     ? '⚠️ الزر مقفل تلقائياً لحين إرسال كود التفعيل وتأكيده من البوت على واتساب.'
                     : '⚠️ Button is locked until the verification code is received via WhatsApp.'}

@@ -156,7 +156,6 @@ const resources = {
       "Select your name and enter password.": "Select your name and enter password.",
       "Select your name...": "Select your name...",
       "Loading aides...": "Loading aides...",
-      "Password": "Password",
       "Login": "Login",
       "Are you an S-Admin?": "Are you an S-Admin?",
       "Login Here": "Login Here",
@@ -167,7 +166,6 @@ const resources = {
       "Welcome": "Welcome",
       "Enroll Student": "Enroll Student",
       "Mark Attendance": "Mark Attendance",
-      "Logout": "Logout",
       "All Students": "All Students",
       "Expiring Soon": "Expiring Soon",
       "Debt Students": "Debt Students",
@@ -209,7 +207,6 @@ const resources = {
       "Or enter barcode, name, phone...": "Or enter ID, name, phone...",
       "Multiple students found. Please select one:": "Multiple students found. Please select one:",
       "Which teacher are they seeing today?": "Which teacher are they seeing today?",
-      "Cancel": "Cancel",
       "Confirm Check In": "Confirm Check In",
       "Search": "Search",
       "Student Not Found": "Student Not Found",
@@ -525,7 +522,6 @@ const resources = {
       "Grades Taught": "Grades Taught",
       "Select Grade": "Select Grade",
       "Select Plan": "Select Plan",
-      "All Grades": "All Grades",
       "All Plans": "All Plans",
       "No Homework Found": "No Homework Found",
       "There is no active homework for the selected filters.": "There is no active homework for the selected filters.",
@@ -537,9 +533,7 @@ const resources = {
       "Invalid Code": "Invalid Code",
       "No test found with that code. Please check the code and try again.": "No test found with that code. Please check the code and try again.",
       "Rate this teacher": "Rate this teacher",
-      "Thank you for your feedback!": "Thank you for your feedback!",
       "You rated this teacher": "You rated this teacher",
-      "star(s).": "star(s).",
       "Profile Not Active": "Profile Not Active",
       "This teacher's profile is not currently active. Please check back later.": "This teacher's profile is not currently active. Please check back later.",
       "Payment Information": "Payment Information",
@@ -1088,7 +1082,6 @@ const resources = {
       "Grades Taught": "الصفوف التي يدرسها",
       "Select Grade": "اختر الصف الدراسي",
       "Select Plan": "اختر الخطة الدراسية",
-      "All Grades": "جميع الصفوف",
       "All Plans": "جميع الخطط",
       "No Homework Found": "لم يتم العثور على واجبات",
       "There is no active homework for the selected filters.": "لا توجد واجبات نشطة للمرشحات المحددة.",
@@ -1100,9 +1093,7 @@ const resources = {
       "Invalid Code": "رمز غير صالح",
       "No test found with that code. Please check the code and try again.": "لم يتم العثور على اختبار بهذا الرمز. يرجى التحقق من الرمز والمحاولة مرة أخرى.",
       "Rate this teacher": "قيم هذا المعلم",
-      "Thank you for your feedback!": "شكراً لتعليقاتك!",
       "You rated this teacher": "لقد قيمت هذا المعلم بـ",
-      "star(s).": "نجوم.",
       "Profile Not Active": "الحساب غير نشط",
       "This teacher's profile is not currently active. Please check back later.": "ملف المعلم غير نشط حالياً. يرجى التحقق لاحقاً.",
       "Payment Information": "معلومات الدفع",
@@ -1187,7 +1178,6 @@ const resources = {
       "This tool deletes both student profiles and student sync data.": "تقوم هذه الأداة بحذف حسابات المترددين وبيانات المزامنة للطلاب.",
       "Expand Sidebar": "توسيع القائمة الجانبية",
       "Go to Main Site": "الذهاب للموقع الرئيسي",
-      "Logout": "تسجيل الخروج",
       "Admin Access Required": "مطلوب صلاحية المسؤول",
       "Doctor Codes & App Branding Management": "إدارة الدكاترة وهوية التطبيق والأكواد",
       "Link doctor accounts with 2-4 letter codes and codebase icons.": "ربط حسابات الدكاترة بأكواد 2-4 أحرف وتعيين أيقونات التطبيق من مجلد الكود (`/public/professors-custom/`).",
@@ -1213,7 +1203,6 @@ const resources = {
       "Create and activate a new faculty account in the database.": "إنشاء وتفعيل حساب أستاذ جديد في قاعدة البيانات الجامعية.",
       "Full Doctor Name": "اسم الدكتور بالكامل",
       "Academic Email": "البريد الإلكتروني الأكاديمي",
-      "Password": "كلمة المرور",
       "Profile Picture (URL or Upload)": "صورة الدكتور الشخصية (رابط أو رفع)",
       "Hero Cover Banner (URL)": "صورة الغلاف الهيدر (Hero Banner)",
       "Subject & Specialization": "المادة والترخيص الأكاديمي (مخصص)",
@@ -1225,8 +1214,7 @@ const resources = {
       "Platform Name for Students": "اسم المنصة الخاص بالتطبيق (عربي)",
       "Custom Image Icon Path (/public/professors-custom/filename.svg or URL):": "مسار صورة/أيقونة الدكتور من مجلد الكود (`/public/professors-custom/`):",
       "Enter path of any image or icon placed inside /public/professors-custom/filename.png": "أدخل مسار أي صورة أو أيقونة قمت برفعها للمشروع داخل /public/professors-custom/filename.png",
-      "Save & Confirm Branding": "حفظ واعتماد كود الدكتور والهوية",
-      "Cancel": "إلغاء"
+      "Save & Confirm Branding": "حفظ واعتماد كود الدكتور والهوية"
     }
   }
 };
@@ -1234,9 +1222,9 @@ const resources = {
 // This function needs to be outside the component to be accessible by the initialization code.
 const getInitialLanguage = () => {
     if (typeof window !== 'undefined') {
-        return localStorage.getItem('universe-lang') || 'en';
+        return localStorage.getItem('universe-lang') || localStorage.getItem('mol5saty-lang') || 'ar';
     }
-    return 'en';
+    return 'ar';
 };
 
 i18n
@@ -1244,7 +1232,7 @@ i18n
   .init({
     resources,
     lng: getInitialLanguage(), // Set language on initialization
-    fallbackLng: 'en',
+    fallbackLng: 'ar',
     interpolation: {
       escapeValue: false, // React already protects from XSS
     },

@@ -590,7 +590,7 @@ export default function AdminTeacherManagementPage() {
                 const userCredential = await createUserWithEmailAndPassword(secondaryAuth, data.email, data.password);
                 teacherId = userCredential.user.uid;
                 await signOut(secondaryAuth);
-                await deleteApp(secondaryApp);
+                if (secondaryApp) await deleteApp(secondaryApp);
             } else {
                 const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
                 teacherId = userCredential.user.uid;

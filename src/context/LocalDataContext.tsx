@@ -546,7 +546,7 @@ export function LocalDataProvider({ children, teacherId }: { children: React.Rea
     );
 }
 
-export function useLocalData() {
+export function useLocalData(): LocalDataContextType {
     const context = React.useContext(LocalDataContext);
     if (context === undefined) {
         return {

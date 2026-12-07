@@ -141,8 +141,10 @@ export default function StudentCourses({ studentId }: { studentId: string }) {
                 }
                 return null;
             });
-            const resolvedCourses = (await Promise.all(coursePromises)).filter((c): c is Course & { teacher?: Teacher; progress?: number; access?: CourseAccess } => c !== null);
-            setCourses(resolvedCourses);
+            const resolvedCourses = (await Promise.all(coursePromises)).filter(
+                (c): c is NonNullable<typeof c> => c !== null
+            );
+            setCourses(resolvedCourses as any);
             setIsLoadingCourses(false);
         };
 

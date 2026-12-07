@@ -63,6 +63,7 @@ export default function TeacherProfileEditPage() {
             heroImageUrl: (typeof window !== 'undefined' ? localStorage.getItem(`custom_teacher_hero_${currentId}`) : null) || '',
             subjects: ['المقررات الجامعية'],
             gradesTaught: ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
+            assistantCode: '',
             approved: true,
             createdAt: new Date().toISOString() as any,
         };

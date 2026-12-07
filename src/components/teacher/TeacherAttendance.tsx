@@ -20,6 +20,7 @@ import { useLocalData } from '@/context/LocalDataContext';
 
 interface TeacherAttendanceProps {
   teacherId: string;
+  isAssistant?: boolean;
 }
 
 export function TeacherAttendance({ teacherId }: TeacherAttendanceProps) {

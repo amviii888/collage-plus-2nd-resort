@@ -9,14 +9,19 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay,
 export interface CalendarProps {
   className?: string;
   classNames?: Record<string, string>;
-  selected?: Date | Date[];
-  onSelect?: (date: Date | undefined) => void;
+  selected?: Date | Date[] | { from?: Date; to?: Date };
+  onSelect?: (date: any) => void;
   onDayClick?: (date: Date) => void;
   month?: Date;
+  defaultMonth?: Date;
   onMonthChange?: (month: Date) => void;
   showOutsideDays?: boolean;
+  modifiers?: Record<string, any>;
   modifiersClassNames?: Record<string, string>;
-  mode?: 'single' | 'multiple';
+  mode?: 'single' | 'multiple' | 'range';
+  disabled?: (date: Date) => boolean;
+  initialFocus?: boolean;
+  numberOfMonths?: number;
 }
 
 function Calendar({
@@ -25,10 +30,14 @@ function Calendar({
   onSelect,
   onDayClick,
   month: controlledMonth,
+  defaultMonth,
   onMonthChange,
+  modifiers,
   modifiersClassNames,
+  mode = 'single',
+  disabled,
 }: CalendarProps) {
-  const [internalMonth, setInternalMonth] = React.useState<Date>(controlledMonth || new Date());
+  const [internalMonth, setInternalMonth] = React.useState<Date>(controlledMonth || defaultMonth || new Date());
   const currentMonth = controlledMonth || internalMonth;
 
   const handlePrevMonth = () => {
@@ -58,12 +67,33 @@ function Calendar({
     if (Array.isArray(selected)) {
       return selected.some(d => isSameDay(d, day));
     }
-    return isSameDay(selected, day);
+    if (selected instanceof Date) {
+      return isSameDay(selected, day);
+    }
+    const range = selected as { from?: Date; to?: Date };
+    if (range.from && range.to) {
+      return day >= range.from && day <= range.to;
+    }
+    if (range.from) return isSameDay(range.from, day);
+    return false;
   };
 
   const handleDateClick = (day: Date) => {
+    if (disabled && disabled(day)) return;
     if (onDayClick) onDayClick(day);
-    if (onSelect) onSelect(day);
+    if (!onSelect) return;
+    if (mode === 'range') {
+      const current = (selected && !(selected instanceof Date) && !Array.isArray(selected)) ? selected : {};
+      if (!current.from || (current.from && current.to)) {
+        onSelect({ from: day, to: undefined });
+      } else if (day < current.from) {
+        onSelect({ from: day, to: current.from });
+      } else {
+        onSelect({ from: current.from, to: day });
+      }
+      return;
+    }
+    onSelect(day);
   };
 
   const weekHeaders = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -105,13 +135,24 @@ function Calendar({
         {days.map((day) => {
           const sel = isSelected(day);
           const today = isSameDay(day, new Date());
+          const isDayDisabled = disabled ? disabled(day) : false;
+          const modifierClass = modifiers
+            ? Object.entries(modifiers).reduce((acc, [key, dates]) => {
+                if (Array.isArray(dates) && dates.some((d: Date) => isSameDay(d, day))) {
+                  return cn(acc, modifiersClassNames?.[key]);
+                }
+                return acc;
+              }, '')
+            : '';
           return (
             <button
               key={day.toISOString()}
               type="button"
+              disabled={isDayDisabled}
               onClick={() => handleDateClick(day)}
               className={cn(
-                'h-9 w-9 rounded-xl text-sm font-medium transition-colors flex items-center justify-center cursor-pointer',
+                'h-9 w-9 rounded-xl text-sm font-medium transition-colors flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+                modifierClass,
                 sel 
                   ? (modifiersClassNames?.selected || 'bg-primary text-primary-foreground font-bold shadow-xs') 
                   : today 

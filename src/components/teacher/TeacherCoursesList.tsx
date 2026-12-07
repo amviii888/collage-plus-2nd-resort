@@ -29,6 +29,7 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
     const grades = new Set<string>();
     courses.forEach(c => {
       if (c.grade) grades.add(c.grade);
+      else if (Array.isArray(c.grades)) c.grades.forEach(g => grades.add(g));
     });
     return Array.from(grades);
   }, [courses]);
@@ -41,7 +42,7 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
         c.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
         c.description?.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const matchesGrade = selectedGrade === 'all' || c.grade === selectedGrade;
+      const matchesGrade = selectedGrade === 'all' || c.grade === selectedGrade || (Array.isArray(c.grades) && c.grades.includes(selectedGrade));
 
       const matchesAccess = selectedAccess === 'all' || 
         (selectedAccess === 'free' && !c.locked) || 
@@ -52,7 +53,7 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
 
     result.sort((a, b) => {
       if (sortBy === 'views') {
-        return (b.viewsCount || 0) - (a.viewsCount || 0);
+        return (b.viewsCount ?? b.viewCount ?? 0) - (a.viewsCount ?? a.viewCount ?? 0);
       }
       if (sortBy === 'title') {
         return (a.title || '').localeCompare(b.title || '');

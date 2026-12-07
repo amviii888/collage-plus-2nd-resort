@@ -59,6 +59,7 @@ export type Teacher = {
   createdAt?: Timestamp; // Added for sorting by newest
   password?: string;
   initialPassword?: string;
+  watermarkConfig?: any;
 };
 
 export type TeacherRating = {
@@ -132,11 +133,15 @@ export type Course = {
   attachmentType?: 'images' | 'pdf' | 'link'; // Type of lecture material
   videoNote?: string; // Optional note displayed with the video
   grades: Grade[];
+  grade?: Grade;
   subjects: string[]; // Added subjects to course
   locked: boolean;
   lockMode?: 'requests_only' | 'codes_only' | 'both';
   price?: number;
   viewLimit?: number; // The number of times a student can open the course after unlocking it. 0 or undefined means unlimited views.
+  viewCount?: number;
+  viewsCount?: number;
+  totalViews?: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
   ratingCount?: number;
@@ -505,6 +510,8 @@ export type LocalStudent = {
   notes?: string;
   synced?: boolean;
   updatedAt?: string;
+  xp?: number;
+  parentPhoneNumber?: string;
 };
 
 export interface LocalEnrollment extends LocalStudent {
