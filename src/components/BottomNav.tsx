@@ -103,7 +103,7 @@ export function BottomNav() {
   return (
     <footer className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none flex justify-center pb-3 sm:pb-4 px-4">
       <nav 
-        className="pointer-events-auto flex items-center justify-center gap-1.5 p-1.5 rounded-full border border-slate-200/90 dark:border-blue-500/20 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-xl shadow-xl shadow-slate-900/10 dark:shadow-black/60 transition-all duration-300 ring-1 ring-slate-900/5 dark:ring-white/5"
+        className="pointer-events-auto flex items-center justify-center gap-1.5 p-1.5 rounded-full border border-slate-200/90 dark:border-[#1E293B] bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl shadow-xl shadow-slate-900/10 dark:shadow-black/60 transition-all duration-300 ring-1 ring-slate-900/5 dark:ring-white/5"
         aria-label="Academic Navigation Bar"
       >
         {navItems.map((item) => {

@@ -24,7 +24,7 @@ export function LatestTestResultCard({
 }) {
     const firestore = useFirestore();
     const { t, i18n } = useTranslation();
-    const isArabic = i18n.language === 'ar';
+    const isArabic = i18n.language !== 'en';
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
     const attemptRef = useMemoFirebase(() => {
@@ -36,7 +36,7 @@ export function LatestTestResultCard({
 
     if (isLoading) {
         return (
-            <div className="p-5 rounded-2xl border border-blue-900/20 dark:border-blue-500/20 bg-slate-50/50 dark:bg-slate-900/50 space-y-4">
+            <div className="p-5 rounded-2xl border border-blue-900/20 dark:border-[#1E293B] bg-slate-50/50 dark:bg-[#131C2E] space-y-4">
                 <div className="flex items-center justify-between">
                     <Skeleton className="h-4 w-32 bg-slate-200 dark:bg-slate-800" />
                     <Skeleton className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800" />
@@ -50,7 +50,7 @@ export function LatestTestResultCard({
 
     if (!testResult) {
         return (
-            <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 text-center space-y-3 transition-colors">
+            <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-[#1E293B] bg-slate-50/40 dark:bg-[#131C2E] text-center space-y-3 transition-colors">
                 <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 mx-auto flex items-center justify-center">
                     <Sparkles className="w-6 h-6" />
                 </div>
@@ -67,7 +67,7 @@ export function LatestTestResultCard({
                 <div className="pt-2 flex justify-center">
                     <button
                         onClick={() => setIsHistoryOpen(true)}
-                        className="py-1.5 px-3.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                        className="py-1.5 px-3.5 rounded-xl border border-blue-200 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                     >
                         <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                         <span>{isArabic ? 'سجل الاختبارات الشامل' : 'Test History'}</span>
@@ -89,10 +89,10 @@ export function LatestTestResultCard({
     const correctCount = testResult.answers.length - testResult.incorrectQuestions.length;
 
     return (
-        <div className="p-5 rounded-2xl border border-blue-900/20 dark:border-blue-500/20 bg-slate-50/70 dark:bg-slate-900/70 space-y-4">
+        <div className="p-5 rounded-2xl border border-blue-900/20 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#131C2E] space-y-4">
             <div className="flex items-center justify-between">
                 <div>
-                    <span className="text-[10px] font-mono tracking-wider uppercase text-blue-600 dark:text-blue-400 font-semibold block">
+                    <span className="text-[10px] font-mono tracking-wider uppercase text-blue-600 dark:text-amber-400 font-semibold block">
                         {isArabic ? 'أحدث نتيجة اختبار' : 'LATEST ASSESSMENT'}
                     </span>
                     <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">
@@ -101,7 +101,7 @@ export function LatestTestResultCard({
                 </div>
                 <button
                     onClick={() => setIsHistoryOpen(true)}
-                    className="py-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                    className="py-1.5 px-3 rounded-xl border border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                 >
                     <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>{isArabic ? 'السجل' : 'History'}</span>
@@ -109,12 +109,12 @@ export function LatestTestResultCard({
             </div>
 
             {/* Score Showcase */}
-            <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 shadow-xs">
+            <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] shadow-xs">
                 <div>
-                    <div className="text-3xl font-black font-mono tracking-tight text-blue-600 dark:text-blue-400">
+                    <div className="text-3xl font-black font-mono tracking-tight text-blue-600 dark:text-blue-400 tabular-nums">
                         {Math.round(percentage)}%
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 block">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 block tabular-nums">
                         {testResult.score} / {testResult.totalPoints} {isArabic ? 'درجة' : 'Points'}
                     </span>
                 </div>

@@ -47,7 +47,7 @@ try {
  * A failsafe wrapper around zodResolver that catches any unhandled ZodError
  * re-thrown by @hookform/resolvers and converts it to nested form errors.
  */
-export function safeZodResolver<T extends z.ZodTypeAny>(schema: T) {
+export function safeZodResolver<T extends z.ZodTypeAny>(schema: T): any {
   const base = zodResolver(schema);
   return async (values: any, context: any, options: any) => {
     try {

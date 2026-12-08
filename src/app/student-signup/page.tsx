@@ -43,6 +43,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { findProfessorByCode, addProfessorCodeToStudent, setActiveProfessorBranding, resolveProfessorFromCloudOrLocal } from '@/lib/professors-registry';
+import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { motion } from 'motion/react';
 
@@ -221,7 +222,8 @@ const ACADEMIC_YEARS = [
 ];
 
 const AuthHeader = () => {
-  const isArabic = i18next.language === 'ar';
+  const { i18n } = useTranslation();
+  const isArabic = i18n.language !== 'en';
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
@@ -254,25 +256,28 @@ const AuthHeader = () => {
 
   const toggleLanguage = () => {
     const newLang = isArabic ? 'en' : 'ar';
-    i18next.changeLanguage(newLang);
+    i18n.changeLanguage(newLang);
     if (typeof window !== 'undefined') {
       localStorage.setItem('mol5saty-lang', newLang);
+      localStorage.setItem('universe-lang', newLang);
+      document.documentElement.lang = newLang;
+      document.documentElement.dir = newLang === 'en' ? 'ltr' : 'rtl';
     }
   };
 
   return (
-    <header className="px-3 sm:px-8 py-3 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md sticky top-0 z-40 bg-white/85 dark:bg-[#070b14]/85 shadow-xs transition-colors">
+    <header className="px-3 sm:px-8 py-3 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-[#1E293B] backdrop-blur-md sticky top-0 z-40 bg-white/85 dark:bg-[#090D16]/90 shadow-xs transition-colors">
       <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
-        <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1e40af] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
-          <div className="w-full h-full bg-white dark:bg-slate-900 rounded-[9px] flex items-center justify-center">
-            <BookOpen className="w-4 h-4 text-[#2563eb] group-hover:scale-110 transition-transform" />
+        <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
+          <div className="w-full h-full bg-white dark:bg-[#131C2E] rounded-[9px] flex items-center justify-center">
+            <BookOpen className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6] group-hover:scale-110 transition-transform" />
           </div>
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="font-extrabold text-base sm:text-xl tracking-tight text-[#0f172a] dark:text-white leading-tight truncate">
+          <span className="font-extrabold text-base sm:text-xl tracking-tight text-[#0f172a] dark:text-slate-50 leading-tight truncate">
             {isArabic ? 'ملخصاتي' : 'Mol5saty'}
           </span>
-          <span className="text-[8.5px] sm:text-[9px] text-[#2563eb] dark:text-blue-400 font-bold tracking-wider uppercase truncate">
+          <span className="text-[8.5px] sm:text-[9px] text-[#D97706] dark:text-[#F59E0B] font-bold tracking-wider uppercase truncate">
             {isArabic ? 'تسجيل طالب جامعي' : 'COLLEGE REGISTRATION'}
           </span>
         </div>
@@ -282,24 +287,24 @@ const AuthHeader = () => {
         <button
           onClick={toggleTheme}
           type="button"
-          className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+          className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
           title={isDarkMode ? 'Light Mode' : 'Dark Mode'}
         >
-          {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
+          {isDarkMode ? <Sun className="w-4 h-4 text-[#F59E0B]" /> : <Moon className="w-4 h-4 text-[#2563EB]" />}
         </button>
 
         <button 
           onClick={toggleLanguage} 
           type="button"
-          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:bg-slate-50 dark:hover:bg-[#1E293B]/80 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
         >
-          <Globe className="w-3.5 h-3.5 text-[#2563eb] shrink-0"/>
+          <Globe className="w-3.5 h-3.5 text-[#3B82F6] shrink-0"/>
           <span>{isArabic ? 'English' : 'عربي'}</span>
         </button>
         
         <Link 
           href="/signup-options" 
-          className="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563eb] px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-slate-800 hover:border-[#2563eb] bg-white dark:bg-slate-900 rounded-xl transition-all shadow-xs whitespace-nowrap"
+          className="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#F59E0B] px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-[#1E293B] hover:border-[#2563EB] bg-white dark:bg-[#131C2E] rounded-xl transition-all shadow-xs whitespace-nowrap"
         >
           {isArabic ? 'تغيير الدور' : 'Change Role'}
         </Link>
@@ -313,7 +318,8 @@ export default function StudentSignupPage() {
   const auth = useAuth();
   const { toast } = useToast();
   const router = useRouter();
-  const isArabic = i18next.language === 'ar';
+  const { i18n } = useTranslation();
+  const isArabic = i18n.language !== 'en';
   const { user, isUserLoading } = useUser();
   const [hasMounted, setHasMounted] = useState(false);
   const [errors, setErrors] = useState<any>({});
@@ -422,6 +428,7 @@ export default function StudentSignupPage() {
     try {
       const rawDraft = localStorage.getItem('mol5saty_signup_form_draft') || sessionStorage.getItem('mol5saty_signup_form_draft');
       let restoredValidCode = false;
+      let restoredCode = '';
       if (rawDraft) {
         const d = JSON.parse(rawDraft);
         if (d.name) setNameInput(d.name);
@@ -431,13 +438,27 @@ export default function StudentSignupPage() {
         if (d.phone) setPhoneInput(d.phone);
         if (d.isPhoneLocked) setIsPhoneLocked(true);
         if (d.lockedPhone) setLockedPhone(d.lockedPhone);
-        if (d.isPhoneVerified) setIsPhoneVerified(true);
-        if (d.verifiedPhoneNumber) setVerifiedPhoneNumber(d.verifiedPhoneNumber);
-        if (d.verificationCode && (!d.verificationExpiresAt || Date.now() < d.verificationExpiresAt)) {
-          setVerificationCode(d.verificationCode);
-          if (d.verificationExpiresAt) setVerificationExpiresAt(d.verificationExpiresAt);
+
+        const codeNotExpired = Boolean(
+          d.verificationCode &&
+          /^\d{6}$/.test(String(d.verificationCode).trim()) &&
+          (!d.verificationExpiresAt || Date.now() < Number(d.verificationExpiresAt))
+        );
+
+        if (codeNotExpired) {
+          restoredCode = String(d.verificationCode).trim();
+          setVerificationCode(restoredCode);
+          if (d.verificationExpiresAt) setVerificationExpiresAt(Number(d.verificationExpiresAt));
           restoredValidCode = true;
+          if (d.isPhoneVerified) {
+            setIsPhoneVerified(true);
+            if (d.verifiedPhoneNumber) setVerifiedPhoneNumber(d.verifiedPhoneNumber);
+          }
+        } else {
+          setIsPhoneVerified(false);
+          setVerifiedPhoneNumber('');
         }
+
         if (d.university) setUniversity(d.university);
         if (d.customUniversity) setCustomUniversity(d.customUniversity);
         if (d.isCustomUniversityMode) setIsCustomUniversityMode(true);
@@ -465,6 +486,31 @@ export default function StudentSignupPage() {
         const freshCode = generateRandomSixDigits();
         setVerificationCode(freshCode);
         setVerificationExpiresAt(Date.now() + 15 * 60 * 1000);
+        setIsPhoneVerified(false);
+        setVerifiedPhoneNumber('');
+      } else if (restoredCode) {
+        // Confirm restored code status with server non-destructively so stale/consumed codes never trigger false errors
+        fetch(`/api/students/signup-gate?code=${encodeURIComponent(restoredCode)}`, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((statusData) => {
+            if (!statusData) return;
+            if (statusData.verified === true) {
+              setIsPhoneVerified(true);
+              if (statusData.phoneNumber) {
+                setVerifiedPhoneNumber((prev) => prev || statusData.phoneNumber);
+              }
+            } else if (statusData.reason === 'ALREADY_USED' || statusData.reason === 'EXPIRED') {
+              const replacement = generateRandomSixDigits();
+              setIsPhoneVerified(false);
+              setVerifiedPhoneNumber('');
+              setVerificationCode(replacement);
+              setVerificationExpiresAt(Date.now() + 15 * 60 * 1000);
+            } else if (statusData.reason === 'NOT_VERIFIED') {
+              setIsPhoneVerified(false);
+              setVerifiedPhoneNumber('');
+            }
+          })
+          .catch(() => {});
       }
 
       // Restore UI cooldown hints (true limits are always enforced server-side)
@@ -538,32 +584,41 @@ export default function StudentSignupPage() {
         }
       } catch (e) {}
 
-      // One-off direct fetch from Firestore for current verification code
+      // One-off check via server gate API (reliable even if client Firestore listener lagged) & Firestore fallback
       const currentCode = verificationCode || (typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('mol5saty_signup_form_draft') || '{}')?.verificationCode : null);
-      if (currentCode && firestore && !isPhoneVerified) {
+      if (currentCode && !isPhoneVerified) {
         try {
-          const { getDoc, doc: fsDoc } = await import('firebase/firestore');
-          const snap = await getDoc(fsDoc(firestore, 'phone_verifications', currentCode));
-          if (snap.exists()) {
-            const data = snap.data();
-            if (data && data.verified) {
-              setIsPhoneVerified(true);
-              const authorPhone = (lockedPhone || phoneInput || data.phoneNumber || '').trim();
-              setVerifiedPhoneNumber(authorPhone);
-              setIsPhoneLocked(true);
-              setLockedPhone(authorPhone);
-              if (authorPhone) {
-                localStorage.setItem('verified_student_phone', authorPhone);
-                localStorage.setItem('student_phone', authorPhone);
-              }
-              toast({
-                title: isArabic ? '✅ تم استلام تفعيل واتساب بنجاح!' : '✅ WhatsApp Verification Confirmed!',
-                description: isArabic
-                  ? `تم استلام رسالة التفعيل وتثبيت رقم هاتفك [ ${authorPhone} ] بنجاح.`
-                  : `Verification received! Phone [ ${authorPhone} ] confirmed via WhatsApp.`,
-                duration: 7000
-              });
+          const gateRes = await fetch(`/api/students/signup-gate?code=${encodeURIComponent(currentCode)}`, { cache: 'no-store' });
+          const gateJson = gateRes.ok ? await gateRes.json().catch(() => null) : null;
+          let verifiedFromSource = gateJson?.verified === true;
+          let verifiedSourcePhone = gateJson?.phoneNumber || '';
+
+          if (!verifiedFromSource && firestore) {
+            const { getDoc, doc: fsDoc } = await import('firebase/firestore');
+            const snap = await getDoc(fsDoc(firestore, 'phone_verifications', currentCode));
+            if (snap.exists() && snap.data()?.verified) {
+              verifiedFromSource = true;
+              verifiedSourcePhone = snap.data()?.phoneNumber || '';
             }
+          }
+
+          if (verifiedFromSource) {
+            setIsPhoneVerified(true);
+            const authorPhone = (lockedPhone || phoneInput || verifiedSourcePhone || '').trim();
+            setVerifiedPhoneNumber(authorPhone);
+            setIsPhoneLocked(true);
+            setLockedPhone(authorPhone);
+            if (authorPhone) {
+              localStorage.setItem('verified_student_phone', authorPhone);
+              localStorage.setItem('student_phone', authorPhone);
+            }
+            toast({
+              title: isArabic ? '✅ تم استلام تفعيل واتساب بنجاح!' : '✅ WhatsApp Verification Confirmed!',
+              description: isArabic
+                ? `تم استلام رسالة التفعيل وتثبيت رقم هاتفك [ ${authorPhone} ] بنجاح.`
+                : `Verification received! Phone [ ${authorPhone} ] confirmed via WhatsApp.`,
+              duration: 7000
+            });
           }
         } catch (err) {
           console.warn('Check on return note:', err);
@@ -1045,12 +1100,15 @@ export default function StudentSignupPage() {
       }
     }
 
+    let gateToken = '';
+    let gateValidated = false;
     try {
-      // 0. Server-side Signup Rate Limit (max 2/hour) & Single-Use WhatsApp Verification Check
+      // 0. Server-side Signup Rate Limit (max 2/hour) & Non-Destructive WhatsApp Verification Check
       const gateRes = await fetch('/api/students/signup-gate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'validate',
           phoneNumber: finalVerifiedPhone,
           verificationCode,
           website: honeypot,
@@ -1079,11 +1137,16 @@ export default function StudentSignupPage() {
       }
 
       if (!gateRes.ok) {
-        if (gateRes.status === 403) {
+        if (gateRes.status === 403 && ['EXPIRED', 'ALREADY_USED', 'NOT_VERIFIED'].includes(gateData.reason)) {
           setIsPhoneVerified(false);
-          setVerificationCode('');
-          setVerificationExpiresAt(0);
-          saveFormDraft({ isPhoneVerified: false, verificationCode: '', verificationExpiresAt: 0 });
+          setVerifiedPhoneNumber('');
+          if (gateData.reason !== 'NOT_VERIFIED') {
+            setVerificationCode('');
+            setVerificationExpiresAt(0);
+            saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '', verificationCode: '', verificationExpiresAt: 0 });
+          } else {
+            saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '' });
+          }
         }
         toast({
           variant: 'destructive',
@@ -1096,6 +1159,9 @@ export default function StudentSignupPage() {
         setIsSubmitting(false);
         return;
       }
+
+      gateToken = typeof gateData.gateToken === 'string' ? gateData.gateToken : '';
+      gateValidated = true;
 
       // 1. Generate unique 5-digit Student Code (Barcode) and register in Firebase Auth
       let barcodeId = '';
@@ -1175,6 +1241,19 @@ export default function StudentSignupPage() {
         createdAt: serverTimestamp()
       }, { merge: true });
 
+      // Mark WhatsApp verification code consumed ONLY after account creation succeeded
+      await fetch('/api/students/signup-gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          action: 'consume',
+          phoneNumber: finalVerifiedPhone,
+          verificationCode,
+          gateToken,
+        }),
+      }).catch(() => {});
+
       // Purge any residual teacher session keys
       localStorage.removeItem('teacher_session');
       localStorage.removeItem('teacherId');
@@ -1224,6 +1303,19 @@ export default function StudentSignupPage() {
       window.location.href = '/profile';
       
     } catch (error: any) {
+      if (gateValidated) {
+        fetch('/api/students/signup-gate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'release',
+            phoneNumber: finalVerifiedPhone,
+            verificationCode,
+            gateToken,
+          }),
+        }).catch(() => {});
+      }
+
       let message = error.message || 'An unknown error occurred.';
       if (error.code === 'auth/email-already-in-use') {
         message = isArabic ? 'هذا الكود مستخدم بالفعل، يرجى إعادة الإرسال.' : 'Student code collision. Please submit again.';
@@ -1243,14 +1335,14 @@ export default function StudentSignupPage() {
 
   return (
     <div 
-      className="min-h-screen w-full overflow-x-hidden bg-white dark:bg-[#070b14] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563eb] selection:text-white relative flex flex-col justify-between transition-colors" 
+      className="min-h-screen w-full overflow-x-hidden bg-slate-50 dark:bg-[#090D16] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563EB] selection:text-white relative flex flex-col justify-between transition-colors" 
       dir={isArabic ? 'rtl' : 'ltr'} 
       id="student-signup-root"
     >
       {/* Background Soft Glows */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[350px] bg-gradient-to-b from-blue-100/50 via-indigo-50/20 dark:from-blue-900/20 dark:via-transparent to-transparent blur-3xl" />
-        <div className="absolute bottom-10 right-0 w-[300px] sm:w-[400px] h-[300px] sm:h-[400px] bg-blue-50/60 dark:bg-blue-950/20 rounded-full blur-[140px]" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[350px] bg-gradient-to-b from-blue-100/50 via-amber-50/20 dark:from-[#2563EB]/15 dark:via-[#D97706]/5 to-transparent blur-3xl" />
+        <div className="absolute bottom-10 right-0 w-[300px] sm:w-[400px] h-[300px] sm:h-[400px] bg-blue-50/60 dark:bg-[#2563EB]/10 rounded-full blur-[140px]" />
       </div>
 
       <AuthHeader />
@@ -1260,13 +1352,13 @@ export default function StudentSignupPage() {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="bg-white dark:bg-[#0b1329] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/5 dark:shadow-black/60 p-3.5 sm:p-8 md:p-10 min-w-0"
+          className="bg-white dark:bg-[#131C2E] rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-[#1E293B] shadow-xl shadow-slate-900/5 dark:shadow-black/60 p-3.5 sm:p-8 md:p-10 min-w-0"
         >
           {/* Form Header */}
           <div className="text-center mb-5 sm:mb-8">
-            <span className="inline-flex flex-wrap items-center justify-center gap-1.5 max-w-full px-2.5 sm:px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-[#1d4ed8] dark:text-blue-400 text-[11px] sm:text-xs font-bold mb-2.5 sm:mb-3 text-center leading-tight">
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5 max-w-full px-2.5 sm:px-3 py-1 rounded-full bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/30 text-[#D97706] dark:text-[#F59E0B] text-[11px] sm:text-xs font-bold mb-2.5 sm:mb-3 text-center leading-tight">
               <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>{isArabic ? 'بوابة تسجيل طلاب الجامعات' : 'COLLEGE STUDENT REGISTRATION'}</span>
+              <span>{isArabic ? 'بوابة تسجيل طلاب الجامعات' : 'College Student Registration'}</span>
             </span>
 
             <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-[#0f172a] dark:text-white tracking-tight leading-snug">
@@ -2066,8 +2158,8 @@ export default function StudentSignupPage() {
       </main>
 
       {/* Footer */}
-      <footer className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070b14] text-xs max-w-2xl mx-auto w-full text-center text-slate-500 font-mono transition-colors">
-        MOL5SATY // COLLEGE_STUDENT_ENROLLMENT_2026
+      <footer className="px-6 py-4 border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#090D16] text-xs max-w-2xl mx-auto w-full text-center text-slate-500 dark:text-slate-400 transition-colors">
+        {isArabic ? '© 2026 ملخصاتي — بوابة التسجيل الأكاديمية لطلاب الجامعات' : '© 2026 Mol5saty Academic Portal — University Student Enrollment'}
       </footer>
 
     </div>

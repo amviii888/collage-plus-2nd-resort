@@ -169,18 +169,18 @@ function UserProfile() {
                             <span className="text-lg leading-none">{studentAvatarEmoji}</span>
                         )}
                     </div>
-                    <div className="hidden xs:block text-left">
+                    <div className="hidden xs:block text-start">
                         <p className="text-xs font-bold text-slate-900 dark:text-white leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                             {name}
                         </p>
-                        <p className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold tracking-wide mt-0.5 max-w-[160px] truncate">
+                        <p className="text-[10px] text-blue-600 dark:text-amber-400 font-semibold tracking-wide mt-0.5 max-w-[160px] truncate">
                             {detail}
                         </p>
                     </div>
                 </Link>
             ) : (
                 <>
-                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden rounded-xl">
+                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl">
                         {pfpUrl ? (
                             <AvatarImage src={pfpUrl} />
                         ) : isTeacher ? (
@@ -189,7 +189,7 @@ function UserProfile() {
                             <Logo width={24} height={24} showText={false} />
                         )}
                     </Avatar>
-                    <div className="hidden sm:block text-left">
+                    <div className="hidden sm:block text-start">
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">{name}</p>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[140px]">{detail}</p>
                     </div>
@@ -341,7 +341,7 @@ export function Header() {
     };
 
     return (
-        <header className="sticky top-0 z-50 w-full border-b border-slate-200/90 dark:border-slate-800/80 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-xl shadow-xs transition-colors duration-200">
+        <header className="sticky top-0 z-50 w-full border-b border-slate-200/90 dark:border-[#1E293B] bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl shadow-xs transition-colors duration-200">
             <div className="container mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between max-w-7xl">
                 {/* Brand & User Profile */}
                 <div className="flex items-center gap-4 sm:gap-6">

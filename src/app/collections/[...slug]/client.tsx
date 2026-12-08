@@ -90,20 +90,20 @@ export default function CollectionClient({ teacherId, collectionId }: Collection
   }, [firestore, teacherId, collectionId]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8" dir="rtl">
+    <div className="min-h-screen bg-[#090D16] text-slate-100 p-4 sm:p-8" dir="rtl">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Control Bar with Clear Cache button */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 p-4 rounded-2xl backdrop-blur-xl shadow-lg">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#131C2E] border border-[#1E293B] p-4 rounded-2xl backdrop-blur-xl shadow-lg">
           <div className="flex items-center gap-3">
             <Link href="/">
-              <Button variant="outline" size="sm" className="rounded-xl border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700">
-                <ArrowRight className="w-4 h-4 ml-1.5" />
+              <Button variant="outline" size="sm" className="rounded-xl border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-slate-800 cursor-pointer">
+                <ArrowRight className="w-4 h-4 me-1.5" />
                 الرئيسية
               </Button>
             </Link>
             <div>
               <h1 className="text-lg font-black text-white flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
+                <Sparkles className="w-5 h-5 text-amber-400" />
                 <span>مجموعة المحاضرات والمقررات</span>
               </h1>
               <p className="text-xs text-slate-400">
@@ -115,19 +115,19 @@ export default function CollectionClient({ teacherId, collectionId }: Collection
           <Button
             onClick={handleClearAllCache}
             variant="destructive"
-            className="rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-red-600/20"
+            className="rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-red-600/20 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
-            <span>مسح جميع ذاكرة التخزين المؤقت (Clear All Cache)</span>
+            <span>مسح التخزين المؤقت</span>
           </Button>
         </div>
 
         {/* Main Content Card */}
-        <Card className="border-slate-800 bg-slate-900/80 backdrop-blur-xl rounded-3xl shadow-xl text-white">
-          <CardHeader className="border-b border-slate-800 pb-4">
+        <Card className="border-[#1E293B] bg-[#131C2E] backdrop-blur-xl rounded-3xl shadow-xl text-white">
+          <CardHeader className="border-b border-[#1E293B] pb-4">
             <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-emerald-400" />
-              <span>{collectionData?.title || teacherData?.name ? `محتوى منصة الأستاذ/الدكتور: ${teacherData?.name || teacherId}` : 'قائمة المحاضرات'}</span>
+              <BookOpen className="w-5 h-5 text-amber-400" />
+              <span>{collectionData?.title || teacherData?.name ? `محتوى منصة الأستاذ: ${teacherData?.name || teacherId}` : 'قائمة المحاضرات'}</span>
             </CardTitle>
             <CardDescription className="text-slate-400 text-xs">
               {collectionData?.description || 'استعراض المحاضرات والدروس المتاحة ضمن هذه المجموعة الأكاديمية.'}
@@ -137,30 +137,30 @@ export default function CollectionClient({ teacherId, collectionId }: Collection
           <CardContent className="pt-6 space-y-4">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <RefreshCw className="w-8 h-8 text-emerald-500 animate-spin" />
+                <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
                 <p className="text-xs text-slate-400">جاري تحميل المحتوى الأكاديمي...</p>
               </div>
             ) : lectures.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {lectures.map((lecture) => (
-                  <div key={lecture.id} className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 flex flex-col justify-between space-y-3 hover:border-slate-700 transition-all">
+                  <div key={lecture.id} className="p-4 rounded-2xl bg-[#0F172A] border border-[#1E293B] flex flex-col justify-between space-y-3 hover:border-blue-500/40 transition-all">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+                        <span className="text-[11px] font-mono bg-blue-500/15 text-blue-300 px-2.5 py-0.5 rounded-full border border-blue-500/30">
                           {lecture.subject || 'محاضرة أكاديمية'}
                         </span>
-                        <span className="text-[11px] text-slate-400">{lecture.duration || ''}</span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">{lecture.duration || ''}</span>
                       </div>
                       <h3 className="font-bold text-sm text-white mb-1">{lecture.title || lecture.name || 'عنوان المحاضرة'}</h3>
                       <p className="text-xs text-slate-400 line-clamp-2">{lecture.description || 'لا توجد تفاصيل إضافية.'}</p>
                     </div>
-                    <div className="pt-2 flex items-center justify-between border-t border-slate-800/80">
-                      <span className="text-xs text-emerald-400 flex items-center gap-1">
+                    <div className="pt-2 flex items-center justify-between border-t border-[#1E293B]">
+                      <span className="text-xs text-amber-400 flex items-center gap-1">
                         <CheckCircle className="w-3.5 h-3.5" /> متاح للمشاهدة
                       </span>
                       <Link href={`/lecture/${lecture.id}`}>
-                        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold h-8 px-3">
-                          <Video className="w-3.5 h-3.5 ml-1" />
+                        <Button size="sm" className="bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-xs font-bold h-8 px-3 cursor-pointer">
+                          <Video className="w-3.5 h-3.5 me-1" />
                           مشاهدة
                         </Button>
                       </Link>
@@ -169,15 +169,15 @@ export default function CollectionClient({ teacherId, collectionId }: Collection
                 ))}
               </div>
             ) : (
-              <div className="text-center py-16 space-y-3 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+              <div className="text-center py-16 space-y-3 bg-[#0F172A] rounded-2xl border border-[#1E293B]">
                 <BookOpen className="w-12 h-12 text-slate-600 mx-auto" />
                 <h3 className="font-bold text-slate-300 text-sm">لا توجد محاضرات حالياً في هذه المجموعة</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   قم بمسح التخزين المؤقت أو العودة للرئيسية للتنقل بين الأقسام والمعلمين.
                 </p>
                 <div className="pt-2">
-                  <Button onClick={handleClearAllCache} variant="outline" size="sm" className="rounded-xl border-slate-700 bg-slate-800 text-slate-200 text-xs">
-                    <RefreshCw className="w-3.5 h-3.5 ml-1.5" />
+                  <Button onClick={handleClearAllCache} variant="outline" size="sm" className="rounded-xl border-[#1E293B] bg-[#131C2E] text-slate-200 text-xs cursor-pointer">
+                    <RefreshCw className="w-3.5 h-3.5 me-1.5" />
                     مسح التخزين المؤقت وإعادة التحميل
                   </Button>
                 </div>

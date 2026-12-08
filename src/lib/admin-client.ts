@@ -50,6 +50,7 @@ export interface SessionRoleResult {
   isLibrarian: boolean;
   hasAdminSession: boolean;
   needsPasskeySetup: boolean;
+  roleCheckError?: boolean;
 }
 
 export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleResult> {
@@ -60,6 +61,7 @@ export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleR
     isLibrarian: false,
     hasAdminSession: false,
     needsPasskeySetup: false,
+    roleCheckError: true,
   };
   try {
     const headers = await buildAuthHeaders(auth);
@@ -70,7 +72,8 @@ export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleR
       cache: 'no-store',
     });
     if (!res.ok) return fallback;
-    return await res.json();
+    const data = await res.json();
+    return { ...data, roleCheckError: false };
   } catch {
     return fallback;
   }

@@ -220,7 +220,7 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
             <Button onClick={() => window.location.reload()} className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold gap-2">
               <RefreshCw className="w-4 h-4" /> Retry Page
             </Button>
-            <Button asChild variant="outline" className="border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-bold">
+            <Button asChild variant="outline" className="border-[#1E293B] bg-[#0F172A] hover:bg-[#131C2E] text-white rounded-xl font-bold">
               <Link href={`/teacher?id=${teacherId}`}>Back to Teacher Profile</Link>
             </Button>
           </div>
@@ -279,27 +279,27 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
     <div className="container mx-auto p-4 sm:p-6 space-y-8 max-w-7xl">
       {/* Top Back Navigation */}
       <div className="flex items-center justify-between">
-        <Button asChild variant="ghost" className="text-zinc-400 hover:text-white -ml-2 rounded-xl">
+        <Button asChild variant="ghost" className="text-slate-400 hover:text-white -ml-2 rounded-xl">
           <Link href={`/teacher?id=${safeTeacher.id}`}>
             <ArrowLeft className="mr-2 w-4 h-4" /> Back to Professor Profile
           </Link>
         </Button>
 
         {hasAccess ? (
-          <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <Badge className="bg-[#2563EB]/20 text-[#3B82F6] border border-[#3B82F6]/40 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#3B82F6]" />
             <span>Unlocked & Active</span>
           </Badge>
         ) : (
-          <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5 text-amber-400" />
+          <Badge className="bg-amber-500/20 text-[#F59E0B] border border-amber-500/40 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 text-[#F59E0B]" />
             <span>Locked Collection</span>
           </Badge>
         )}
       </div>
 
       {/* Hero Banner */}
-      <Card className="overflow-hidden border border-zinc-800 bg-zinc-950 rounded-3xl shadow-2xl relative">
+      <Card className="overflow-hidden border border-[#1E293B] bg-[#0F172A] rounded-3xl shadow-2xl relative">
         <CardHeader className="p-0 relative min-h-[280px] sm:min-h-[320px] flex items-end p-6 sm:p-8 text-white">
           <Image 
             src={safeCollection.thumbnailUrl || 'https://picsum.photos/seed/bundle/1200/600'} 
@@ -308,17 +308,17 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
             className="object-cover" 
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#090D16] via-[#090D16]/70 to-transparent" />
           
           <div className="relative z-10 space-y-3 w-full">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1 rounded-xl backdrop-blur-md">
-                <Library className="w-4 h-4 text-emerald-400" />
+              <div className="flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-[#3B82F6] bg-[#090D16]/70 border border-[#3B82F6]/30 px-3 py-1 rounded-xl backdrop-blur-md">
+                <Library className="w-4 h-4 text-[#3B82F6]" />
                 <span>Curated Course Bundle</span>
               </div>
 
               {safeCollection.price ? (
-                <div className="bg-emerald-500 text-black px-3.5 py-1 rounded-xl font-mono font-black text-sm shadow-md">
+                <div className="bg-[#D97706] text-white px-3.5 py-1 rounded-xl font-mono font-black text-sm shadow-md tabular-nums">
                   {safeCollection.price} EGP
                 </div>
               ) : null}
@@ -329,28 +329,28 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
             </CardTitle>
 
             {safeCollection.description && (
-              <CardDescription className="text-zinc-300 text-xs sm:text-sm max-w-3xl leading-relaxed">
+              <CardDescription className="text-slate-300 text-xs sm:text-sm max-w-3xl leading-relaxed">
                 {safeCollection.description}
               </CardDescription>
             )}
 
-            <div className="flex items-center flex-wrap gap-4 pt-2 text-xs text-zinc-300">
+            <div className="flex items-center flex-wrap gap-4 pt-2 text-xs text-slate-300 tabular-nums">
               <Link href={`/teacher?id=${safeTeacher.id}`} className="flex items-center gap-2 group hover:text-white transition-colors">
                 <Avatar className="h-7 w-7 border border-white/20">
                   <AvatarImage src={safeTeacher.profilePictureUrl} />
-                  <AvatarFallback className="bg-zinc-800 text-xs">{safeTeacher.name?.charAt(0) || 'T'}</AvatarFallback>
+                  <AvatarFallback className="bg-[#131C2E] text-xs">{safeTeacher.name?.charAt(0) || 'T'}</AvatarFallback>
                 </Avatar>
                 <span className="font-bold group-hover:underline">{safeTeacher.name}</span>
               </Link>
 
-              <div className="flex items-center gap-1.5 text-zinc-400">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="flex items-center gap-1.5 text-slate-400">
+                <BookOpen className="w-3.5 h-3.5 text-[#3B82F6]" />
                 <span>{courses.length} Courses</span>
               </div>
 
               {customItems.length > 0 && (
-                <div className="flex items-center gap-1.5 text-zinc-400">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <div className="flex items-center gap-1.5 text-slate-400">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
                   <span>{customItems.length} Handpicked Resources</span>
                 </div>
               )}
@@ -364,11 +364,11 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
         <div className="space-y-8 animate-in fade-in duration-300">
           {courses.length > 0 && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
                 <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-emerald-400" /> Courses in this Collection
+                  <BookOpen className="w-5 h-5 text-[#3B82F6]" /> Courses in this Collection
                 </h3>
-                <span className="text-xs text-zinc-400 font-semibold">{courses.length} Available</span>
+                <span className="text-xs text-slate-400 font-semibold tabular-nums">{courses.length} Available</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -381,25 +381,25 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
 
           {(unitItems.length > 0 || lessonItems.length > 0) && (
             <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
                 <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-blue-400" /> Specific Units & Lessons Included
+                  <Layers className="w-5 h-5 text-[#3B82F6]" /> Specific Units & Lessons Included
                 </h3>
-                <span className="text-xs text-zinc-400 font-semibold">{unitItems.length + lessonItems.length} Lessons/Units</span>
+                <span className="text-xs text-slate-400 font-semibold tabular-nums">{unitItems.length + lessonItems.length} Lessons/Units</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {unitItems.map((item: any) => (
-                  <Card key={item.id} className="p-4 bg-zinc-950/80 border border-blue-500/30 rounded-2xl space-y-2 hover:border-blue-500/50 transition-all">
+                  <Card key={item.id} className="p-4 bg-[#0F172A] border border-blue-500/30 rounded-2xl space-y-2 hover:border-[#3B82F6]/60 transition-all">
                     <div className="flex items-center justify-between">
-                      <Badge className="bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[10px] font-bold flex items-center gap-1">
+                      <Badge className="bg-blue-500/20 text-[#3B82F6] border border-blue-500/40 text-[10px] font-bold flex items-center gap-1">
                         <Layers className="w-3 h-3" /> Selected Unit
                       </Badge>
-                      <span className="text-[11px] text-zinc-400 font-medium truncate max-w-[140px]">{item.courseTitle}</span>
+                      <span className="text-[11px] text-slate-400 font-medium truncate max-w-[140px]">{item.courseTitle}</span>
                     </div>
                     <h4 className="text-sm font-bold text-white line-clamp-1">{item.unitTitle}</h4>
                     {item.courseId && (
-                      <Button asChild size="sm" variant="outline" className="w-full h-8 text-xs font-bold rounded-xl border-blue-500/40 text-blue-300 hover:bg-blue-500/10">
+                      <Button asChild size="sm" variant="outline" className="w-full h-8 text-xs font-bold rounded-xl border-blue-500/40 text-[#3B82F6] hover:bg-blue-500/10">
                         <Link href={`/courses/${safeTeacher.id}/${item.courseId}`}>Open Unit in Course</Link>
                       </Button>
                     )}
@@ -407,16 +407,16 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
                 ))}
 
                 {lessonItems.map((item: any) => (
-                  <Card key={item.id} className="p-4 bg-zinc-950/80 border border-emerald-500/30 rounded-2xl space-y-2 hover:border-emerald-500/50 transition-all">
+                  <Card key={item.id} className="p-4 bg-[#0F172A] border border-amber-500/30 rounded-2xl space-y-2 hover:border-[#F59E0B]/60 transition-all">
                     <div className="flex items-center justify-between">
-                      <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold flex items-center gap-1">
+                      <Badge className="bg-amber-500/20 text-[#F59E0B] border border-amber-500/40 text-[10px] font-bold flex items-center gap-1">
                         <Film className="w-3 h-3" /> Specific Lesson
                       </Badge>
-                      <span className="text-[11px] text-zinc-400 font-medium truncate max-w-[140px]">{item.courseTitle}</span>
+                      <span className="text-[11px] text-slate-400 font-medium truncate max-w-[140px]">{item.courseTitle}</span>
                     </div>
                     <h4 className="text-sm font-bold text-white line-clamp-1">{item.videoTitle}</h4>
                     {item.courseId && (
-                      <Button asChild size="sm" variant="outline" className="w-full h-8 text-xs font-bold rounded-xl border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10">
+                      <Button asChild size="sm" variant="outline" className="w-full h-8 text-xs font-bold rounded-xl border-amber-500/40 text-[#F59E0B] hover:bg-amber-500/10">
                         <Link href={`/courses/${safeTeacher.id}/${item.courseId}`}>Watch Lesson</Link>
                       </Button>
                     )}
@@ -428,32 +428,32 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
 
           {fileItems.length > 0 && (
             <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
                 <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-amber-400" /> Protected Lecture Files & PDFs
+                  <FileText className="w-5 h-5 text-[#F59E0B]" /> Protected Lecture Files & PDFs
                 </h3>
-                <span className="text-xs text-zinc-400 font-semibold">{fileItems.length} Documents</span>
+                <span className="text-xs text-slate-400 font-semibold tabular-nums">{fileItems.length} Documents</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {fileItems.map((item: any) => (
-                  <Card key={item.id} className="p-4 bg-zinc-950/80 border border-amber-500/30 rounded-2xl space-y-3 hover:border-amber-500/50 transition-all">
+                  <Card key={item.id} className="p-4 bg-[#0F172A] border border-amber-500/30 rounded-2xl space-y-3 hover:border-[#F59E0B]/60 transition-all">
                     <div className="flex items-center justify-between">
-                      <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold flex items-center gap-1">
+                      <Badge className="bg-amber-500/20 text-[#F59E0B] border border-amber-500/40 text-[10px] font-bold flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3" /> Protected PDF
                       </Badge>
-                      <span className="text-[10px] text-zinc-500 font-mono">In-App Watermark</span>
+                      <span className="text-[10px] text-slate-500 font-mono">In-App Watermark</span>
                     </div>
 
                     <div className="space-y-1">
                       <h4 className="text-sm font-bold text-white line-clamp-2">{item.fileTitle || 'Lecture Document'}</h4>
-                      <p className="text-[11px] text-zinc-400">Protected against screenshots and direct downloads.</p>
+                      <p className="text-[11px] text-slate-400">Protected against screenshots and direct downloads.</p>
                     </div>
 
                     <Button 
                       size="sm" 
                       onClick={() => setActiveReadingItem(item)}
-                      className="w-full h-9 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-600/20"
+                      className="w-full h-9 text-xs font-bold rounded-xl bg-[#D97706] hover:bg-amber-700 text-white flex items-center justify-center gap-2 shadow-md shadow-amber-600/20 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" /> Read Inside App
                     </Button>
@@ -466,14 +466,14 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
       ) : (
         <div className="space-y-6">
           {hasPendingRequest && (
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-950/40 via-zinc-950 to-zinc-950 border border-amber-500/40 text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+            <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-950/30 via-[#0F172A] to-[#0F172A] border border-amber-500/40 text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
-                  <Clock className="w-5 h-5 text-amber-400 animate-pulse" />
+                  <Clock className="w-5 h-5 text-[#F59E0B]" />
                 </div>
                 <div className="space-y-0.5">
                   <h4 className="text-sm font-bold text-white">Access Request Under Review</h4>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-slate-400">
                     Your request for &quot;{safeCollection.title}&quot; has been submitted and is awaiting your professor&apos;s approval.
                   </p>
                 </div>
@@ -491,14 +491,14 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
             </div>
           )}
 
-          <div className="p-8 sm:p-12 border-2 border-dashed border-zinc-800 bg-zinc-950/60 backdrop-blur-xl rounded-3xl flex flex-col items-center justify-center text-center space-y-6 shadow-2xl">
-            <div className="w-16 h-16 rounded-3xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-emerald-400 shadow-inner">
-              <Lock className="w-8 h-8 text-emerald-400" />
+          <div className="p-8 sm:p-12 border-2 border-dashed border-[#1E293B] bg-[#0F172A]/80 backdrop-blur-xl rounded-3xl flex flex-col items-center justify-center text-center space-y-6 shadow-2xl">
+            <div className="w-16 h-16 rounded-3xl bg-[#131C2E] border border-[#1E293B] flex items-center justify-center text-[#3B82F6] shadow-inner">
+              <Lock className="w-8 h-8 text-[#3B82F6]" />
             </div>
 
             <div className="space-y-2 max-w-lg">
               <h3 className="text-2xl font-black text-white tracking-tight">This Collection is Locked</h3>
-              <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed tabular-nums">
                 Unlock all {courses.length} courses {customItems.length > 0 ? `and ${customItems.length} learning resources` : ''} inside this collection package using a share code or by sending an instant access request to your professor.
               </p>
             </div>
@@ -507,7 +507,7 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
               <Button 
                 onClick={() => setUnlockOpen(true)} 
                 size="lg"
-                className="w-full sm:flex-1 h-12 bg-emerald-500 hover:bg-emerald-600 text-black font-black text-sm rounded-2xl shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2"
+                className="w-full sm:flex-1 h-12 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-black text-sm rounded-2xl shadow-xl shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Send className="w-4 h-4" /> Request Access / Share Code
               </Button>
@@ -515,16 +515,16 @@ export default function CollectionClient({ teacherId, collectionId }: { teacherI
                 onClick={() => setUnlockOpen(true)} 
                 variant="outline"
                 size="lg"
-                className="w-full sm:flex-1 h-12 border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2"
+                className="w-full sm:flex-1 h-12 border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B] text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2 cursor-pointer"
               >
-                <KeyRound className="w-4 h-4 text-emerald-400" /> Redeem Code
+                <KeyRound className="w-4 h-4 text-[#F59E0B]" /> Redeem Code
               </Button>
             </div>
 
             {safeTeacher.phoneNumber && (
-              <p className="text-xs text-zinc-500 flex items-center gap-1.5 pt-2">
-                <Phone className="w-3.5 h-3.5 text-zinc-600" />
-                <span>Or contact professor directly at <span className="font-mono text-zinc-400">{safeTeacher.phoneNumber}</span></span>
+              <p className="text-xs text-slate-500 flex items-center gap-1.5 pt-2">
+                <Phone className="w-3.5 h-3.5 text-slate-600" />
+                <span>Or contact professor directly at <span className="font-mono text-slate-400">{safeTeacher.phoneNumber}</span></span>
               </p>
             )}
           </div>

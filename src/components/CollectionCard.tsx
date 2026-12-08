@@ -52,7 +52,7 @@ export function CollectionCard({ collection }: CollectionCardProps) {
 
   return (
     <Link href={`/collections/${collection.teacherId}/${collection.id}`} className="block group h-full">
-      <Card className="group relative flex h-full flex-col overflow-hidden rounded-2xl shadow-lg transition-all duration-300 liquid-glass hover:shadow-primary/20 hover:border-primary/50 bg-card border-border">
+      <Card className="group relative flex h-full flex-col overflow-hidden rounded-2xl shadow-lg transition-all duration-300 hover:shadow-blue-500/15 hover:border-[#3B82F6] bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B]">
         <CardHeader className="relative p-0">
           <div className="aspect-video w-full overflow-hidden">
             <Image
@@ -68,7 +68,7 @@ export function CollectionCard({ collection }: CollectionCardProps) {
           {/* Top Badges */}
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-10">
             {collection.price ? (
-              <span className="bg-emerald-500 text-black font-mono font-bold text-xs px-2.5 py-0.5 rounded-lg shadow-sm">
+              <span className="bg-[#F59E0B] text-black font-mono tabular-nums font-bold text-xs px-2.5 py-0.5 rounded-lg shadow-sm">
                 {collection.price} EGP
               </span>
             ) : <div />}
@@ -76,13 +76,13 @@ export function CollectionCard({ collection }: CollectionCardProps) {
             <div className={cn(
               "flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm border shadow-sm",
               isUnlocked 
-                ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40" 
-                : "bg-black/50 text-white border-white/20"
+                ? "bg-[#2563EB]/25 text-[#3B82F6] border-[#3B82F6]/40" 
+                : "bg-[#090D16]/70 text-white border-[#1E293B]"
             )}>
               {isUnlocked ? (
-                <Unlock className="h-4 w-4 text-emerald-400" />
+                <Unlock className="h-4 w-4 text-[#3B82F6]" />
               ) : (
-                <Lock className="h-4 w-4 text-zinc-300" />
+                <Lock className="h-4 w-4 text-[#F59E0B]" />
               )}
             </div>
           </div>
@@ -113,8 +113,8 @@ export function CollectionCard({ collection }: CollectionCardProps) {
           <div className={cn(
             "text-center py-1.5 px-3 font-bold text-xs rounded-lg transition-transform group-hover:scale-105 shadow-sm",
             isUnlocked 
-              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" 
-              : "bg-primary text-primary-foreground"
+              ? "bg-[#2563EB]/15 text-[#3B82F6] border border-[#3B82F6]/30" 
+              : "bg-[#2563EB] text-white"
           )}>
             {isUnlocked ? 'مفتوح الآن' : 'طلب وصول / كود'}
           </div>

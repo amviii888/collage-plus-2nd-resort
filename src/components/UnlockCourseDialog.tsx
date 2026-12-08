@@ -138,7 +138,8 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
 
       // Verify the code matches either this course, unit, or a collection
       const targetCourseId = codeData.courseId || courseId;
-      const viewLimit = codeData.viewLimit ?? courseData?.viewLimit ?? 3;
+      const rawLimit = Number(codeData.viewLimit ?? courseData?.viewLimit ?? 3);
+      const viewLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawLimit))) : 3;
 
       const realStudentBarcode = profile?.barcodeId || 
         (typeof window !== 'undefined' ? (localStorage.getItem('student_barcode') || localStorage.getItem('studentBarcode')) : null) || 
@@ -244,27 +245,27 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="max-w-md bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white p-6 rounded-3xl shadow-2xl">
+      <DialogContent className="max-w-md bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-slate-50 p-6 rounded-3xl shadow-2xl">
         <DialogHeader>
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-              <Sparkles className="w-5 h-5 text-emerald-500 dark:text-emerald-400" /> إدخال كود الوصول (Redeem Code)
+            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-slate-50">
+              <Sparkles className="w-5 h-5 text-[#F59E0B]" /> إدخال كود الوصول
             </DialogTitle>
             {courseData?.price ? (
-              <span className="bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 px-3 py-1 rounded-xl font-mono font-bold text-xs">
+              <span className="bg-amber-50 dark:bg-[#F59E0B]/15 text-[#D97706] dark:text-[#F59E0B] border border-amber-300 dark:border-[#F59E0B]/30 px-3 py-1 rounded-xl font-mono font-bold text-xs tabular-nums">
                 {courseData.price} EGP
               </span>
             ) : null}
           </div>
-          <DialogDescription className="text-slate-500 dark:text-zinc-400 text-xs mt-1">
+          <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs mt-1">
             أدخل كود الوصول الخاص بك الذي حصلت عليه من الأستاذ لتفعيل المحتوى فوراً.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleRedeemCode} className="space-y-4 mt-2">
           <div className="space-y-2">
-            <Label htmlFor="code" className="text-xs font-semibold text-slate-800 dark:text-zinc-300 flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 text-emerald-500" />
+            <Label htmlFor="code" className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <KeyRound className="w-4 h-4 text-[#3B82F6]" />
               <span>كود الوصول (Share Code)</span>
             </Label>
             <Input
@@ -275,24 +276,24 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
               placeholder="مثال: SHARE123 أو CODE2026"
               required
               autoComplete="off"
-              className="font-mono tracking-widest uppercase bg-slate-50 dark:bg-zinc-900 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white rounded-xl h-11 text-base text-center"
+              className="font-mono tracking-widest uppercase bg-slate-50 dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-slate-50 rounded-xl h-11 text-base text-center"
             />
-            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-2 text-[11px] text-emerald-800 dark:text-emerald-300">
-              <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
-              <span>كل كود يتيح لك 3 مشاهدات للمحتوى المختار وفقاً لسياسة حماية المحاضرات.</span>
+            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-[#2563EB]/10 border border-blue-200 dark:border-[#3B82F6]/25 flex items-center gap-2 text-[11px] text-blue-900 dark:text-blue-200">
+              <ShieldCheck className="w-4 h-4 shrink-0 text-[#3B82F6]" />
+              <span>يتيح كل كود من 1 إلى 3 مشاهدات كحد أقصى للمحتوى المختار وفق سياسة حماية المحاضرات.</span>
             </div>
           </div>
 
           {error && <p className="text-xs font-medium text-rose-500 text-center">{error}</p>}
 
           <DialogFooter className="pt-2 flex items-center gap-2">
-            <Button variant="ghost" type="button" onClick={() => setIsOpen(false)} className="text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs rounded-xl">
-              إلغاء / Cancel
+            <Button variant="ghost" type="button" onClick={() => setIsOpen(false)} className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs rounded-xl">
+              إلغاء
             </Button>
             <Button 
               type="submit" 
               disabled={isSubmitting} 
-              className="bg-emerald-600 hover:bg-emerald-700 !text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-600/20 px-6 h-10 flex-1"
+              className="bg-[#2563EB] hover:bg-[#1D4ED8] !text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/20 px-6 h-10 flex-1"
             >
               {isSubmitting ? 'جاري التحقق والتفعيل...' : 'تفعيل الكود وفتح المحتوى'}
             </Button>

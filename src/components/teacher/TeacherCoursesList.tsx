@@ -81,15 +81,15 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
   return (
     <div className="space-y-6">
       {/* Filtering and Sorting Bar */}
-      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="p-4 rounded-2xl bg-[#131C2E] border border-[#1E293B] flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 rtl:right-3 rtl:left-auto top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="بحث في محاضرات وكورسات الدكتور..."
-            className="h-10 pl-9 rtl:pr-9 rtl:pl-3 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-xs"
+            className="h-10 ps-9 rounded-xl bg-[#0F172A] border-[#1E293B] text-white text-xs"
           />
         </div>
 
@@ -97,8 +97,8 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
         <div className="flex items-center gap-2 flex-wrap">
           {availableGrades.length > 0 && (
             <Select value={selectedGrade} onValueChange={setSelectedGrade}>
-              <SelectTrigger className="h-10 w-[140px] text-xs rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-                <Filter className="w-3.5 h-3.5 mr-1" />
+              <SelectTrigger className="h-10 w-[140px] text-xs rounded-xl bg-[#0F172A] border-[#1E293B] text-white">
+                <Filter className="w-3.5 h-3.5 me-1 text-[#F59E0B]" />
                 <SelectValue placeholder="الفرقة" />
               </SelectTrigger>
               <SelectContent>
@@ -111,7 +111,7 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
           )}
 
           <Select value={selectedAccess} onValueChange={(v: any) => setSelectedAccess(v)}>
-            <SelectTrigger className="h-10 w-[120px] text-xs rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            <SelectTrigger className="h-10 w-[120px] text-xs rounded-xl bg-[#0F172A] border-[#1E293B] text-white">
               <SelectValue placeholder="الحالة" />
             </SelectTrigger>
             <SelectContent>
@@ -122,8 +122,8 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
           </Select>
 
           <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-            <SelectTrigger className="h-10 w-[130px] text-xs rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-              <ArrowUpDown className="w-3.5 h-3.5 mr-1" />
+            <SelectTrigger className="h-10 w-[130px] text-xs rounded-xl bg-[#0F172A] border-[#1E293B] text-white">
+              <ArrowUpDown className="w-3.5 h-3.5 me-1 text-[#3B82F6]" />
               <SelectValue placeholder="الترتيب" />
             </SelectTrigger>
             <SelectContent>
@@ -140,10 +140,10 @@ export default function TeacherCoursesList({ teacher }: { teacher: Teacher }) {
           {filteredAndSortedCourses.length > 0 ? (
               filteredAndSortedCourses.map(course => <CourseCard key={course.id} course={course} teacher={teacher} />)
           ) : (
-              <div className="col-span-full min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-zinc-800 rounded-3xl p-8 text-center">
-                  <BookOpen className="w-16 h-16 text-slate-300 dark:text-zinc-700 mb-3" />
-                  <h3 className="text-base font-bold text-slate-800 dark:text-white">لم يتم العثور على كورسات مطابقة</h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">جرّب تغيير كلمات البحث أو خيارات الفلترة أعلاه.</p>
+              <div className="col-span-full min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-[#1E293B] bg-[#131C2E]/60 rounded-3xl p-8 text-center">
+                  <BookOpen className="w-16 h-16 text-slate-600 mb-3" />
+                  <h3 className="text-base font-bold text-white">لم يتم العثور على كورسات مطابقة</h3>
+                  <p className="text-xs text-slate-400 mt-1">جرّب تغيير كلمات البحث أو خيارات الفلترة أعلاه.</p>
               </div>
           )}
       </div>

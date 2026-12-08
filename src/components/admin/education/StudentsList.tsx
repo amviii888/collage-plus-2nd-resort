@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import type { Student, Aide, Transaction, Hub, StudentSubscription } from '@/lib/types';

@@ -18,6 +18,7 @@ interface DynamicWatermarkProps {
   enableQrStamp?: boolean;
   enableAudioTts?: boolean;
   enableVisualWatermark?: boolean;
+  isVideoPlaying?: boolean;
   // Mock data for preview mode in teacher settings
   previewStudent?: {
     name?: string;
@@ -35,12 +36,14 @@ export function DynamicWatermark({
   enableQrStamp,
   enableAudioTts,
   enableVisualWatermark,
+  isVideoPlaying,
   previewStudent,
 }: DynamicWatermarkProps) {
   const pathname = usePathname();
   const { user } = useUser();
   const effectiveStudentId = studentId || user?.uid;
   const { student } = useStudent(effectiveStudentId || '');
+  const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -219,28 +222,93 @@ export function DynamicWatermark({
     return '';
   }, [previewStudent, student, localCachedStudent]);
 
+  // Sync external playback state via prop and CustomEvent
+  const [eventIsPlaying, setEventIsPlaying] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePlayStateEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ isPlaying?: boolean }>).detail;
+      if (typeof detail?.isPlaying === 'boolean') {
+        setEventIsPlaying(detail.isPlaying);
+      }
+    };
+    window.addEventListener('mol5saty_video_play_state', handlePlayStateEvent);
+    return () => window.removeEventListener('mol5saty_video_play_state', handlePlayStateEvent);
+  }, []);
+
+  const effectiveIsPlaying = typeof isVideoPlaying === 'boolean' ? isVideoPlaying : eventIsPlaying;
+
   // State for positions & animations
   const [cornerIndex, setCornerIndex] = useState(0);
   const [isFlickering, setIsFlickering] = useState(false);
-  const [wanderPos, setWanderPos] = useState({ x: 20, y: 20 });
-  const wanderRef = useRef({ x: 20, y: 20, vx: 0.35, vy: 0.28 });
+  const [wanderPos, setWanderPos] = useState({ x: 16, y: 16 });
+  const wanderRef = useRef({ x: 16, y: 16, vx: 1.4, vy: 1.05 });
+  const boundsRef = useRef({ stageW: 640, stageH: 360, badgeW: 210, badgeH: 64 });
+
+  // Measure actual stage & badge pixel dimensions via ResizeObserver for zero-clipping DVD bounce
+  useEffect(() => {
+    const pad = 10;
+    const measureBounds = () => {
+      const stageEl = stageRef.current;
+      const badgeEl = containerRef.current;
+      const scale = Number(cfg.scale) || 1.0;
+
+      const stageW = stageEl?.clientWidth || boundsRef.current.stageW || 640;
+      const stageH = stageEl?.clientHeight || boundsRef.current.stageH || 360;
+      const rawBadgeW = badgeEl?.offsetWidth || 210;
+      const rawBadgeH = badgeEl?.offsetHeight || 64;
+      const badgeW = Math.min(stageW - pad * 2, Math.max(60, rawBadgeW * scale));
+      const badgeH = Math.min(stageH - pad * 2, Math.max(32, rawBadgeH * scale));
+
+      boundsRef.current = { stageW, stageH, badgeW, badgeH };
+
+      const maxX = Math.max(pad, stageW - badgeW - pad);
+      const maxY = Math.max(pad, stageH - badgeH - pad);
+      if (wanderRef.current.x > maxX || wanderRef.current.y > maxY) {
+        wanderRef.current.x = Math.min(Math.max(pad, wanderRef.current.x), maxX);
+        wanderRef.current.y = Math.min(Math.max(pad, wanderRef.current.y), maxY);
+        setWanderPos({ x: wanderRef.current.x, y: wanderRef.current.y });
+      }
+    };
+
+    measureBounds();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measureBounds);
+      if (stageRef.current) ro.observe(stageRef.current);
+      if (containerRef.current) ro.observe(containerRef.current);
+    }
+
+    window.addEventListener('resize', measureBounds);
+    document.addEventListener('fullscreenchange', measureBounds);
+    document.addEventListener('webkitfullscreenchange', measureBounds);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measureBounds);
+      document.removeEventListener('fullscreenchange', measureBounds);
+      document.removeEventListener('webkitfullscreenchange', measureBounds);
+    };
+  }, [cfg.scale, cfg.size, cfg.showName, cfg.showPhone, cfg.showStudentCode, cfg.showUniversity, cfg.customText, fullscreenEl]);
 
   // ----------------------------------------------------
-  // 1. DVD Wandering Bouncing Logic
+  // 1. DVD Wandering Bouncing Logic (Exact Pixel Bounds)
   // ----------------------------------------------------
   useEffect(() => {
     if (!cfg.enabled || isPublicRoute || cfg.movementType !== 'wandering') return;
 
     let animId: number;
     let lastTime = performance.now();
+    const pad = 10;
 
-    // Speed multiplier: slow = 0.5x, normal = 1.0x, fast = 2.0x, ultra_fast = 3.2x
-    const speedMultiplier = cfg.movementSpeed === 'slow' ? 0.5 :
+    // Speed multiplier: ultra_slow = 0.2x, slow = 0.5x, normal = 1.0x, fast = 2.0x, ultra_fast = 3.2x
+    const speedMultiplier = cfg.movementSpeed === 'ultra_slow' ? 0.2 :
+                            cfg.movementSpeed === 'slow' ? 0.5 :
                             cfg.movementSpeed === 'fast' ? 2.0 :
                             cfg.movementSpeed === 'ultra_fast' ? 3.2 : 1.0;
 
-    const baseVx = 0.35 * speedMultiplier;
-    const baseVy = 0.28 * speedMultiplier;
+    const baseVx = 1.4 * speedMultiplier;
+    const baseVy = 1.05 * speedMultiplier;
     wanderRef.current.vx = (wanderRef.current.vx >= 0 ? 1 : -1) * baseVx;
     wanderRef.current.vy = (wanderRef.current.vy >= 0 ? 1 : -1) * baseVy;
 
@@ -248,28 +316,31 @@ export function DynamicWatermark({
       const delta = Math.min((time - lastTime) / 16.6, 2.5);
       lastTime = time;
 
+      const { stageW, stageH, badgeW, badgeH } = boundsRef.current;
+      const maxX = Math.max(pad, stageW - badgeW - pad);
+      const maxY = Math.max(pad, stageH - badgeH - pad);
+
       const state = wanderRef.current;
       state.x += state.vx * delta;
       state.y += state.vy * delta;
 
-      // Bounce off boundaries (5% to 70% to prevent clipping)
-      if (state.x <= 4) {
-        state.x = 4;
+      if (state.x <= pad) {
+        state.x = pad;
         state.vx = Math.abs(state.vx);
-      } else if (state.x >= 68) {
-        state.x = 68;
+      } else if (state.x >= maxX) {
+        state.x = maxX;
         state.vx = -Math.abs(state.vx);
       }
 
-      if (state.y <= 4) {
-        state.y = 4;
+      if (state.y <= pad) {
+        state.y = pad;
         state.vy = Math.abs(state.vy);
-      } else if (state.y >= 75) {
-        state.y = 75;
+      } else if (state.y >= maxY) {
+        state.y = maxY;
         state.vy = -Math.abs(state.vy);
       }
 
-      setWanderPos({ x: state.x, y: state.y });
+      setWanderPos({ x: Math.round(state.x * 10) / 10, y: Math.round(state.y * 10) / 10 });
       animId = requestAnimationFrame(updateBounce);
     };
 
@@ -282,7 +353,8 @@ export function DynamicWatermark({
   // ----------------------------------------------------
   useEffect(() => {
     if (cfg.movementType !== 'corner_cycle') return;
-    const cornerMs = cfg.movementSpeed === 'slow' ? 14000 :
+    const cornerMs = cfg.movementSpeed === 'ultra_slow' ? 24000 :
+                     cfg.movementSpeed === 'slow' ? 14000 :
                      cfg.movementSpeed === 'fast' ? 4000 :
                      cfg.movementSpeed === 'ultra_fast' ? 2000 : 8000;
     const interval = setInterval(() => {
@@ -309,20 +381,21 @@ export function DynamicWatermark({
   }, [cfg.flickerEnabled, cfg.flickerIntervalSeconds]);
 
   // ----------------------------------------------------
-  // 4. Text-To-Speech (Audio Watermark - 100% Free Web Speech API)
+  // 4. Text-To-Speech (Audio Watermark - Web Speech API)
   // ----------------------------------------------------
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const hasSpokenAutoStartRef = useRef(false);
-  const audioUnlockedRef = useRef(false);
+  const prevPlayingRef = useRef(false);
+  const lastSpokenAtRef = useRef(0);
 
   const isTtsAllowed = useMemo(() => {
-    return cfg.ttsEnabled !== false && enableAudioTts !== false;
+    return Boolean(cfg.ttsEnabled) && enableAudioTts !== false;
   }, [cfg.ttsEnabled, enableAudioTts]);
 
-  const speakWatermarkAudio = useCallback(() => {
+  const speakWatermarkAudio = useCallback((isManualTest = false) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (previewStudent && !isManualTest) return;
 
-    if (!isTtsAllowed) {
+    if (!isTtsAllowed && !isManualTest) {
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
           window.speechSynthesis.cancel();
@@ -341,89 +414,51 @@ export function DynamicWatermark({
       const uniPhrase = cfg.showUniversity && studentUniversity ? `، ${studentUniversity}` : '';
       const arabicPhrase = `تنبيه أمني. محتوى مرخص للطالب ${studentName}، كود الطالب ${studentCode}، هاتف ${studentPhone}${uniPhrase}.`;
       const utterance = new SpeechSynthesisUtterance(arabicPhrase);
-      activeUtteranceRef.current = utterance; // Prevent WebKit garbage collection cutoff
-      
-      // Select voice personality: female, male, or child
-      const voiceStyle = cfg.ttsVoice || 'female';
-      let pitch = 1.12;
-      let rate = 0.94;
+      activeUtteranceRef.current = utterance;
 
-      if (voiceStyle === 'child') {
-        pitch = 1.68; // child playful high pitch
-        rate = 1.05;  // youthful tempo
-      } else if (voiceStyle === 'male') {
-        pitch = 0.72; // deep masculine pitch
-        rate = 0.88;  // authoritative measured pace
-      } else {
-        // female
-        pitch = 1.15;
-        rate = 0.94;
-      }
-
-      utterance.pitch = pitch;
-      utterance.rate = rate;
+      utterance.pitch = 1.0;
+      utterance.rate = 0.94;
       utterance.volume = 1.0;
       utterance.lang = 'ar-SA';
 
       utterance.onend = () => {
         activeUtteranceRef.current = null;
       };
-      utterance.onerror = (e) => {
-        console.warn('SpeechSynthesis notice:', e);
+      utterance.onerror = () => {
         activeUtteranceRef.current = null;
       };
 
       const applyVoiceAndSpeak = () => {
         try {
-          if (!isTtsAllowed) {
+          if (!isTtsAllowed && !isManualTest) {
             window.speechSynthesis.cancel();
             activeUtteranceRef.current = null;
             return;
           }
           const voices = window.speechSynthesis.getVoices() || [];
-          const arVoices = voices.filter(v => 
-            v.lang?.toLowerCase().startsWith('ar') || 
-            v.name?.toLowerCase().includes('arabic') || 
-            v.lang?.includes('ar-EG') || 
+          const arVoices = voices.filter(v =>
+            v.lang?.toLowerCase().startsWith('ar') ||
+            v.name?.toLowerCase().includes('arabic') ||
+            v.lang?.includes('ar-EG') ||
             v.lang?.includes('ar-SA') ||
             v.lang?.includes('ar')
           );
-          
+
           if (arVoices.length > 0) {
-            if (voiceStyle === 'male') {
-              const maleAr = arVoices.find(v => 
-                v.name.toLowerCase().includes('male') || 
-                v.name.toLowerCase().includes('maged') || 
-                v.name.toLowerCase().includes('tarik') ||
-                v.name.toLowerCase().includes('shakir')
-              );
-              utterance.voice = maleAr || arVoices[0];
-            } else if (voiceStyle === 'female') {
-              const femaleAr = arVoices.find(v => 
-                v.name.toLowerCase().includes('female') || 
-                v.name.toLowerCase().includes('salma') || 
-                v.name.toLowerCase().includes('hoda') || 
-                v.name.toLowerCase().includes('laila')
-              );
-              utterance.voice = femaleAr || arVoices[0];
-            } else {
-              utterance.voice = arVoices[0];
-            }
+            utterance.voice = arVoices[0];
           }
 
           if (window.speechSynthesis.paused) {
             window.speechSynthesis.resume();
           }
+          lastSpokenAtRef.current = Date.now();
           window.speechSynthesis.speak(utterance);
-          // iOS Safari bugfix: ensure resume is kicked after speak call
           setTimeout(() => {
             if (window.speechSynthesis.paused) {
               window.speechSynthesis.resume();
             }
           }, 100);
-        } catch (err) {
-          console.warn('Error during speak dispatch:', err);
-        }
+        } catch {}
       };
 
       const initialVoices = window.speechSynthesis.getVoices();
@@ -440,15 +475,13 @@ export function DynamicWatermark({
       } else {
         applyVoiceAndSpeak();
       }
-    } catch (e) {
-      console.warn('TTS watermark speak notice:', e);
-    }
-  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, cfg.ttsVoice, isTtsAllowed]);
+    } catch {}
+  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent]);
 
-  // Event listener for manual / test trigger from UI
+  // Event listener for explicit manual test trigger ONLY
   useEffect(() => {
     const handleManualTTS = () => {
-      speakWatermarkAudio();
+      speakWatermarkAudio(true);
     };
     window.addEventListener('trigger_watermark_tts_test', handleManualTTS);
     return () => {
@@ -456,101 +489,52 @@ export function DynamicWatermark({
     };
   }, [speakWatermarkAudio]);
 
-  // Reset spoken state & cancel speech when enableAudioTts or cfg.ttsEnabled becomes false or video changes
+  // Live playback TTS lifecycle: muted in previewStudent, unlocks on Play, speaks once on start, repeats on interval ONLY while playing
   useEffect(() => {
-    hasSpokenAutoStartRef.current = false;
-    if (!isTtsAllowed && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-      activeUtteranceRef.current = null;
+    if (previewStudent) {
+      prevPlayingRef.current = false;
+      return;
     }
-  }, [isTtsAllowed]);
 
-  // Unlock audio context on mobile user gesture (touchstart, pointerdown, click)
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-    const handleUserInteraction = () => {
-      if (!audioUnlockedRef.current) {
-        audioUnlockedRef.current = true;
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        }
-        // If TTS is enabled and auto-start hasn't fired yet, trigger it now!
-        if (isTtsAllowed && !hasSpokenAutoStartRef.current) {
-          hasSpokenAutoStartRef.current = true;
-          setTimeout(() => {
-            speakWatermarkAudio();
-          }, 400);
-        }
-      }
-    };
-
-    window.addEventListener('click', handleUserInteraction, { passive: true });
-    window.addEventListener('touchstart', handleUserInteraction, { passive: true });
-    window.addEventListener('pointerdown', handleUserInteraction, { passive: true });
-
-    return () => {
-      window.removeEventListener('click', handleUserInteraction);
-      window.removeEventListener('touchstart', handleUserInteraction);
-      window.removeEventListener('pointerdown', handleUserInteraction);
-    };
-  }, [isTtsAllowed, speakWatermarkAudio]);
-
-  // A. Auto-Start: Speaks shortly after starting the course video
-  useEffect(() => {
     if (!isTtsAllowed) {
+      prevPlayingRef.current = false;
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch {}
       }
+      activeUtteranceRef.current = null;
       return;
     }
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
-    const delayMs = Math.max(1, (cfg.ttsInitialTestDelaySeconds ?? 3)) * 1000;
-    const autoStartTimer = setTimeout(() => {
-      if (!hasSpokenAutoStartRef.current) {
-        hasSpokenAutoStartRef.current = true;
-        speakWatermarkAudio();
+    if (!effectiveIsPlaying) {
+      prevPlayingRef.current = false;
+      return;
+    }
+
+    // Transition false -> true (video started playing): speak once immediately (with cooldown guard)
+    if (!prevPlayingRef.current) {
+      prevPlayingRef.current = true;
+      const now = Date.now();
+      if (now - lastSpokenAtRef.current > 5000) {
+        speakWatermarkAudio(false);
       }
-    }, delayMs);
+    }
 
-    return () => clearTimeout(autoStartTimer);
-  }, [isTtsAllowed, cfg.ttsInitialTestDelaySeconds, speakWatermarkAudio]);
-
-  // B. Recurring Interval: Repeats based on the dropdown choice (5, 10, 15, 30, 60 minutes)
-  useEffect(() => {
-    if (!isTtsAllowed) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-    const intervalMinutes = Number(cfg.ttsIntervalMinutes) > 0 ? Number(cfg.ttsIntervalMinutes) : 15;
+    const intervalMinutes = Math.max(1, Number(cfg.ttsIntervalMinutes) || 10);
     const intervalMs = intervalMinutes * 60 * 1000;
 
     const interval = setInterval(() => {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        speakWatermarkAudio(false);
       }
-      speakWatermarkAudio();
     }, intervalMs);
 
     return () => {
       clearInterval(interval);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
     };
-  }, [isTtsAllowed, cfg.ttsIntervalMinutes, speakWatermarkAudio]);
-
-  // C. Immediate Cancel: stops any ongoing TTS audio speech instantly when TTS is disabled
-  useEffect(() => {
-    if (!isTtsAllowed && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-      activeUtteranceRef.current = null;
-    }
-  }, [isTtsAllowed]);
+  }, [previewStudent, isTtsAllowed, effectiveIsPlaying, cfg.ttsIntervalMinutes, speakWatermarkAudio]);
 
   // ----------------------------------------------------
   // 5. Anti-Inspect & DevTools Lock (Block F12, Shortcuts, ContextMenu)
@@ -833,8 +817,8 @@ export function DynamicWatermark({
   if (cfg.movementType === 'wandering') {
     positionStyle = {
       position: 'absolute',
-      left: `${wanderPos.x}%`,
-      top: `${wanderPos.y}%`,
+      left: `${wanderPos.x}px`,
+      top: `${wanderPos.y}px`,
       transition: 'none',
     };
   } else if (cfg.movementType === 'corner_cycle') {
@@ -932,177 +916,180 @@ export function DynamicWatermark({
 
   const watermarkNodes = (
     <>
-      {/* 1. Permanent HTML/SVG Parallel Lines Security Stamp Overlay (Only if Visual Watermark is enabled) */}
-      {isVideoOrCourseView && isVisualEnabled && (
-        <div 
-          className="absolute inset-0 pointer-events-none select-none z-30 w-full h-full overflow-hidden"
-          style={{ userSelect: 'none', WebkitUserSelect: 'none', pointerEvents: 'none', opacity: textStampOpacity }}
-        >
-          <svg className="w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern
-                id="parallel-text-watermark-pattern"
-                width="480"
-                height="190"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(-20)"
-              >
-                <text
-                  x="20"
-                  y="60"
-                  fill="#ffffff"
-                  fontSize="13"
-                  fontWeight="bold"
-                  fontFamily="monospace"
-                  opacity="0.9"
-                  style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.9)' }}
+      <div
+        ref={stageRef}
+        dir="ltr"
+        className="absolute inset-0 pointer-events-none select-none z-30 overflow-hidden"
+        style={{ userSelect: 'none', WebkitUserSelect: 'none', pointerEvents: 'none' }}
+      >
+        {/* 1. Permanent HTML/SVG Parallel Lines Security Stamp Overlay (Only if Visual Watermark is enabled) */}
+        {isVideoOrCourseView && isVisualEnabled && (
+          <div 
+            className="absolute inset-0 pointer-events-none select-none z-30 w-full h-full overflow-hidden"
+            style={{ userSelect: 'none', WebkitUserSelect: 'none', pointerEvents: 'none', opacity: textStampOpacity }}
+          >
+            <svg className="w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern
+                  id="parallel-text-watermark-pattern"
+                  width="480"
+                  height="190"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(-20)"
                 >
-                  {formattedStampText}
-                </text>
-                <text
-                  x="260"
-                  y="155"
-                  fill={activeFrameColor}
-                  fontSize="13"
-                  fontWeight="bold"
-                  fontFamily="monospace"
-                  opacity="0.9"
-                  style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.9)' }}
-                >
-                  {formattedStampText}
-                </text>
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#parallel-text-watermark-pattern)" />
-          </svg>
-        </div>
-      )}
+                  <text
+                    x="20"
+                    y="60"
+                    fill="#ffffff"
+                    fontSize="13"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                    opacity="0.9"
+                    style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.9)' }}
+                  >
+                    {formattedStampText}
+                  </text>
+                  <text
+                    x="260"
+                    y="155"
+                    fill={activeFrameColor}
+                    fontSize="13"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                    opacity="0.9"
+                    style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.9)' }}
+                  >
+                    {formattedStampText}
+                  </text>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#parallel-text-watermark-pattern)" />
+            </svg>
+          </div>
+        )}
 
-      {/* 2. HTML5 Canvas Security Stamp (Raster layer rendered directly on screen) - Only if Visual Watermark is enabled */}
-      {isVideoOrCourseView && isVisualEnabled && (
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 pointer-events-none select-none z-35 w-full h-full"
-          style={{ pointerEvents: 'none', userSelect: 'none' }}
-        />
-      )}
+        {/* 2. HTML5 Canvas Security Stamp (Raster layer rendered directly on screen) - Only if Visual Watermark is enabled */}
+        {isVideoOrCourseView && isVisualEnabled && (
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 pointer-events-none select-none z-35 w-full h-full"
+            style={{ pointerEvents: 'none', userSelect: 'none' }}
+          />
+        )}
 
-      {/* 3. Primary Dynamic Watermark Badge (Only if Visual Watermark is enabled) */}
-      {isVisualEnabled && (
-        <div
-          ref={containerRef}
-          id="dynamic-watermark-protected-badge"
-          className="pointer-events-none select-none z-50 transition-opacity duration-300"
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          style={{
-            ...positionStyle,
-            opacity: currentOpacity,
-            transform: `${positionStyle.transform || ''} scale(${cfg.scale || 1.0})`,
-            transformOrigin: 'center center',
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-          }}
-        >
+        {/* 3. Primary Dynamic Watermark Badge (Only if Visual Watermark is enabled) */}
+        {isVisualEnabled && (
           <div
-            className="px-3.5 py-2 backdrop-blur-md font-mono font-bold uppercase tracking-wider text-right shadow-2xl flex flex-col gap-1 transition-all"
+            ref={containerRef}
+            id="dynamic-watermark-protected-badge"
+            className="pointer-events-none select-none z-50 transition-opacity duration-300 w-max max-w-[85%]"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
             style={{
-              backgroundColor: cfg.bgColor || 'rgba(10, 15, 20, 0.88)',
-              color: cfg.textColor || '#22c55e',
-              fontSize: `${Math.max(12, cfg.size || 14)}px`,
-              border: borderCss,
-              borderRadius: borderRadiusCss,
-              boxShadow: boxShadowCss,
-              textShadow: '0 2px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8)',
-              minWidth: '160px',
+              ...positionStyle,
+              opacity: currentOpacity,
+              transform: `${positionStyle.transform || ''} scale(${cfg.scale || 1.0})`.trim(),
+              transformOrigin: cfg.movementType === 'wandering' ? 'top left' : 'center center',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
           >
-            {cfg.showName && (
-              <div className="font-extrabold flex items-center justify-between gap-2 border-b border-white/10 pb-1">
-                <span className="opacity-95 text-white">{studentName || 'Student'}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-sans border border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Verified
-                </span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 text-[0.85em] opacity-90">
-              {cfg.showStudentCode && (
-                <span className="text-amber-400/90 font-mono font-bold">
-                  ID: {studentCode}
-                </span>
+            <div
+              dir="rtl"
+              className="px-3.5 py-2 backdrop-blur-md font-mono font-bold tracking-wide text-start shadow-2xl flex flex-col gap-1 transition-all w-max max-w-full"
+              style={{
+                backgroundColor: cfg.bgColor || 'rgba(10, 15, 20, 0.88)',
+                color: cfg.textColor || '#22c55e',
+                fontSize: `${Math.max(12, cfg.size || 14)}px`,
+                border: borderCss,
+                borderRadius: borderRadiusCss,
+                boxShadow: boxShadowCss,
+                textShadow: '0 2px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8)',
+              }}
+            >
+              {cfg.showName && (
+                <div className="font-extrabold flex items-center gap-2 border-b border-white/10 pb-1 whitespace-nowrap">
+                  <span className="opacity-95 text-white">{studentName || 'طالب مسجل'}</span>
+                </div>
               )}
-              {cfg.showPhone && (
-                <>
-                  <span className="text-white/30">•</span>
-                  <span className="text-zinc-200/90 font-mono">{studentPhone}</span>
-                </>
+
+              <div className="flex items-center gap-2 text-[0.85em] opacity-90 whitespace-nowrap tabular-nums">
+                {cfg.showStudentCode && (
+                  <span className="text-amber-400/90 font-mono font-bold">
+                    ID: {studentCode}
+                  </span>
+                )}
+                {cfg.showPhone && studentPhone && (
+                  <>
+                    <span className="text-white/30">•</span>
+                    <span className="text-slate-200/90 font-mono">{studentPhone}</span>
+                  </>
+                )}
+              </div>
+
+              {cfg.showUniversity && studentUniversity && (
+                <div className="text-[0.75em] text-slate-300/80 font-sans truncate max-w-[260px]">
+                  {studentUniversity}
+                </div>
+              )}
+
+              {cfg.customText && (
+                <div className="text-[0.75em] text-blue-400 font-sans truncate max-w-[260px]">
+                  {cfg.customText}
+                </div>
               )}
             </div>
 
-            {cfg.showUniversity && studentUniversity && (
-              <div className="text-[0.75em] text-zinc-300/80 font-sans truncate">
-                {studentUniversity}
-              </div>
-            )}
-
-            {cfg.customText && (
-              <div className="text-[0.75em] text-blue-400 font-sans truncate">
-                {cfg.customText}
-              </div>
-            )}
-          </div>
-
-          <style dangerouslySetInnerHTML={{ __html: `
-            @keyframes dynamicWatermarkFloat {
-              0%, 100% {
-                transform: translateY(0px) scale(0.96);
+            <style dangerouslySetInnerHTML={{ __html: `
+              @keyframes dynamicWatermarkFloat {
+                0%, 100% {
+                  transform: translateY(0px) scale(0.96);
+                }
+                50% {
+                  transform: translateY(-20px) scale(1.06);
+                }
               }
-              50% {
-                transform: translateY(-20px) scale(1.06);
-              }
-            }
-          `}} />
-        </div>
-      )}
-
-      {/* High-Res QR Code Pass Stamp Overlay (Only if QR Stamp is enabled) */}
-      {isQrEnabled && studentCode && (
-        <div 
-          className={`absolute z-30 pointer-events-none select-none p-2.5 rounded-2xl bg-black/85 border border-emerald-500/40 backdrop-blur-md shadow-2xl flex items-center gap-3 animate-in fade-in duration-300 ${
-            cfg.qrPosition === 'top-right' ? 'top-4 right-4' :
-            cfg.qrPosition === 'top-left' ? 'top-4 left-4' :
-            cfg.qrPosition === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'
-          }`}
-          style={{ opacity: cfg.opacity ? Math.max(0.65, cfg.opacity) : 0.85 }}
-        >
-          <div className="bg-white p-1 rounded-xl shadow-inner">
-            <QRCodeSVG value={studentCode} size={cfg.qrSize || 44} level="H" />
+            `}} />
           </div>
-          <div className="text-right font-mono leading-tight">
-            <div className="text-[9px] text-emerald-400 font-extrabold tracking-wider uppercase flex items-center justify-end gap-1">
-              <QrCode className="w-2.5 h-2.5 inline" />
-              <span>{cfg.qrPassTitle || 'SECURE DIGITAL PASS'}</span>
+        )}
+
+        {/* High-Res QR Code Pass Stamp Overlay (Only if QR Stamp is enabled) */}
+        {isQrEnabled && studentCode && (
+          <div 
+            className={`absolute z-30 pointer-events-none select-none p-2.5 rounded-2xl bg-[#0F172A]/85 border border-blue-500/40 backdrop-blur-md shadow-2xl flex items-center gap-3 animate-in fade-in duration-300 ${
+              cfg.qrPosition === 'top-right' ? 'top-4 right-4' :
+              cfg.qrPosition === 'top-left' ? 'top-4 left-4' :
+              cfg.qrPosition === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'
+            }`}
+            style={{ opacity: cfg.opacity ? Math.max(0.65, cfg.opacity) : 0.85 }}
+          >
+            <div className="bg-white p-1 rounded-xl shadow-inner">
+              <QRCodeSVG value={studentCode} size={cfg.qrSize || 44} level="H" />
             </div>
-            <div className="text-[11px] text-white font-bold max-w-[130px] truncate">{studentName}</div>
-            <div className="text-[9px] text-zinc-400 font-mono">{studentCode}</div>
+            <div className="text-right font-mono leading-tight">
+              <div className="text-[9px] text-amber-400 font-extrabold tracking-wider uppercase flex items-center justify-end gap-1">
+                <QrCode className="w-2.5 h-2.5 inline" />
+                <span>{cfg.qrPassTitle || 'SECURE DIGITAL PASS'}</span>
+              </div>
+              <div className="text-[11px] text-white font-bold max-w-[130px] truncate">{studentName}</div>
+              <div className="text-[9px] text-slate-400 font-mono tabular-nums">{studentCode}</div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 3. Anti-Tamper & DevTools Shield Lockout (Activates if DevTools / DOM deletion detected) */}
       {(isTampered || isDevToolsDetected) && (
         <div
-          className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl text-white p-6 select-none"
+          className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#090D16]/95 backdrop-blur-xl text-white p-6 select-none"
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
           }}
         >
-          <div className="max-w-md p-6 rounded-3xl bg-zinc-950 border border-red-500/40 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+          <div className="max-w-md p-6 rounded-3xl bg-[#131C2E] border border-red-500/40 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500">
               <ShieldAlert className="w-8 h-8 animate-bounce" />
             </div>
@@ -1112,13 +1099,13 @@ export function DynamicWatermark({
                 <Lock className="w-5 h-5" />
                 <span>حماية المحتوى: تم رصد محاولة فحص أو إزالة العلامة المائية</span>
               </h3>
-              <p className="text-xs text-zinc-300 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 يُمنع منعاً باتاً فتح أدوات الفحص (Inspect Element / DevTools) أو التلاعب بالعلامة المائية الرقمية. تم حظر العرض وحماية الفيديو فوراً.
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-red-950/40 border border-red-900/50 text-[11px] text-red-300 font-mono">
-              TAMPER_INTERCEPT: DevTools / Node Mutation Detected
+            <div className="p-3 rounded-xl bg-red-950/40 border border-red-900/50 text-[11px] text-red-300 font-medium">
+              تم إيقاف التشغيل مؤقتاً لحماية المحتوى عند رصد محاولة فحص أو تعديل الصفحة.
             </div>
 
             <button
@@ -1127,7 +1114,7 @@ export function DynamicWatermark({
                 setIsTampered(false);
                 setIsDevToolsDetected(false);
               }}
-              className="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white transition-all shadow-md"
+              className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-xs font-bold text-white transition-all shadow-md cursor-pointer"
             >
               إغلاق أدوات الفحص واستئناف المشاهدة
             </button>

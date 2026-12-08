@@ -676,7 +676,7 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
           code: c.code,
           scopeTitle: itemScopeTitle,
           price: c.price || 0,
-          allowedViews: c.viewLimit || 3,
+          allowedViews: Math.min(3, Math.max(1, Number(c.viewLimit) || 3)),
         };
       });
 
@@ -697,13 +697,13 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
   return (
     <div className="space-y-8">
       {/* Top Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex items-center justify-between flex-wrap gap-4 border-b border-[#1E293B] pb-5">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
-            <KeyRound className="w-7 h-7 text-emerald-400" /> 
-            <span>منظومة أكواد الوصول والتحليل المالي (Advanced Share Codes)</span>
+            <KeyRound className="w-7 h-7 text-[#F59E0B]" /> 
+            <span>منظومة أكواد الوصول والتحليل المالي</span>
           </h2>
-          <p className="text-zinc-400 text-xs sm:text-sm mt-1">
+          <p className="text-slate-400 text-xs sm:text-sm mt-1">
             أنشئ أكواد وصول للكورسات والوحدات والباقات وقم بتصديرها كـ كروت PDF مصممة للقص والتوزيع أو ملفات Excel.
           </p>
         </div>
@@ -712,29 +712,29 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
           <Button
             onClick={handleExportFilteredPdfVouchers}
             disabled={isExportingPdf || !filteredCodes || filteredCodes.length === 0}
-            className="bg-emerald-500 hover:bg-emerald-600 text-black font-bold rounded-xl px-5 h-11 text-xs sm:text-sm shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+            className="bg-[#2563EB] hover:bg-[#3B82F6] text-white font-bold rounded-xl px-5 h-11 text-xs sm:text-sm shadow-lg shadow-blue-600/20 flex items-center gap-2"
           >
             <Printer className="w-4 h-4" />
-            <span>{isExportingPdf ? 'جاري تجهيز PDF...' : `تصدير كروت PDF للقص (${filteredCodes.length})`}</span>
+            <span className="tabular-nums">{isExportingPdf ? 'جاري تجهيز PDF...' : `تصدير كروت PDF للقص (${filteredCodes.length})`}</span>
           </Button>
 
           <Button
             onClick={handleExportFilteredExcel}
             disabled={!filteredCodes || filteredCodes.length === 0}
             variant="outline"
-            className="border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 font-bold rounded-xl px-4 h-11 text-xs sm:text-sm flex items-center gap-2"
+            className="border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-[#1E293B] font-bold rounded-xl px-4 h-11 text-xs sm:text-sm flex items-center gap-2"
           >
-            <Download className="w-4 h-4 text-emerald-400" />
-            <span>Excel ({filteredCodes.length})</span>
+            <Download className="w-4 h-4 text-[#F59E0B]" />
+            <span className="tabular-nums">Excel ({filteredCodes.length})</span>
           </Button>
         </div>
       </div>
 
       {/* 1. FINANCIAL ANALYTICS TOP CARDS & TIMEFRAME FILTER */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-3 bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+        <div className="flex items-center justify-between flex-wrap gap-3 bg-[#131C2E] p-4 rounded-2xl border border-[#1E293B]">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-emerald-400" />
+            <Calendar className="w-4 h-4 text-[#F59E0B]" />
             <span className="text-xs font-bold text-white">فلترة المؤشرات والأرباح حسب الفترة الزمنية:</span>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -753,8 +753,8 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                 className={cn(
                   "text-xs rounded-xl h-8 px-3 font-bold cursor-pointer",
                   financialTimeframe === tf.id 
-                    ? "bg-emerald-500 text-black hover:bg-emerald-600" 
-                    : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800"
+                    ? "bg-[#2563EB] text-white hover:bg-[#3B82F6]" 
+                    : "bg-[#0F172A] border-[#1E293B] text-slate-300 hover:bg-[#1E293B]"
                 )}
               >
                 {tf.label}
@@ -765,76 +765,76 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Activated Realized Earnings */}
-          <Card className="bg-gradient-to-br from-emerald-950/60 to-zinc-950 border-emerald-500/30 p-5 rounded-3xl shadow-xl relative overflow-hidden">
+          <Card className="bg-gradient-to-br from-[#131C2E] to-[#0F172A] border-[#2563EB]/35 p-5 rounded-3xl shadow-xl relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-emerald-400 tracking-wide uppercase">الأرباح المحققة (Activated)</span>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <span className="text-xs font-bold text-[#3B82F6] tracking-wide">الأرباح المحققة</span>
+              <div className="w-10 h-10 rounded-2xl bg-[#2563EB]/15 border border-[#2563EB]/30 flex items-center justify-center text-[#3B82F6]">
                 <Coins className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-2xl sm:text-3xl font-mono font-black text-white flex items-baseline gap-1.5">
+              <div className="text-2xl sm:text-3xl font-mono tabular-nums font-black text-white flex items-baseline gap-1.5">
                 <span>{analytics.activatedEarnings.toLocaleString()}</span>
-                <span className="text-xs font-sans text-emerald-400 font-bold">EGP</span>
+                <span className="text-xs font-sans text-[#3B82F6] font-bold">EGP</span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
                 عائد {analytics.activatedCount} كود تم تفعيله بواسطة الطلاب.
               </p>
             </div>
           </Card>
 
           {/* Card 2: Pending Revenue */}
-          <Card className="bg-gradient-to-br from-amber-950/40 to-zinc-950 border-amber-500/20 p-5 rounded-3xl shadow-xl relative overflow-hidden">
+          <Card className="bg-gradient-to-br from-[#131C2E] to-[#0F172A] border-[#D97706]/30 p-5 rounded-3xl shadow-xl relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-300 tracking-wide uppercase">أرباح متوقعة (Pending)</span>
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <span className="text-xs font-bold text-[#F59E0B] tracking-wide">أرباح متوقعة</span>
+              <div className="w-10 h-10 rounded-2xl bg-[#D97706]/15 border border-[#D97706]/30 flex items-center justify-center text-[#F59E0B]">
                 <DollarSign className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-2xl sm:text-3xl font-mono font-black text-amber-300 flex items-baseline gap-1.5">
+              <div className="text-2xl sm:text-3xl font-mono tabular-nums font-black text-[#F59E0B] flex items-baseline gap-1.5">
                 <span>{analytics.pendingRevenue.toLocaleString()}</span>
-                <span className="text-xs font-sans text-amber-400 font-bold">EGP</span>
+                <span className="text-xs font-sans text-[#F59E0B] font-bold">EGP</span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
                 قيمة {analytics.unusedCount} كود صادر متداول لم يُفعل بعد.
               </p>
             </div>
           </Card>
 
           {/* Card 3: Total Potential Catalog Value */}
-          <Card className="bg-zinc-950 border-zinc-800 p-5 rounded-3xl shadow-xl">
+          <Card className="bg-[#131C2E] border-[#1E293B] p-5 rounded-3xl shadow-xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-400 tracking-wide uppercase">إجمالي القيمة الصادرة</span>
-              <div className="w-10 h-10 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300">
-                <TrendingUp className="w-5 h-5 text-teal-400" />
+              <span className="text-xs font-bold text-slate-400 tracking-wide">إجمالي القيمة الصادرة</span>
+              <div className="w-10 h-10 rounded-2xl bg-[#0F172A] border border-[#1E293B] flex items-center justify-center text-slate-300">
+                <TrendingUp className="w-5 h-5 text-[#3B82F6]" />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-2xl sm:text-3xl font-mono font-black text-white flex items-baseline gap-1.5">
+              <div className="text-2xl sm:text-3xl font-mono tabular-nums font-black text-white flex items-baseline gap-1.5">
                 <span>{analytics.totalPotential.toLocaleString()}</span>
-                <span className="text-xs font-sans text-zinc-400 font-bold">EGP</span>
+                <span className="text-xs font-sans text-slate-400 font-bold">EGP</span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
                 إجمالي القيمة المالية لجميع الأكواد ({analytics.totalCodes} كود).
               </p>
             </div>
           </Card>
 
           {/* Card 4: Daily Limit & Usage */}
-          <Card className="bg-zinc-950 border-zinc-800 p-5 rounded-3xl shadow-xl">
+          <Card className="bg-[#131C2E] border-[#1E293B] p-5 rounded-3xl shadow-xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-400 tracking-wide uppercase">الحد اليومي لإنشاء الأكواد</span>
-              <div className="w-10 h-10 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-emerald-400">
+              <span className="text-xs font-bold text-slate-400 tracking-wide">الحد اليومي لإنشاء الأكواد</span>
+              <div className="w-10 h-10 rounded-2xl bg-[#0F172A] border border-[#1E293B] flex items-center justify-center text-[#F59E0B]">
                 <Sparkles className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-2xl sm:text-3xl font-mono font-black text-white flex items-baseline gap-1">
+              <div className="text-2xl sm:text-3xl font-mono tabular-nums font-black text-white flex items-baseline gap-1">
                 <span>{usage?.date === todayStr ? usage.count : 0}</span>
-                <span className="text-sm text-zinc-500 font-mono">/ {usage?.limit || 300}</span>
+                <span className="text-sm text-slate-500 font-mono">/ {usage?.limit || 300}</span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
+              <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
                 المتبقي لك اليوم: {Math.max(0, (usage?.limit || 300) - (usage?.date === todayStr ? usage.count : 0))} كود.
               </p>
             </div>
@@ -843,26 +843,26 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
       </div>
 
       {/* CODE GENERATION HISTORY & AUDIT TRAIL */}
-      <Card className="bg-zinc-950 border-zinc-800 rounded-3xl shadow-2xl overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-zinc-900 to-zinc-950 border-b border-zinc-800/80 p-6 flex flex-row items-center justify-between flex-wrap gap-4">
+      <Card className="bg-[#131C2E] border-[#1E293B] rounded-3xl shadow-2xl overflow-hidden">
+        <CardHeader className="bg-[#0F172A]/80 border-b border-[#1E293B] p-6 flex flex-row items-center justify-between flex-wrap gap-4">
           <div>
             <CardTitle className="text-white text-lg sm:text-xl font-bold flex items-center gap-2">
-              <Clock className="w-5 h-5 text-amber-400" />
-              <span>سجل وتاريخ عمليات إنشاء الأكواد (Generation History Audit)</span>
+              <Clock className="w-5 h-5 text-[#F59E0B]" />
+              <span>سجل وتاريخ عمليات إنشاء الأكواد</span>
             </CardTitle>
-            <CardDescription className="text-zinc-400 text-xs mt-1">
+            <CardDescription className="text-slate-400 text-xs mt-1">
               تتبع جميع دفعات توليد الأكواد السابقة، عدد الأكواد، التاريخ، والمحتوى المرتبط عبر أي شهر أو فترة.
             </CardDescription>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+            <div className="flex items-center gap-1 bg-[#090D16] p-1 rounded-xl border border-[#1E293B]">
               <Button
                 type="button"
                 variant={historyFilterMode === 'all' && selectedHistoryMonth === 'all' ? 'default' : 'ghost'}
                 size="sm"
                 onClick={() => { setHistoryFilterMode('all'); setSelectedHistoryMonth('all'); }}
-                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", (historyFilterMode === 'all' && selectedHistoryMonth === 'all') ? "bg-emerald-500 text-black hover:bg-emerald-600" : "text-zinc-300")}
+                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", (historyFilterMode === 'all' && selectedHistoryMonth === 'all') ? "bg-[#2563EB] text-white hover:bg-[#3B82F6]" : "text-slate-300")}
               >
                 كل الأوقات
               </Button>
@@ -871,7 +871,7 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                 variant={historyFilterMode === 'past10months' ? 'default' : 'ghost'}
                 size="sm"
                 onClick={() => { setHistoryFilterMode('past10months'); setSelectedHistoryMonth('all'); }}
-                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", historyFilterMode === 'past10months' ? "bg-emerald-500 text-black hover:bg-emerald-600" : "text-zinc-300")}
+                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", historyFilterMode === 'past10months' ? "bg-[#2563EB] text-white hover:bg-[#3B82F6]" : "text-slate-300")}
               >
                 آخر 10 شهور
               </Button>
@@ -880,7 +880,7 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                 variant={historyFilterMode === 'custom' ? 'default' : 'ghost'}
                 size="sm"
                 onClick={() => setHistoryFilterMode('custom')}
-                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", historyFilterMode === 'custom' ? "bg-emerald-500 text-black hover:bg-emerald-600" : "text-zinc-300")}
+                className={cn("text-xs h-8 px-3 font-bold cursor-pointer", historyFilterMode === 'custom' ? "bg-[#2563EB] text-white hover:bg-[#3B82F6]" : "text-slate-300")}
               >
                 تاريخ مخصص
               </Button>
@@ -970,24 +970,24 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
       </Card>
 
       {/* 2. CODE GENERATION STUDIO PANEL */}
-      <Card className="bg-zinc-950 border-zinc-800 rounded-3xl shadow-2xl overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-zinc-900 to-zinc-950 border-b border-zinc-800/80 p-6">
+      <Card className="bg-[#131C2E] border-[#1E293B] rounded-3xl shadow-2xl overflow-hidden">
+        <CardHeader className="bg-[#0F172A]/80 border-b border-[#1E293B] p-6">
           <CardTitle className="text-white text-lg sm:text-xl font-bold flex items-center gap-2">
-            <PlusCircle className="w-5 h-5 text-emerald-400" />
-            <span>إنشاء أكواد وصول جديدة (Generate Share Codes)</span>
+            <PlusCircle className="w-5 h-5 text-[#3B82F6]" />
+            <span>إنشاء أكواد وصول جديدة</span>
           </CardTitle>
-          <CardDescription className="text-zinc-400 text-xs">
+          <CardDescription className="text-slate-400 text-xs">
             حدد نوع نطاق الوصول (كورس كامل، وحدة معينة، أو باقة مقررات) وحدد العدد أو الكود اليدوي والسعر المخصص.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-6">
           {coursesLoading || collectionsLoading ? (
-            <Skeleton className="h-48 w-full bg-zinc-900 rounded-2xl" />
+            <Skeleton className="h-48 w-full bg-[#0F172A] rounded-2xl" />
           ) : (
             <form onSubmit={handleSubmit(handleGenerateAndExport)} className="space-y-6 max-w-2xl mx-auto">
               {/* Step A: Select Scope Type */}
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-zinc-200">1. اختر نوع النطاق (Entitlement Scope)</Label>
+                <Label className="text-xs font-bold text-slate-200">1. اختر نوع النطاق</Label>
                 <Controller
                   name="scopeType"
                   control={control}
@@ -995,16 +995,16 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                     <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-2 gap-3">
                       <div>
                         <RadioGroupItem value="course" id="r-course" className="peer sr-only" />
-                        <Label htmlFor="r-course" className={cn("cursor-pointer p-3.5 border rounded-2xl flex items-center justify-center gap-2 text-center transition-all", selectedScopeType === 'course' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400 font-bold shadow-lg shadow-emerald-500/5' : 'border-zinc-800 text-zinc-400 hover:border-zinc-700')}>
-                          <BookOpen className="w-4 h-4 text-emerald-400" />
+                        <Label htmlFor="r-course" className={cn("cursor-pointer p-3.5 border rounded-2xl flex items-center justify-center gap-2 text-center transition-all", selectedScopeType === 'course' ? 'border-[#2563EB] bg-[#2563EB]/15 text-[#3B82F6] font-bold shadow-lg shadow-blue-600/10' : 'border-[#1E293B] text-slate-400 hover:border-slate-700')}>
+                          <BookOpen className="w-4 h-4 text-[#3B82F6]" />
                           <span className="text-xs sm:text-sm">لكورس أو وحدة معينة</span>
                         </Label>
                       </div>
                       <div>
                         <RadioGroupItem value="collection" id="r-collection" className="peer sr-only" />
-                        <Label htmlFor="r-collection" className={cn("cursor-pointer p-3.5 border rounded-2xl flex items-center justify-center gap-2 text-center transition-all", selectedScopeType === 'collection' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400 font-bold shadow-lg shadow-emerald-500/5' : 'border-zinc-800 text-zinc-400 hover:border-zinc-700')}>
-                          <Library className="w-4 h-4 text-purple-400" />
-                          <span className="text-xs sm:text-sm">لباقة مقررات (Collection)</span>
+                        <Label htmlFor="r-collection" className={cn("cursor-pointer p-3.5 border rounded-2xl flex items-center justify-center gap-2 text-center transition-all", selectedScopeType === 'collection' ? 'border-[#2563EB] bg-[#2563EB]/15 text-[#3B82F6] font-bold shadow-lg shadow-blue-600/10' : 'border-[#1E293B] text-slate-400 hover:border-slate-700')}>
+                          <Library className="w-4 h-4 text-[#F59E0B]" />
+                          <span className="text-xs sm:text-sm">لباقة مقررات</span>
                         </Label>
                       </div>
                     </RadioGroup>
@@ -1172,11 +1172,11 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                       onClick={() => setSubmitFormat('pdf')}
                       disabled={isSubmitting} 
                       size="lg" 
-                      className="h-12 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-black font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-12 rounded-2xl bg-[#2563EB] hover:bg-[#3B82F6] text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isSubmitting && submitFormat === 'pdf' 
                         ? 'جاري تجهيز PDF...' 
-                        : <><Printer className="h-5 w-5" /> إنشاء وتصدير كروت PDF للقص 🖨️</>
+                        : <><Printer className="h-5 w-5" /> إنشاء وتصدير كروت PDF للقص</>
                       }
                     </Button>
 
@@ -1186,11 +1186,11 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                       disabled={isSubmitting} 
                       size="lg" 
                       variant="outline"
-                      className="h-12 rounded-2xl border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-12 rounded-2xl border-[#1E293B] bg-[#0F172A] hover:bg-[#1E293B] text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isSubmitting && submitFormat === 'excel' 
                         ? 'جاري إنشاء Excel...' 
-                        : <><Download className="h-5 w-5 text-emerald-400" /> تصدير ملف Excel 📊</>
+                        : <><Download className="h-5 w-5 text-[#F59E0B]" /> تصدير ملف Excel</>
                       }
                     </Button>
                   </div>
@@ -1201,9 +1201,9 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                     disabled={isSubmitting} 
                     size="lg" 
                     variant="ghost"
-                    className="w-full h-10 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800/80 text-emerald-400 hover:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] text-[#3B82F6] hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Sparkles className="h-4 w-4 text-emerald-400" />
+                    <Sparkles className="h-4 w-4 text-[#F59E0B]" />
                     <span>تنزيل الملفين معاً (كروت PDF للقص + ملف Excel)</span>
                   </Button>
                 </div>
@@ -1217,8 +1217,8 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
       <div className="space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h3 className="text-xl font-bold text-white flex items-center gap-2">
-            <Tag className="w-5 h-5 text-emerald-400" />
-            <span>سجل الأكواد الصادرة ({filteredCodes.length})</span>
+            <Tag className="w-5 h-5 text-[#F59E0B]" />
+            <span className="tabular-nums">سجل الأكواد الصادرة ({filteredCodes.length})</span>
           </h3>
 
           <div className="flex items-center gap-2">
@@ -1226,10 +1226,10 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
             <Button
               onClick={handleExportFilteredPdfVouchers}
               disabled={isExportingPdf || filteredCodes.length === 0}
-              className="bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold rounded-xl h-9 px-3 flex items-center gap-1.5 shadow-md shadow-emerald-500/10 cursor-pointer"
+              className="bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-bold rounded-xl h-9 px-3 flex items-center gap-1.5 shadow-md shadow-blue-600/15 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>{isExportingPdf ? 'جاري التحضير...' : `تصدير كروت PDF للقص (${filteredCodes.length})`}</span>
+              <span className="tabular-nums">{isExportingPdf ? 'جاري التحضير...' : `تصدير كروت PDF للقص (${filteredCodes.length})`}</span>
             </Button>
 
             {/* Export Filtered Excel */}
@@ -1238,24 +1238,24 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
               size="sm"
               onClick={handleExportFilteredExcel}
               disabled={filteredCodes.length === 0}
-              className="border-zinc-800 bg-zinc-900 text-zinc-200 text-xs rounded-xl h-9 hover:bg-zinc-800 font-bold"
+              className="border-[#1E293B] bg-[#0F172A] text-slate-200 text-xs rounded-xl h-9 hover:bg-[#1E293B] font-bold"
             >
-              <Download className="w-3.5 h-3.5 mr-1 text-emerald-400" />
+              <Download className="w-3.5 h-3.5 me-1 text-[#F59E0B]" />
               <span>Excel</span>
             </Button>
           </div>
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#131C2E] p-4 rounded-2xl border border-[#1E293B]">
           {/* Search Box */}
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <Input
               placeholder="بحث بالكود، الكورس، أو الطالب..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-zinc-900 border-zinc-800 text-white text-xs rounded-xl h-10"
+              className="ps-10 bg-[#0F172A] border-[#1E293B] text-white text-xs rounded-xl h-10"
             />
           </div>
 

@@ -119,7 +119,7 @@ export function StudentActionModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white rounded-3xl">
         <DialogHeader>
           <DialogTitle>{student.name}</DialogTitle>
           <DialogDescription>
@@ -127,7 +127,7 @@ export function StudentActionModal({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="text-sm">
+          <div className="text-sm space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B]">
             <p><span className="font-semibold">{t('Phone')}:</span> {student.phone}</p>
             <p><span className="font-semibold">{t('Last Attendance')}:</span> {lastAttendedDate ? formatDistanceToNow(lastAttendedDate, { addSuffix: true }) : t('Never')}</p>
             {lastPaymentAmount !== null && (
@@ -141,19 +141,20 @@ export function StudentActionModal({
             </div>
           )}
 
-          <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-zinc-800">
+          <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
             <Label htmlFor="student-note">{t('Notes')}</Label>
             <Textarea
               id="student-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t('Add a persistent note for this student...')}
+              className="bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B]"
             />
-            <Button size="sm" onClick={() => onSaveNote(note)}>{t('Save Note')}</Button>
+            <Button size="sm" onClick={() => onSaveNote(note)} className="bg-[#2563EB] hover:bg-blue-700 text-white">{t('Save Note')}</Button>
           </div>
         </div>
         <DialogFooter className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <Button onClick={onAttend} className="w-full h-16 text-lg sm:col-span-3">
+            <Button onClick={onAttend} className="w-full h-16 text-lg sm:col-span-3 bg-[#2563EB] hover:bg-blue-700 text-white font-bold">
                 <CalendarCheck className="mr-2"/>
                 {t('Attend')}
             </Button>
@@ -165,13 +166,13 @@ export function StudentActionModal({
                     value={paymentAmount}
                     onChange={(e) => setPaymentAmount(e.target.value)}
                     placeholder={t("Amount (£)")}
-                    className="h-12 text-lg"
+                    className="h-12 text-lg bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B]"
                 />
-                <Button onClick={handlePayment} className="h-12" disabled={!paymentAmount}>
+                <Button onClick={handlePayment} className="h-12 bg-[#2563EB] hover:bg-blue-700 text-white" disabled={!paymentAmount}>
                     <DollarSign />
                 </Button>
             </div>
-            <Button onClick={onToggleDebt} variant="secondary" className="w-full h-12">
+            <Button onClick={onToggleDebt} variant="secondary" className="w-full h-12 bg-amber-500/15 hover:bg-amber-500/25 text-[#D97706] dark:text-[#F59E0B] border border-amber-500/30">
                 <HandCoins className="mr-2"/>
                 {student.isInDebt ? t('Remove from Debt') : t('Add to Debt')}
             </Button>

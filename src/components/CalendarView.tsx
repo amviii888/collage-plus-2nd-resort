@@ -202,8 +202,8 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Monthly Calendar Card */}
-        <Card className="lg:col-span-1 bg-white dark:bg-[#0b1329] border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden">
-            <CardHeader className="p-4 pb-2 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+        <Card className="lg:col-span-1 bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="p-4 pb-2 border-b border-slate-100 dark:border-[#1E293B] flex flex-row items-center justify-between">
                 <Button 
                     variant="ghost" 
                     size="icon" 
@@ -226,8 +226,8 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
             </CardHeader>
             <CardContent className="p-4 relative">
                 {isLoading && (
-                    <div className="absolute inset-0 bg-white/70 dark:bg-black/60 flex items-center justify-center z-10 backdrop-blur-xs">
-                        <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                    <div className="absolute inset-0 bg-white/70 dark:bg-[#090D16]/75 flex items-center justify-center z-10 backdrop-blur-xs">
+                        <Loader2 className="h-6 w-6 animate-spin text-[#3B82F6]" />
                     </div>
                 )}
                 {/* Weekdays */}
@@ -271,10 +271,10 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
         </Card>
 
         {/* Monthly Events List Card */}
-        <Card className="lg:col-span-2 bg-white dark:bg-[#0b1329] border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl">
-            <CardHeader className="p-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <Card className="lg:col-span-2 bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm rounded-2xl">
+            <CardHeader className="p-4 pb-3 border-b border-slate-100 dark:border-[#1E293B]">
                 <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-                    <CalendarIcon className="w-4 h-4 text-blue-600" />
+                    <CalendarIcon className="w-4 h-4 text-[#3B82F6]" />
                     <span>مواعيد وحصص {format(currentMonth, 'MMMM yyyy')}</span>
                 </CardTitle>
             </CardHeader>
@@ -295,7 +295,7 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
                                       onClick={() => {
                                           if (startDate) handleDaySelect(startDate);
                                       }}
-                                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-blue-400 transition-colors cursor-pointer space-y-1.5"
+                                      className="p-3.5 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#131C2E] hover:border-[#3B82F6] transition-colors cursor-pointer space-y-1.5"
                                    >
                                         <div className="flex items-center justify-between gap-2">
                                             <h4 className="text-xs font-bold text-slate-900 dark:text-white">{event.title}</h4>
@@ -331,7 +331,7 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
 
       {/* Selected Day Events Dialog */}
       <AlertDialog open={!!selectedDayDate} onOpenChange={(open) => !open && setSelectedDayDate(null)}>
-        <AlertDialogContent className="max-w-md rounded-2xl bg-white dark:bg-[#0b1329] border-slate-200 dark:border-slate-800 text-right">
+        <AlertDialogContent className="max-w-md rounded-2xl bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-right">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-sm font-bold text-slate-900 dark:text-white">
                 {selectedDayDate ? `جدول يوم ${format(selectedDayDate, 'EEEE dd MMMM yyyy')}` : ''}
@@ -342,10 +342,10 @@ export function CalendarView({ initialGrade, teacherId }: CalendarViewProps) {
                         <p className="text-xs text-slate-500 py-4 text-center">لا توجد حصص مجدولة في هذا اليوم.</p>
                     ) : (
                         selectedDayEvents.map(event => (
-                            <div key={event.id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-1">
+                            <div key={event.id} className="p-3 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] space-y-1">
                                 <h5 className="text-xs font-bold text-slate-900 dark:text-white">{event.title}</h5>
                                 <div className="text-[11px] text-slate-500 flex items-center gap-2">
-                                    <Clock className="w-3.5 h-3.5 text-blue-500" />
+                                    <Clock className="w-3.5 h-3.5 text-[#3B82F6]" />
                                     <span>{formattedEventTime(event)}</span>
                                 </div>
                                 {event.place && (

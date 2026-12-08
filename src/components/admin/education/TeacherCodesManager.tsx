@@ -287,8 +287,8 @@ export function TeacherCodesManager() {
   };
 
   return (
-    <Card className="border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-[#0b1329]/90 shadow-xl rounded-3xl overflow-hidden">
-      <CardHeader className="p-6 sm:p-8 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <Card className="border border-slate-200 dark:border-[#1E293B] bg-white/95 dark:bg-[#0F172A] shadow-xl rounded-3xl overflow-hidden">
+      <CardHeader className="p-6 sm:p-8 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 flex items-center justify-center">
@@ -310,7 +310,7 @@ export function TeacherCodesManager() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="بحث باسم الدكتور أو الكود..."
-              className="pl-9 h-10 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              className="pl-9 h-10 rounded-xl text-xs bg-slate-50 dark:bg-[#131C2E] border-slate-300 dark:border-[#1E293B]"
             />
           </div>
         </div>
@@ -328,7 +328,7 @@ export function TeacherCodesManager() {
               return (
                 <div
                   key={teacher.id}
-                  className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-blue-500/40 transition-all flex flex-col justify-between gap-4"
+                  className="p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#131C2E]/70 hover:border-[#3B82F6]/40 transition-all flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -355,7 +355,7 @@ export function TeacherCodesManager() {
                   </div>
 
                   {/* Icon & App Name Info */}
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                  <div className="p-3 rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="text-xl leading-none">{currentIconEmoji}</span>
                       <div className="text-right">
@@ -372,22 +372,22 @@ export function TeacherCodesManager() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 px-2.5 rounded-xl border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-bold gap-1 cursor-pointer"
+                            className="h-8 px-2.5 rounded-xl border-slate-300 dark:border-[#1E293B] text-[#D97706] dark:text-[#F59E0B] hover:bg-amber-50 dark:hover:bg-[#131C2E] text-xs font-bold gap-1 cursor-pointer"
                             title="Info & Student Code Tracker"
                           >
                             <MoreVertical className="w-3.5 h-3.5" />
                             <span>Info</span>
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-zinc-900 border-zinc-800 text-zinc-100 p-1 rounded-xl">
+                        <DropdownMenuContent align="end" className="bg-[#0F172A] border-[#1E293B] text-slate-100 p-1 rounded-xl">
                           <DropdownMenuItem
                             onClick={() => {
                               setInfoTeacher({ ...teacher, code: currentCode });
                               setIsInfoModalOpen(true);
                             }}
-                            className="gap-2 cursor-pointer text-xs font-bold text-emerald-400 focus:text-emerald-300 focus:bg-emerald-950/50 p-2 rounded-lg"
+                            className="gap-2 cursor-pointer text-xs font-bold text-[#F59E0B] focus:text-amber-300 focus:bg-[#131C2E] p-2 rounded-lg"
                           >
-                            <Info className="w-4 h-4 text-emerald-400" />
+                            <Info className="w-4 h-4 text-[#F59E0B]" />
                             <span>Info (عدد وحسابات الطلاب المربوطة)</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -426,10 +426,10 @@ export function TeacherCodesManager() {
 
         {/* Edit Modal */}
         <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-          <DialogContent className="max-w-xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-3xl p-6 shadow-2xl backdrop-blur-2xl">
+          <DialogContent className="max-w-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white rounded-3xl p-6 shadow-2xl backdrop-blur-2xl">
             <DialogHeader className="space-y-2 text-right">
               <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-[#2563eb] dark:text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-[#2563EB]/20 text-[#2563EB] dark:text-[#3B82F6] flex items-center justify-center">
                   <Key className="w-4 h-4" />
                 </div>
                 <span>تخصيص كود الأستاذ وأيقونة المنصة ({selectedTeacher?.name})</span>
@@ -444,7 +444,7 @@ export function TeacherCodesManager() {
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
                   <span>كود الأستاذ (2 إلى 4 أحرف إنجليزية كبيرة)</span>
-                  <span className="text-[10px] text-blue-600 font-mono">2-4 Capital Letters (e.g. VV / PHYS / MATH)</span>
+                  <span className="text-[10px] text-[#3B82F6] font-mono">2-4 Capital Letters (e.g. VV / PHYS / MATH)</span>
                 </label>
                 <Input
                   type="text"
@@ -453,7 +453,7 @@ export function TeacherCodesManager() {
                   value={codeInputValue}
                   onChange={(e) => setCodeInputValue(e.target.value.toUpperCase())}
                   placeholder="PHYS"
-                  className="h-12 rounded-xl text-center text-xl font-mono font-black uppercase tracking-widest border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                  className="h-12 rounded-xl text-center text-xl font-mono font-black uppercase tracking-widest border-slate-300 dark:border-[#1E293B] bg-slate-50 dark:bg-[#131C2E]"
                   style={{ textTransform: 'uppercase' }}
                 />
               </div>
@@ -463,7 +463,7 @@ export function TeacherCodesManager() {
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block text-right">
                   اختر أيقونة التطبيق المعتمدة من الحزمة المدمجة:
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1 border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-950/50">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1 border border-slate-200 dark:border-[#1E293B] rounded-2xl bg-slate-50/50 dark:bg-[#090D16]/70">
                   {BUILTIN_APP_ICONS.map((icon) => (
                     <button
                       key={icon.id}

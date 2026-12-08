@@ -170,22 +170,22 @@ export function AttendanceHistoryModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg bg-white dark:bg-[#0b0f19] border border-blue-900/20 dark:border-blue-500/20 text-slate-800 dark:text-slate-100 rounded-3xl p-6 shadow-2xl backdrop-blur-2xl transition-colors">
-        <DialogHeader className="space-y-2 border-b border-slate-200 dark:border-slate-800/80 pb-4">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
-              <CalendarCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+      <DialogContent className="max-w-lg bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] text-slate-800 dark:text-slate-100 rounded-3xl p-6 shadow-2xl backdrop-blur-2xl transition-colors">
+        <DialogHeader className="space-y-2 border-b border-slate-200 dark:border-[#1E293B] pb-4">
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2 text-[#2563EB] dark:text-[#3B82F6]">
+              <CalendarCheck className="w-5 h-5 text-[#3B82F6]" />
               <span>{isArabic ? 'سجل الحضور الأكاديمي' : 'Academic Attendance History'}</span>
             </DialogTitle>
 
             {/* Timeframe Filter Buttons */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5 rounded-xl">
+            <div className="flex items-center bg-slate-100 dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] p-0.5 rounded-xl shrink-0">
               <button
                 type="button"
                 onClick={() => setTimeRange('1w')}
-                className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all ${
+                className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                   timeRange === '1w'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#2563EB] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -194,9 +194,9 @@ export function AttendanceHistoryModal({
               <button
                 type="button"
                 onClick={() => setTimeRange('1m')}
-                className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all ${
+                className={`px-3 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                   timeRange === '1m'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#2563EB] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -214,13 +214,13 @@ export function AttendanceHistoryModal({
         <div className="mt-4 space-y-3 max-h-[360px] overflow-y-auto pr-1">
           {isLoading ? (
             <div className="space-y-3 py-4">
-              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-slate-900" />
-              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-slate-900" />
-              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-slate-900" />
+              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-[#0F172A]" />
+              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-[#0F172A]" />
+              <Skeleton className="h-16 w-full rounded-2xl bg-slate-100 dark:bg-[#0F172A]" />
             </div>
           ) : filteredRecords.length === 0 ? (
-            <div className="text-center py-10 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-slate-900/30">
-              <Clock className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-600 mb-2 opacity-60" />
+            <div className="text-center py-10 border border-dashed border-slate-200 dark:border-[#1E293B] rounded-2xl bg-slate-50 dark:bg-[#0F172A]">
+              <Clock className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500 mb-2 opacity-60" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                 {isArabic ? 'لا توجد تسجيلات حضور' : 'No Attendance Recorded'}
               </p>
@@ -244,18 +244,18 @@ export function AttendanceHistoryModal({
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-3.5 bg-slate-50 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800/80 rounded-2xl transition-all group"
+                  className="flex items-center justify-between p-3.5 bg-slate-50 dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B]/60 border border-slate-200 dark:border-[#1E293B] rounded-2xl transition-all group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      <CheckCircle2 className="w-5 h-5 text-[#3B82F6]" />
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                         {item.planName || (isArabic ? 'حضور محاضرة جامعية' : 'Lecture Attendance')}
                       </p>
                       <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-blue-600 dark:text-blue-400">{timeAgo}</span>
+                        <span className="font-semibold text-[#3B82F6]">{timeAgo}</span>
                         <span>•</span>
                         <span className="truncate">{exactFormatted}</span>
                       </div>
@@ -263,11 +263,11 @@ export function AttendanceHistoryModal({
                   </div>
 
                   <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
-                    <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/5 px-2 py-0.5">
+                    <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider border-blue-500/30 text-[#3B82F6] bg-blue-500/10 px-2 py-0.5">
                       {item.status || (isArabic ? 'حاضر' : 'Present')}
                     </Badge>
                     {item.teacherName && (
-                      <span className="text-[9px] text-slate-500 truncate max-w-[110px]">
+                      <span className="text-[9px] text-slate-500 dark:text-slate-400 truncate max-w-[110px]">
                         {item.teacherName}
                       </span>
                     )}

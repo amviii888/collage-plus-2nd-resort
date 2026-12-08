@@ -133,7 +133,7 @@ export function StudentSignupForm() {
                 <Button variant="ghost" size="icon" className="absolute left-0 top-0" asChild>
                     <Link href="/"><ArrowLeft/></Link>
                 </Button>
-                <Logo width={80} height={80} className="rounded-lg" iconSrc="icon.png"/>
+                <Logo width={80} height={80} className="rounded-lg"/>
                 <div>
                     <CardTitle className="mt-4 text-center text-2xl font-headline">{t('student_signup.title')}</CardTitle>
                     <CardDescription className="text-center">{t('student_signup.desc')}</CardDescription>

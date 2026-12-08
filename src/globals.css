@@ -49,40 +49,40 @@
   }
 
   .dark {
-    --background: 250 30% 7%; /* #1c1425 - Deep Purple Black */
+    --background: 220 41% 6%; /* #090D16 - Dark Slate */
     --foreground: 210 40% 98%;
 
-    --card: 228 14% 12%; /* #1a1b20 */
+    --card: 222 47% 11%; /* #0F172A */
     --card-foreground: 210 40% 98%;
 
-    --popover: 228 14% 12%;
+    --popover: 220 41% 13%; /* #131C2E */
     --popover-foreground: 210 40% 98%;
 
-    --primary: 206 91% 54%; /* #0ea5e9 */
+    --primary: 221 83% 53%; /* #2563EB */
     --primary-foreground: 210 40% 98%;
 
-    --secondary: 228 11% 22%;
+    --secondary: 220 41% 13%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 228 11% 22%;
-    --muted-foreground: 216 12% 47%; /* #6d6d7a */
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
 
-    --accent: 228 11% 22%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 38 92% 50%; /* #F59E0B */
+    --accent-foreground: 220 41% 6%;
 
     --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
 
-    --input: 230 15% 8%; /* #121317 */
-    --border: 228 10% 25%;
-    --ring: 206 91% 54%;
+    --input: 217 33% 17%; /* #1E293B */
+    --border: 217 33% 17%;
+    --ring: 217 91% 60%;
 
-    --brand-gold: 45 93% 47%; /* #eab308 */
+    --brand-gold: 38 92% 50%; /* #F59E0B */
     --success: 142 71% 45%;
 
-    --glass: 250 25% 12%;
-    --glass-border: 250 20% 22%;
-    --deep-purple-black: 250 30% 7%;
+    --glass: 222 47% 11%;
+    --glass-border: 217 33% 17%;
+    --deep-purple-black: 220 41% 6%;
   }
 }
 

@@ -90,8 +90,9 @@ export async function generateShareCodesPdfVouchers({
               const cleanScope = rawScope.replace(/\(/g, '- ').replace(/\)/g, '').trim();
               const scopeFontSize = cleanScope.length > 30 ? '8px' : cleanScope.length > 20 ? '9px' : '10px';
               
-              const limitVal = c.allowedViews ?? c.viewLimit ?? 3;
-              const viewLimitText = limitVal === 0 ? 'مشاهدات غير محدودة' : `${limitVal} مشاهدات مسموحة`;
+              const rawLimit = Number(c.allowedViews ?? c.viewLimit ?? 3);
+              const limitVal = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawLimit))) : 3;
+              const viewLimitText = `${limitVal} ${limitVal === 1 ? 'مشاهدة مسموحة' : 'مشاهدات مسموحة'}`;
               const priceText = c.price && c.price > 0 ? `${c.price} EGP` : 'مجاني Free';
 
               return `

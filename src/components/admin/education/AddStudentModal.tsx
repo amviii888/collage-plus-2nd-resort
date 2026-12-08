@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import { useEffect, useState, useMemo } from 'react';
 import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form';

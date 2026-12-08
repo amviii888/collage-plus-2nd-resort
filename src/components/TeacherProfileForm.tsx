@@ -416,7 +416,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
             >
               {doctorCodeSaved ? (
                 <>
-                  <CheckCircle className="w-4 h-4 text-emerald-300" />
+                  <CheckCircle className="w-4 h-4 text-[#F59E0B]" />
                   <span>تم الحفظ والاعتماد السحابي!</span>
                 </>
               ) : isSavingDoctorCode ? (
@@ -550,7 +550,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
             <div className="space-y-3 p-4 rounded-2xl bg-muted/30 border border-border">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-emerald-500" />
+                    <BookOpen className="w-4 h-4 text-[#3B82F6]" />
                     <span>المواد والمقررات التي تدرسها</span>
                   </Label>
                   <span className="text-[11px] text-muted-foreground">حدد المواد أو أضف مادة مخصصة</span>
@@ -568,7 +568,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
                     type="button" 
                     onClick={handleAddCustomSubject}
                     disabled={!customSubjectInput.trim()}
-                    className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shrink-0 flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs rounded-xl shrink-0 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>إضافة مادة مخصصة</span>

@@ -161,8 +161,8 @@ export default function CenterApprovalsPage() {
     return (
         <div className="p-4 md:p-8 space-y-8 max-w-5xl mx-auto">
             {/* Temporary Student Database Cleanup Card */}
-            <Card className="border-destructive/60 bg-gradient-to-br from-card via-card to-destructive/10 shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-destructive via-amber-500 to-destructive animate-pulse" />
+            <Card className="border-destructive/60 bg-[#0F172A] shadow-xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-destructive via-[#F59E0B] to-destructive" />
                 <CardHeader className="pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -207,7 +207,7 @@ export default function CenterApprovalsPage() {
                 </CardContent>
                 <CardFooter className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-3 bg-muted/20">
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#3B82F6]" />
                         {t('This tool deletes both student profiles and student sync data.')}
                     </p>
                     <Button
@@ -231,14 +231,14 @@ export default function CenterApprovalsPage() {
             </Card>
 
             {/* Teacher Accounts & Approval Requests Card */}
-            <Card className="border border-slate-200 dark:border-slate-800 shadow-lg">
+            <Card className="border border-slate-200 dark:border-[#1E293B] dark:bg-[#0F172A] shadow-lg">
                 <CardHeader>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <CardTitle className="flex items-center gap-2 text-lg font-bold">
-                            <UserPlus className="w-5 h-5 text-blue-500" />
+                            <UserPlus className="w-5 h-5 text-[#3B82F6]" />
                             {t('Teacher & Professor Approvals')}
                         </CardTitle>
-                        <Badge variant="outline" className="font-mono text-xs">
+                        <Badge variant="outline" className="font-mono text-xs tabular-nums">
                             {requestingTeachers?.length || 0} {t('Total Accounts')}
                         </Badge>
                     </div>
@@ -252,27 +252,27 @@ export default function CenterApprovalsPage() {
                            {requestingTeachers.map((teacherDoc) => {
                                const isApproved = teacherDoc.approved !== false;
                                return (
-                                   <div key={teacherDoc.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                   <div key={teacherDoc.id} className="p-4 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-card dark:bg-[#131C2E] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                        <div className="flex items-center gap-3">
-                                           <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 flex items-center justify-center font-bold text-blue-600 dark:text-blue-400">
+                                           <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-[#0F172A] border border-blue-200 dark:border-[#1E293B] flex items-center justify-center font-bold text-[#2563EB] dark:text-[#3B82F6]">
                                                {teacherDoc.name ? teacherDoc.name.charAt(0) : 'T'}
                                            </div>
                                            <div className="space-y-0.5">
                                                <div className="flex items-center gap-2">
                                                    <h3 className="font-bold text-sm text-foreground">{teacherDoc.name || 'Unnamed Teacher'}</h3>
                                                    {isApproved ? (
-                                                       <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px]">
+                                                       <Badge className="bg-[#2563EB]/15 text-[#2563EB] dark:text-[#3B82F6] border border-[#3B82F6]/30 text-[10px]">
                                                            {t('Approved & Active')}
                                                        </Badge>
                                                    ) : (
-                                                       <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] animate-pulse">
+                                                       <Badge className="bg-amber-500/15 text-[#D97706] dark:text-[#F59E0B] border border-amber-500/30 text-[10px]">
                                                            {t('Pending Approval')}
                                                        </Badge>
                                                    )}
                                                </div>
                                                <p className="text-xs text-muted-foreground font-mono">{teacherDoc.email}</p>
                                                {teacherDoc.subjects && teacherDoc.subjects.length > 0 && (
-                                                   <p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
+                                                   <p className="text-[11px] text-[#2563EB] dark:text-[#3B82F6] font-medium">
                                                        {teacherDoc.subjects.join(', ')}
                                                    </p>
                                                )}
@@ -293,9 +293,9 @@ export default function CenterApprovalsPage() {
                                                            toast({ variant: 'destructive', title: t('Error'), description: e.message });
                                                        }
                                                    }}
-                                                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                                                   className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs"
                                                >
-                                                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                                                   <CheckCircle2 className="w-3.5 h-3.5 me-1" />
                                                    {t('Approve Account')}
                                                </Button>
                                            ) : (

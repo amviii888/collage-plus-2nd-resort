@@ -1222,7 +1222,11 @@ const resources = {
 // This function needs to be outside the component to be accessible by the initialization code.
 const getInitialLanguage = () => {
     if (typeof window !== 'undefined') {
-        return localStorage.getItem('universe-lang') || localStorage.getItem('mol5saty-lang') || 'ar';
+        const stored = localStorage.getItem('mol5saty-lang') || localStorage.getItem('universe-lang');
+        if (stored === 'en' || stored === 'ar') {
+            return stored;
+        }
+        return 'ar';
     }
     return 'ar';
 };
@@ -1239,5 +1243,21 @@ i18n
     returnEmptyString: false,
     returnNull: false,
   });
+
+if (typeof window !== 'undefined') {
+  const applyLangAttrs = (lng: string) => {
+    const normalized = lng === 'en' ? 'en' : 'ar';
+    try {
+      localStorage.setItem('mol5saty-lang', normalized);
+      localStorage.setItem('universe-lang', normalized);
+    } catch {}
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = normalized;
+      document.documentElement.dir = normalized === 'en' ? 'ltr' : 'rtl';
+    }
+  };
+  applyLangAttrs(i18n.language || 'ar');
+  i18n.on('languageChanged', applyLangAttrs);
+}
 
 export default i18n;

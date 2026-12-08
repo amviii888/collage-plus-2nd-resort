@@ -47,9 +47,9 @@ const StatCard = ({ title, value, icon, subtitle, isLoading }: { title: string, 
     </CardHeader>
     <CardContent className="space-y-1">
       {isLoading ? (
-        <Skeleton className="h-8 w-3/4 bg-zinc-800" />
+        <Skeleton className="h-8 w-3/4 bg-[#1E293B]" />
       ) : (
-        <div className="text-2xl font-black text-foreground">{value}</div>
+        <div className="text-2xl font-black text-foreground tabular-nums">{value}</div>
       )}
       {subtitle && <p className="text-[10px] text-muted-foreground font-mono">{subtitle}</p>}
     </CardContent>
@@ -243,8 +243,8 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
 
   return (
     <div className="space-y-6">
-      <Card className="profile-content-card border-white/5 shadow-2xl">
-        <CardHeader className="border-b border-white/5 pb-4">
+      <Card className="profile-content-card border-slate-200 dark:border-[#1E293B] shadow-2xl">
+        <CardHeader className="border-b border-slate-200 dark:border-[#1E293B] pb-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <CardTitle className="text-xl font-bold text-foreground flex items-center gap-2">
@@ -260,18 +260,18 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                 value={selectedPlanId} 
                 onChange={(val) => { setSelectedPlanId(val); setSearchTerm(''); }} 
                 placeholder="Select plan to audit..." 
-                className="w-full sm:w-auto min-w-[240px] bg-zinc-950 border-zinc-800" 
+                className="w-full sm:w-auto min-w-[240px] bg-[#090D16] border-[#1E293B]" 
               />
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button id="date" variant={"outline"} className={cn("w-full justify-start text-left font-normal sm:w-auto bg-zinc-950 border-zinc-800 text-xs", !dateRange && "text-muted-foreground")}>
+                  <Button id="date" variant={"outline"} className={cn("w-full justify-start text-left font-normal sm:w-auto bg-[#090D16] border-[#1E293B] text-xs", !dateRange && "text-muted-foreground")}>
                     <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
                     {dateRange?.from ? (
                       dateRange.to ? `${format(dateRange.from, "LLL dd, y")} - ${format(dateRange.to, "LLL dd, y")}` : format(dateRange.from, "LLL dd, y")
                     ) : <span>Pick a date range</span>}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0 bg-zinc-950 border-zinc-800" align="end">
+                <PopoverContent className="w-auto p-0 bg-[#131C2E] border-[#1E293B]" align="end">
                   <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
                 </PopoverContent>
               </Popover>
@@ -281,8 +281,8 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
 
         <CardContent className="space-y-6 pt-6">
           {!selectedPlanId ? (
-            <div className="py-20 text-center text-muted-foreground border border-dashed border-zinc-800 rounded-2xl flex flex-col items-center justify-center gap-3">
-              <Sparkles className="h-10 w-10 text-primary/40 animate-pulse" />
+            <div className="py-20 text-center text-muted-foreground border border-dashed border-[#1E293B] rounded-2xl flex flex-col items-center justify-center gap-3">
+              <Sparkles className="h-10 w-10 text-[#F59E0B]/60" />
               <p className="text-sm font-medium">{t('Please select a plan from the dropdown above to view rich analytics metrics.')}</p>
             </div>
           ) : (
@@ -320,17 +320,17 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
               </div>
 
               {/* Rich Tabs & Lists Interface */}
-              <div className="space-y-4 pt-4 border-t border-white/5">
+              <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-[#1E293B]">
                 <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setSortBy('name'); }} className="w-full">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-white/5">
-                    <TabsList className="bg-zinc-950/60 p-1 border border-zinc-900 rounded-xl h-auto flex flex-wrap gap-1">
-                      <TabsTrigger value="enrolled" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-primary data-[state=active]:text-zinc-950">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-[#1E293B]">
+                    <TabsList className="bg-[#090D16] p-1 border border-[#1E293B] rounded-xl h-auto flex flex-wrap gap-1">
+                      <TabsTrigger value="enrolled" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-[#2563EB] data-[state=active]:text-white">
                         {t('Enrolled')} ({enrolledStudents.length})
                       </TabsTrigger>
-                      <TabsTrigger value="attended" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-primary data-[state=active]:text-zinc-950">
+                      <TabsTrigger value="attended" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-[#2563EB] data-[state=active]:text-white">
                         {t('Attended')} ({attendedStudents.length})
                       </TabsTrigger>
-                      <TabsTrigger value="debt" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-primary data-[state=active]:text-zinc-950">
+                      <TabsTrigger value="debt" className="text-xs font-mono font-bold uppercase rounded-lg py-1.5 px-3 data-[state=active]:bg-[#D97706] data-[state=active]:text-white">
                         {t('Debtors')} ({debtStudents.length})
                       </TabsTrigger>
                     </TabsList>
@@ -343,17 +343,17 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                         placeholder={`${t('Search student')}...`}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-9 h-8 text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 rounded-lg text-slate-900 dark:text-foreground placeholder:text-muted-foreground"
+                        className="pl-9 h-8 text-xs bg-white dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] rounded-lg text-slate-900 dark:text-foreground placeholder:text-muted-foreground"
                       />
                     </div>
                   </div>
 
                   <div className="pt-4">
                     <TabsContent value="enrolled">
-                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/40">
+                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50/50 dark:bg-[#090D16]/70">
                         <Table>
-                          <TableHeader className="bg-slate-100 dark:bg-zinc-950">
-                            <TableRow className="border-b border-slate-200 dark:border-white/5">
+                          <TableHeader className="bg-slate-100 dark:bg-[#0F172A]">
+                            <TableRow className="border-b border-slate-200 dark:border-[#1E293B]">
                               <SortableHeader field="name" label={t('Name')} />
                               <SortableHeader field="paid" label={t('Paid')} />
                               <SortableHeader field="remaining" label={t('Debt')} />
@@ -367,30 +367,30 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                                 const latestTx = getLatestPaymentForStudent(s.id, selectedPlanId);
                                 const isDebtor = s.remaining > 0 || s.isInDebt;
                                 return (
-                                  <TableRow key={s.id} className="border-b border-slate-200/80 dark:border-white/5 hover:bg-slate-100/60 dark:hover:bg-white/5">
+                                  <TableRow key={s.id} className="border-b border-slate-200/80 dark:border-[#1E293B]/60 hover:bg-slate-100/60 dark:hover:bg-[#131C2E]/60">
                                     <TableCell className="font-medium text-xs">
                                       <div className="text-slate-900 dark:text-white font-semibold">{s.name}</div>
-                                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono mt-0.5">{s.phone}</div>
+                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 tabular-nums">{s.phone}</div>
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-zinc-200 font-bold">£{(s.paid || 0).toFixed(2)}</TableCell>
-                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-zinc-200">£{(s.remaining || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200 font-bold tabular-nums">£{(s.paid || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200 tabular-nums">£{(s.remaining || 0).toFixed(2)}</TableCell>
                                     <TableCell className="text-xs">
                                       {latestTx ? (
                                         <div>
-                                          <span className="font-mono text-primary font-bold">£{latestTx.amount.toFixed(2)}</span>
-                                          <span className="text-[9px] text-slate-500 dark:text-zinc-500 ml-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
+                                          <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] font-bold tabular-nums">£{latestTx.amount.toFixed(2)}</span>
+                                          <span className="text-[9px] text-slate-500 dark:text-slate-400 ms-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
                                         </div>
                                       ) : (
-                                        <span className="text-slate-400 dark:text-zinc-500 text-[10px] italic">None</span>
+                                        <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">None</span>
                                       )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                       {isDebtor ? (
-                                        <Badge variant="outline" className="text-[10px] font-bold border-amber-500/30 text-amber-600 dark:text-amber-500 bg-amber-500/10">
+                                        <Badge variant="outline" className="text-[10px] font-bold border-amber-500/30 text-amber-600 dark:text-[#F59E0B] bg-amber-500/10">
                                           In Debt
                                         </Badge>
                                       ) : (
-                                        <Badge variant="outline" className="text-[10px] font-bold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                                        <Badge variant="outline" className="text-[10px] font-bold border-[#2563EB]/30 text-[#2563EB] dark:text-[#3B82F6] bg-[#2563EB]/10">
                                           Paid
                                         </Badge>
                                       )}
@@ -411,10 +411,10 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                     </TabsContent>
 
                     <TabsContent value="attended">
-                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/40">
+                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50/50 dark:bg-[#090D16]/70">
                         <Table>
-                          <TableHeader className="bg-slate-100 dark:bg-zinc-950">
-                            <TableRow className="border-b border-slate-200 dark:border-white/5">
+                          <TableHeader className="bg-slate-100 dark:bg-[#0F172A]">
+                            <TableRow className="border-b border-slate-200 dark:border-[#1E293B]">
                               <SortableHeader field="name" label={t('Name')} />
                               <SortableHeader field="attendance" label={t('Sessions')} />
                               <SortableHeader field="paid" label={t('Paid')} />
@@ -430,24 +430,24 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                                 const latestTx = getLatestPaymentForStudent(s.id, selectedPlanId);
                                 const isDebtor = s.remaining > 0 || s.isInDebt;
                                 return (
-                                  <TableRow key={s.id} className="border-b border-slate-200/80 dark:border-white/5 hover:bg-slate-100/60 dark:hover:bg-white/5">
+                                  <TableRow key={s.id} className="border-b border-slate-200/80 dark:border-[#1E293B]/60 hover:bg-slate-100/60 dark:hover:bg-[#131C2E]/60">
                                     <TableCell className="font-medium text-xs">
                                       <div className="text-slate-900 dark:text-white font-semibold">{s.name}</div>
-                                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono mt-0.5">{s.phone}</div>
+                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 tabular-nums">{s.phone}</div>
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs text-primary font-bold">
+                                    <TableCell className="font-mono text-xs text-[#2563EB] dark:text-[#3B82F6] font-bold tabular-nums">
                                       {sessionsCount} {sessionsCount === 1 ? 'session' : 'sessions'}
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-zinc-200">£{(s.paid || 0).toFixed(2)}</TableCell>
-                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-zinc-200">£{(s.remaining || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200 tabular-nums">£{(s.paid || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200 tabular-nums">£{(s.remaining || 0).toFixed(2)}</TableCell>
                                     <TableCell className="text-xs">
                                       {latestTx ? (
                                         <div>
                                           <span className="font-mono text-primary font-bold">£{latestTx.amount.toFixed(2)}</span>
-                                          <span className="text-[9px] text-slate-500 dark:text-zinc-500 ml-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
+                                          <span className="text-[9px] text-slate-500 dark:text-slate-400 ml-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
                                         </div>
                                       ) : (
-                                        <span className="text-slate-400 dark:text-zinc-500 text-[10px] italic">None</span>
+                                        <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">None</span>
                                       )}
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -456,7 +456,7 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                                           In Debt
                                         </Badge>
                                       ) : (
-                                        <Badge variant="outline" className="text-[10px] font-bold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                                        <Badge variant="outline" className="text-[10px] font-bold border-blue-500/30 text-[#2563EB] dark:text-[#3B82F6] bg-blue-500/10">
                                           Paid
                                         </Badge>
                                       )}
@@ -477,9 +477,9 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                     </TabsContent>
 
                     <TabsContent value="debt">
-                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-zinc-950/40">
+                      <ScrollArea className="h-[420px] rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50/50 dark:bg-[#090D16]/70">
                         <Table>
-                          <TableHeader className="bg-slate-100 dark:bg-zinc-950">
+                          <TableHeader className="bg-slate-100 dark:bg-[#0F172A]">
                             <TableRow className="border-b border-slate-200 dark:border-white/5">
                               <SortableHeader field="name" label={t('Name')} />
                               <SortableHeader field="paid" label={t('Paid')} />
@@ -496,18 +496,18 @@ export function TeacherAnalyticsDashboard({ teacherId, planOptions }: TeacherAna
                                   <TableRow key={s.id} className="border-b border-slate-200/80 dark:border-white/5 hover:bg-slate-100/60 dark:hover:bg-white/5">
                                     <TableCell className="font-medium text-xs">
                                       <div className="text-slate-900 dark:text-white font-semibold">{s.name}</div>
-                                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono mt-0.5">{s.phone}</div>
+                                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 tabular-nums">{s.phone}</div>
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-zinc-200">£{(s.paid || 0).toFixed(2)}</TableCell>
-                                    <TableCell className="font-mono text-xs text-amber-600 dark:text-amber-500 font-black">£{(s.remaining || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200 tabular-nums">£{(s.paid || 0).toFixed(2)}</TableCell>
+                                    <TableCell className="font-mono text-xs text-amber-600 dark:text-amber-500 font-black tabular-nums">£{(s.remaining || 0).toFixed(2)}</TableCell>
                                     <TableCell className="text-xs">
                                       {latestTx ? (
                                         <div>
-                                          <span className="font-mono text-primary font-bold">£{latestTx.amount.toFixed(2)}</span>
-                                          <span className="text-[9px] text-slate-500 dark:text-zinc-500 ml-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
+                                          <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] font-bold tabular-nums">£{latestTx.amount.toFixed(2)}</span>
+                                          <span className="text-[9px] text-slate-500 dark:text-slate-400 ms-1.5 font-mono">({format(new Date(latestTx.date), 'MM-dd')})</span>
                                         </div>
                                       ) : (
-                                        <span className="text-slate-400 dark:text-zinc-500 text-[10px] italic">None</span>
+                                        <span className="text-slate-400 dark:text-slate-500 text-[10px] italic">None</span>
                                       )}
                                     </TableCell>
                                     <TableCell className="text-right">

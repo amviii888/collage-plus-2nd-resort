@@ -934,11 +934,11 @@ export default function LandingPage() {
 
           </div>
 
-          <div className="mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-slate-400">
+          <div className="mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
             <div>
-              © 2026 {isArabic ? 'ملخصاتي (Mol5saty) — جميع الحقوق محفوظة' : 'MOL5SATY // ALL RIGHTS RESERVED'}
+              © 2026 {isArabic ? 'ملخصاتي (Mol5saty) — جميع الحقوق محفوظة' : 'Mol5saty Academic Portal — All Rights Reserved'}
             </div>
-            <div>[MOL5SATY_V2.0_COLLEGE_SYS]</div>
+            <div>{isArabic ? 'المنصة الأكاديمية للكليات' : 'College Academic Portal'}</div>
           </div>
         </div>
       </footer>

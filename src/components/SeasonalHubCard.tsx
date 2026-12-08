@@ -322,20 +322,20 @@ export function SeasonalHubCard({
   return (
     <div className={cn("space-y-6", className)}>
       {/* Active Season Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-[#131316] p-6 shadow-2xl glass-card">
+      <div className="relative overflow-hidden rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 shadow-2xl glass-card">
         {/* Glowing Background Radial Accents */}
         <div
           className="absolute -top-24 -right-24 h-64 w-64 rounded-full blur-3xl opacity-20 pointer-events-none"
-          style={{ backgroundColor: activeSeason.themeColor || '#22c55e' }}
+          style={{ backgroundColor: activeSeason.themeColor || '#3B82F6' }}
         />
         <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-amber-600/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-5">
           {/* Top Metadata Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
             <div className="flex items-center gap-3">
               <div
-                className="flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-md"
+                className="flex h-12 w-12 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-[#3B82F6] shadow-md"
                 style={{
                   borderColor: `${activeSeason.themeColor}50`,
                   backgroundColor: `${activeSeason.themeColor}20`,
@@ -346,10 +346,10 @@ export function SeasonalHubCard({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono tracking-widest text-emerald-400 uppercase font-bold">
+                  <span className="text-xs font-mono tracking-widest text-[#3B82F6] uppercase font-bold">
                     ACTIVE TERM
                   </span>
-                  <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
+                  <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-[#3B82F6] border-blue-500/30">
                     SEASON {activeSeason.seasonNumber}
                   </Badge>
                 </div>
@@ -359,64 +359,64 @@ export function SeasonalHubCard({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-zinc-900/80 border border-zinc-800 px-3.5 py-1.5 rounded-xl text-xs font-mono text-zinc-300">
-              <Calendar className="h-4 w-4 text-amber-500" />
+            <div className="flex items-center gap-2 bg-[#131C2E] border border-[#1E293B] px-3.5 py-1.5 rounded-xl text-xs font-mono text-slate-300">
+              <Calendar className="h-4 w-4 text-[#F59E0B]" />
               <span>
-                Term Ends in <strong className="text-amber-400">{remainingDays} Days</strong>
+                Term Ends in <strong className="text-[#F59E0B] tabular-nums">{remainingDays} Days</strong>
               </span>
             </div>
           </div>
 
           {/* Season Progress & Overflow Vault */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-zinc-950/60 p-4 rounded-xl border border-zinc-800/60">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#090D16]/70 p-4 rounded-xl border border-[#1E293B]">
             {/* Display Level & Progress */}
             <div className="md:col-span-2 space-y-2">
               <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-[#3B82F6]" />
                   Season Progress Cap
                 </span>
-                <span className="text-zinc-200 font-bold">
-                  Level {displayLevel} / <span className="text-emerald-400">{activeSeason.maxLevelCap}</span>
+                <span className="text-slate-200 font-bold tabular-nums">
+                  Level {displayLevel} / <span className="text-[#F59E0B]">{activeSeason.maxLevelCap}</span>
                 </span>
               </div>
 
               <Progress
                 value={Math.min(100, (displayLevel / activeSeason.maxLevelCap) * 100)}
-                className="h-3 bg-zinc-900 border border-zinc-800"
+                className="h-3 bg-[#131C2E] border border-[#1E293B]"
               />
 
-              <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-0.5">
-                <span>Total Earned: <strong className="text-zinc-200">{(studentXP || 0).toLocaleString()} XP</strong></span>
-                <span>Next Lvl: <strong className="text-emerald-400">{levelInfo.xpInCurrentLevel} / {levelInfo.xpRequiredForCurrentLevel} XP</strong></span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 tabular-nums">
+                <span>Total Earned: <strong className="text-slate-200">{(studentXP || 0).toLocaleString()} XP</strong></span>
+                <span>Next Lvl: <strong className="text-[#3B82F6]">{levelInfo.xpInCurrentLevel} / {levelInfo.xpRequiredForCurrentLevel} XP</strong></span>
               </div>
             </div>
 
             {/* Overlevel Vault / Prestige XP Status */}
-            <div className="flex flex-col justify-center items-center bg-zinc-900/80 p-3 rounded-lg border border-zinc-800 text-center space-y-1">
+            <div className="flex flex-col justify-center items-center bg-[#131C2E] p-3 rounded-lg border border-[#1E293B] text-center space-y-1">
               {isCapped ? (
                 <>
-                  <div className="flex items-center gap-1 text-amber-400 text-xs font-bold font-mono uppercase tracking-wider">
-                    <Crown className="h-4 w-4 text-amber-400 animate-bounce" />
+                  <div className="flex items-center gap-1 text-[#F59E0B] text-xs font-bold font-mono uppercase tracking-wider">
+                    <Crown className="h-4 w-4 text-[#F59E0B]" />
                     CAP REACHED!
                   </div>
-                  <div className="text-sm font-extrabold text-amber-300">
+                  <div className="text-sm font-extrabold text-amber-300 tabular-nums">
                     +{overflowXP.toLocaleString()} Overflow XP
                   </div>
-                  <p className="text-[10px] text-zinc-400 leading-tight">
+                  <p className="text-[10px] text-slate-400 leading-tight">
                     Preserved for global leaderboard & prestige rank!
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="text-xs text-zinc-400 font-mono flex items-center gap-1">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  <div className="text-xs text-slate-400 font-mono flex items-center gap-1">
+                    <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
                     Cap Remaining
                   </div>
-                  <div className="text-lg font-bold text-white">
+                  <div className="text-lg font-bold text-white tabular-nums">
                     {activeSeason.maxLevelCap - displayLevel} Levels
                   </div>
-                  <p className="text-[10px] text-zinc-500">
+                  <p className="text-[10px] text-slate-400">
                     Level up to unlock all rewards!
                   </p>
                 </>
@@ -431,12 +431,12 @@ export function SeasonalHubCard({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Gift className="h-5 w-5 text-emerald-400" />
+              <Gift className="h-5 w-5 text-[#F59E0B]" />
               <h3 className="text-lg font-extrabold text-white tracking-wide">
                 Seasonal Level Milestone Rewards
               </h3>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">
+            <span className="text-xs text-slate-400 font-mono tabular-nums">
               {claimedRewardIds.length} / {rewards.length} Claimed
             </span>
           </div>
@@ -452,19 +452,19 @@ export function SeasonalHubCard({
           return (
             <div
               key={season.id}
-              className="rounded-xl border border-zinc-800 bg-[#131316] overflow-hidden transition-colors"
+              className="rounded-xl border border-[#1E293B] bg-[#0F172A] overflow-hidden transition-colors"
             >
               {/* Season Accordion Header */}
               <button
                 onClick={() => setExpandedSeasonId(isExpanded ? null : season.id)}
-                className="w-full flex items-center justify-between p-4 bg-zinc-900/50 hover:bg-zinc-800/50 transition-colors text-left"
+                className="w-full flex items-center justify-between p-4 bg-[#131C2E]/70 hover:bg-[#131C2E] transition-colors text-left"
               >
                 <div className="flex items-center gap-3">
                   <div className={cn(
                     "flex h-9 w-9 items-center justify-center rounded-lg font-mono font-bold text-sm border",
                     isCurrentSeason
-                      ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
-                      : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                      ? "bg-blue-500/20 text-[#3B82F6] border-blue-500/40"
+                      : "bg-[#131C2E] text-slate-400 border-[#1E293B]"
                   )}>
                     S{season.seasonNumber}
                   </div>
@@ -474,12 +474,12 @@ export function SeasonalHubCard({
                         {season.title}
                       </span>
                       {isCurrentSeason && (
-                        <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/40 text-[10px]">
+                        <Badge className="bg-blue-500/20 text-[#3B82F6] border-blue-500/40 text-[10px]">
                           CURRENT
                         </Badge>
                       )}
                     </div>
-                    <span className="text-xs text-zinc-400">
+                    <span className="text-xs text-slate-400">
                       Cap: Level {season.maxLevelCap} • {seasonRewards.length} Milestones
                     </span>
                   </div>
@@ -487,9 +487,9 @@ export function SeasonalHubCard({
 
                 <div className="flex items-center gap-2">
                   {isExpanded ? (
-                    <ChevronUp className="h-5 w-5 text-zinc-400" />
+                    <ChevronUp className="h-5 w-5 text-slate-400" />
                   ) : (
-                    <ChevronDown className="h-5 w-5 text-zinc-400" />
+                    <ChevronDown className="h-5 w-5 text-slate-400" />
                   )}
                 </div>
               </button>
@@ -501,10 +501,10 @@ export function SeasonalHubCard({
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="p-4 space-y-3 border-t border-zinc-800/80 bg-zinc-950/40"
+                    className="p-4 space-y-3 border-t border-[#1E293B] bg-[#090D16]/60"
                   >
                     {seasonRewards.length === 0 ? (
-                      <p className="text-xs text-zinc-500 font-bold uppercase tracking-wider py-6 text-center">
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-wider py-6 text-center">
                         🔒 Coming Soon!
                       </p>
                     ) : (
@@ -519,18 +519,18 @@ export function SeasonalHubCard({
                             key={reward.id}
                             className={cn(
                               "flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border transition-all",
-                              isClaimed && "bg-emerald-950/10 border-emerald-500/30",
+                              isClaimed && "bg-emerald-950/15 border-emerald-500/30",
                               !isClaimed && isUnlocked && "bg-amber-500/5 border-amber-500/30 hover:border-amber-500/60 shadow-lg shadow-amber-500/5",
-                              !isUnlocked && "bg-zinc-950/30 border-zinc-800/80 opacity-60"
+                              !isUnlocked && "bg-[#0F172A]/80 border-[#1E293B] opacity-65"
                             )}
                           >
                             <div className="flex items-center gap-3.5">
                               {/* Requirement / Level Badge */}
                               <div className={cn(
                                 "flex flex-col items-center justify-center h-12 w-14 rounded-xl border font-mono text-center leading-none p-1",
-                                isUnlocked ? "bg-zinc-900 border-amber-500/40 text-amber-400" : "bg-zinc-900 border-zinc-800 text-zinc-500"
+                                isUnlocked ? "bg-[#131C2E] border-amber-500/40 text-[#F59E0B]" : "bg-[#131C2E] border-[#1E293B] text-slate-500"
                               )}>
-                                <span className="text-[9px] uppercase text-zinc-500 font-bold tracking-tighter">
+                                <span className="text-[9px] uppercase text-slate-400 font-bold tracking-tighter">
                                   {reqType === 'level' || !reqType ? 'LVL' : reqType === 'checkin' ? 'CHKN' : reqType.slice(0, 4).toUpperCase()}
                                 </span>
                                 <span className="text-sm font-extrabold text-white flex items-center gap-0.5 mt-1">
@@ -540,42 +540,42 @@ export function SeasonalHubCard({
                               </div>
 
                               {/* Asset Preview Icon */}
-                              <div className="text-3xl select-none flex items-center justify-center w-10 h-10 bg-zinc-900/80 rounded-lg border border-zinc-800">
+                              <div className="text-3xl select-none flex items-center justify-center w-10 h-10 bg-[#131C2E] rounded-lg border border-[#1E293B]">
                                 {reward.iconOrAssetUrl}
                               </div>
 
                               {/* Details */}
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-sm font-bold text-zinc-100">
+                                  <span className="text-sm font-bold text-slate-100">
                                     {reward.title}
                                   </span>
                                   <Badge className={cn("text-[9px] border px-1.5 py-0.5", getRarityBadgeStyle(reward.rarity))}>
                                     {reward.rarity}
                                   </Badge>
                                 </div>
-                                <p className="text-xs text-zinc-400 max-w-md">
+                                <p className="text-xs text-slate-400 max-w-md">
                                   {reward.description}
                                 </p>
                                 {reward.petQuote && (
-                                  <p className="text-[11px] text-amber-400/90 italic mt-0.5">
+                                  <p className="text-[11px] text-[#F59E0B] italic mt-0.5">
                                     &quot;{reward.petQuote}&quot;
                                   </p>
                                 )}
 
                                 {/* Progress Indicator (Stage 2) */}
                                 <div className="mt-1.5 flex items-center gap-2">
-                                  <span className="text-[10px] text-zinc-500 font-mono">Progress:</span>
-                                  <div className="w-24 bg-zinc-900 rounded-full h-1.5 overflow-hidden border border-zinc-800">
+                                  <span className="text-[10px] text-slate-400 font-mono">Progress:</span>
+                                  <div className="w-24 bg-[#131C2E] rounded-full h-1.5 overflow-hidden border border-[#1E293B]">
                                     <div 
                                       className={cn(
                                         "h-full rounded-full",
-                                        isUnlocked ? "bg-amber-500" : "bg-zinc-600"
+                                        isUnlocked ? "bg-[#F59E0B]" : "bg-slate-600"
                                       )}
                                       style={{ width: `${Math.min(100, (currentValue / targetValue) * 100)}%` }}
                                     />
                                   </div>
-                                  <span className={cn("text-[10px] font-mono font-bold", isUnlocked ? "text-emerald-400" : "text-zinc-400")}>
+                                  <span className={cn("text-[10px] font-mono font-bold", isUnlocked ? "text-[#3B82F6]" : "text-slate-400")}>
                                     {shortLabel}
                                   </span>
                                 </div>
@@ -598,7 +598,7 @@ export function SeasonalHubCard({
                                 <Button
                                   size="sm"
                                   onClick={() => handleClaim(reward)}
-                                  className="bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs gap-1.5 h-9 shadow-lg shadow-amber-500/20 active:scale-95 transition-transform"
+                                  className="bg-[#D97706] hover:bg-amber-600 text-white font-bold text-xs gap-1.5 h-9 shadow-lg shadow-amber-500/20 active:scale-95 transition-transform"
                                 >
                                   <Sparkles className="h-3.5 w-3.5" />
                                   Claim Reward!
@@ -608,7 +608,7 @@ export function SeasonalHubCard({
                                   disabled
                                   size="sm"
                                   variant="outline"
-                                  className="bg-zinc-900 border-zinc-800 text-zinc-500 text-xs gap-1.5 h-9"
+                                  className="bg-[#131C2E] border-[#1E293B] text-slate-400 text-xs gap-1.5 h-9"
                                 >
                                   <Lock className="h-3.5 w-3.5" />
                                   Locked ({shortLabel})

@@ -329,22 +329,22 @@ export default function TeacherThemeEditorPage() {
   }, [previewMode, themeBgType, themeBgStartColor, themeBgEndColor, themeGradientAngle, themeTextColor, themeBorderColor, themeAccent]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="min-h-screen bg-[#090D16] text-white p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#1E293B]">
         <div className="flex items-center gap-3">
-          <Button asChild variant="outline" size="sm" className="rounded-xl border-zinc-700 bg-zinc-900 text-zinc-300">
+          <Button asChild variant="outline" size="sm" className="rounded-xl border-[#1E293B] bg-[#0F172A] text-slate-300 hover:bg-[#131C2E]">
             <Link href={teacherId ? `/teacher?id=${teacherId}` : '/teacher'}>
-              <ArrowLeft className="w-4 h-4 mr-1 rtl:rotate-180" />
+              <ArrowLeft className="w-4 h-4 me-1 rtl:rotate-180" />
               <span>العودة للملف الأكاديمي</span>
             </Link>
           </Button>
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-              <Palette className="w-6 h-6 text-purple-400" />
+              <Palette className="w-6 h-6 text-[#F59E0B]" />
               <span>استوديو مظهر وهوية وحماية الأستاذ</span>
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-400">
               تخصيص الثيم الأكاديمي الشامل والعلامة المائية الذكية لجميع فيديوهات ومقررات طلابك
             </p>
           </div>
@@ -353,7 +353,7 @@ export default function TeacherThemeEditorPage() {
         <Button
           onClick={handleSaveTheme}
           disabled={isSaving}
-          className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm h-11 px-6 rounded-2xl shadow-lg shadow-purple-600/30 flex items-center gap-2"
+          className="bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm h-11 px-6 rounded-2xl shadow-lg shadow-blue-600/25 flex items-center gap-2"
         >
           {isSaving ? <RotateCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           <span>{isSaving ? 'جارٍ الحفظ والنشر...' : 'حفظ وتطبيق الثيم لطلابي'}</span>
@@ -363,20 +363,20 @@ export default function TeacherThemeEditorPage() {
       {/* Primary Navigation Tabs: Theme Studio vs Dynamic Watermark */}
       <Tabs defaultValue="watermark" className="w-full space-y-6">
         <div className="flex items-center justify-start">
-          <TabsList className="p-1.5 h-auto rounded-2xl bg-zinc-900 border border-zinc-800 shadow-md flex gap-2">
+          <TabsList className="p-1.5 h-auto rounded-2xl bg-[#131C2E] border border-[#1E293B] shadow-md flex gap-2">
             <TabsTrigger
               value="watermark"
-              className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-black data-[state=active]:bg-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all flex items-center gap-2"
+              className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-black text-slate-300 data-[state=active]:bg-[#2563EB] data-[state=active]:text-white data-[state=active]:shadow-lg transition-all flex items-center gap-2"
             >
-              <ShieldAlert className="w-4 h-4 text-emerald-300" />
+              <ShieldAlert className="w-4 h-4 text-[#F59E0B]" />
               <span>العلامة المائية الذكية (Dynamic Watermark)</span>
             </TabsTrigger>
 
             <TabsTrigger
               value="theme"
-              className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-black data-[state=active]:bg-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all flex items-center gap-2"
+              className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-black text-slate-300 data-[state=active]:bg-[#2563EB] data-[state=active]:text-white data-[state=active]:shadow-lg transition-all flex items-center gap-2"
             >
-              <Palette className="w-4 h-4 text-purple-300" />
+              <Palette className="w-4 h-4 text-[#3B82F6]" />
               <span>ثيم وألوان المنصة (Theme Studio)</span>
             </TabsTrigger>
           </TabsList>
@@ -397,13 +397,13 @@ export default function TeacherThemeEditorPage() {
         {/* Left: Customization Controls (6 Cols) */}
         <div className="lg:col-span-6 space-y-6">
           {/* 1. Presets Toolbar */}
-          <Card className="bg-zinc-900/80 border-zinc-800 text-white rounded-3xl">
+          <Card className="bg-[#0F172A] border-[#1E293B] text-white rounded-3xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+                <Sparkles className="w-4 h-4 text-[#F59E0B]" />
                 <span>قوالب ثيمات جاهزة (Preset Inspiration)</span>
               </CardTitle>
-              <CardDescription className="text-xs text-zinc-400">
+              <CardDescription className="text-xs text-slate-400">
                 اختر قالباً لبدء التخصيص أو صمم مظهرك الخاص من الصفر
               </CardDescription>
             </CardHeader>
@@ -422,7 +422,7 @@ export default function TeacherThemeEditorPage() {
                     key={preset.key}
                     type="button"
                     onClick={() => applyPreset(preset.key)}
-                    className="px-3 py-1.5 rounded-xl border border-zinc-700 bg-zinc-950 text-xs font-bold hover:border-zinc-500 transition-all flex items-center gap-2"
+                    className="px-3 py-1.5 rounded-xl border border-[#1E293B] bg-[#090D16] text-xs font-bold hover:border-[#3B82F6]/60 transition-all flex items-center gap-2"
                   >
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: preset.color }} />
                     <span>{preset.name}</span>
@@ -433,29 +433,29 @@ export default function TeacherThemeEditorPage() {
           </Card>
 
           {/* 2. Theme Identity & Meta */}
-          <Card className="bg-zinc-900/80 border-zinc-800 text-white rounded-3xl">
+          <Card className="bg-[#0F172A] border-[#1E293B] text-white rounded-3xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-purple-400" />
+                <GraduationCap className="w-4 h-4 text-[#3B82F6]" />
                 <span>بيانات وهوية الثيم</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-300">اسم الثيم الأكاديمي</Label>
+                <Label className="text-xs text-slate-300">اسم الثيم الأكاديمي</Label>
                 <Input 
                   value={themeTitle} 
                   onChange={(e) => setThemeTitle(e.target.value)} 
-                  className="bg-zinc-950 border-zinc-800 text-xs text-white" 
+                  className="bg-[#090D16] border-[#1E293B] text-xs text-white" 
                   placeholder="مثال: ثيم د. فاروق الملكي" 
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-300">وصف الثيم</Label>
+                <Label className="text-xs text-slate-300">وصف الثيم</Label>
                 <Input 
                   value={themeDesc} 
                   onChange={(e) => setThemeDesc(e.target.value)} 
-                  className="bg-zinc-950 border-zinc-800 text-xs text-white" 
+                  className="bg-[#090D16] border-[#1E293B] text-xs text-white" 
                   placeholder="وصف مختصر للثيم يظهر لطلابك" 
                 />
               </div>
@@ -463,22 +463,22 @@ export default function TeacherThemeEditorPage() {
           </Card>
 
           {/* 3. Global Palette & Canvas */}
-          <Card className="bg-zinc-900/80 border-zinc-800 text-white rounded-3xl">
+          <Card className="bg-[#0F172A] border-[#1E293B] text-white rounded-3xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Palette className="w-4 h-4 text-emerald-400" />
+                <Palette className="w-4 h-4 text-[#3B82F6]" />
                 <span>لوحة الألوان والخلفيات (Palette & Canvas)</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">نمط الخلفية</Label>
+                  <Label className="text-xs text-slate-300">نمط الخلفية</Label>
                   <Select value={themeBgType} onValueChange={(v: any) => setThemeBgType(v)}>
-                    <SelectTrigger className="bg-zinc-950 border-zinc-800 text-xs">
+                    <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
                       <SelectItem value="gradient">تدرج لوني انسيابي (Gradient)</SelectItem>
                       <SelectItem value="solid">لون داكن مصمت (Solid)</SelectItem>
                       <SelectItem value="cyber">شبكة سيبرانية متوهجة (Cyber)</SelectItem>
@@ -487,19 +487,19 @@ export default function TeacherThemeEditorPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">لون الهوية الرئيسي (Brand Accent)</Label>
+                  <Label className="text-xs text-slate-300">لون الهوية الرئيسي (Brand Accent)</Label>
                   <div className="flex gap-2">
                     <Input
                       type="color"
                       value={themeAccent}
                       onChange={(e) => setThemeAccent(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-10 h-9 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-10 h-9 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeAccent}
                       onChange={(e) => setThemeAccent(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-9"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-9"
                     />
                   </div>
                 </div>
@@ -507,37 +507,37 @@ export default function TeacherThemeEditorPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">لون بداية الخلفية</Label>
+                  <Label className="text-xs text-slate-300">لون بداية الخلفية</Label>
                   <div className="flex gap-2">
                     <Input
                       type="color"
                       value={themeBgStartColor}
                       onChange={(e) => setThemeBgStartColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-10 h-9 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-10 h-9 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeBgStartColor}
                       onChange={(e) => setThemeBgStartColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-9"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-9"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">لون نهاية الخلفية</Label>
+                  <Label className="text-xs text-slate-300">لون نهاية الخلفية</Label>
                   <div className="flex gap-2">
                     <Input
                       type="color"
                       value={themeBgEndColor}
                       onChange={(e) => setThemeBgEndColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-10 h-9 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-10 h-9 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeBgEndColor}
                       onChange={(e) => setThemeBgEndColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-9"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-9"
                     />
                   </div>
                 </div>
@@ -545,55 +545,55 @@ export default function TeacherThemeEditorPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">خلفية البطاقات (Card Bg)</Label>
+                  <Label className="text-xs text-slate-300">خلفية البطاقات (Card Bg)</Label>
                   <div className="flex gap-1.5">
                     <Input
                       type="color"
                       value={themeCardBgColor}
                       onChange={(e) => setThemeCardBgColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-9 h-8 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-9 h-8 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeCardBgColor}
                       onChange={(e) => setThemeCardBgColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-8"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-8"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">حدود البطاقات (Border)</Label>
+                  <Label className="text-xs text-slate-300">حدود البطاقات (Border)</Label>
                   <div className="flex gap-1.5">
                     <Input
                       type="color"
                       value={themeBorderColor}
                       onChange={(e) => setThemeBorderColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-9 h-8 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-9 h-8 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeBorderColor}
                       onChange={(e) => setThemeBorderColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-8"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-8"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">لون النصوص (Text)</Label>
+                  <Label className="text-xs text-slate-300">لون النصوص (Text)</Label>
                   <div className="flex gap-1.5">
                     <Input
                       type="color"
                       value={themeTextColor}
                       onChange={(e) => setThemeTextColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 w-9 h-8 p-0.5 cursor-pointer shrink-0"
+                      className="bg-[#090D16] border-[#1E293B] w-9 h-8 p-0.5 cursor-pointer shrink-0"
                     />
                     <Input
                       type="text"
                       value={themeTextColor}
                       onChange={(e) => setThemeTextColor(e.target.value)}
-                      className="bg-zinc-950 border-zinc-800 text-xs font-mono h-8"
+                      className="bg-[#090D16] border-[#1E293B] text-xs font-mono h-8"
                     />
                   </div>
                 </div>
@@ -602,22 +602,22 @@ export default function TeacherThemeEditorPage() {
           </Card>
 
           {/* 4. Atmosphere & Effects */}
-          <Card className="bg-zinc-900/80 border-zinc-800 text-white rounded-3xl">
+          <Card className="bg-[#0F172A] border-[#1E293B] text-white rounded-3xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Layers className="w-4 h-4 text-cyan-400" />
+                <Layers className="w-4 h-4 text-[#3B82F6]" />
                 <span>الخطوط والمؤثرات الجمالية (Atmosphere)</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">نوع الخط (Font Family)</Label>
+                  <Label className="text-xs text-slate-300">نوع الخط (Font Family)</Label>
                   <Select value={themeFontFamily} onValueChange={(v: any) => setThemeFontFamily(v)}>
-                    <SelectTrigger className="bg-zinc-950 border-zinc-800 text-xs">
+                    <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
                       <SelectItem value="sans">Clean Modern Sans</SelectItem>
                       <SelectItem value="space">Space Grotesk</SelectItem>
                       <SelectItem value="mono">Technical Monospace</SelectItem>
@@ -627,12 +627,12 @@ export default function TeacherThemeEditorPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">زخرفة الخلفية (Grid Pattern)</Label>
+                  <Label className="text-xs text-slate-300">زخرفة الخلفية (Grid Pattern)</Label>
                   <Select value={themeGridPattern} onValueChange={(v: any) => setThemeGridPattern(v)}>
-                    <SelectTrigger className="bg-zinc-950 border-zinc-800 text-xs">
+                    <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
                       <SelectItem value="none">بدون زخرفة (None)</SelectItem>
                       <SelectItem value="dots">نقاط هندسية (Technical Dots)</SelectItem>
                       <SelectItem value="lines">خطوط شبكية (Grid Lines)</SelectItem>
@@ -645,12 +645,12 @@ export default function TeacherThemeEditorPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">شدة توهج النيون (Glow Intensity)</Label>
+                  <Label className="text-xs text-slate-300">شدة توهج النيون (Glow Intensity)</Label>
                   <Select value={themeGlowIntensity} onValueChange={(v: any) => setThemeGlowIntensity(v)}>
-                    <SelectTrigger className="bg-zinc-950 border-zinc-800 text-xs">
+                    <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
                       <SelectItem value="none">بدون توهج (None)</SelectItem>
                       <SelectItem value="subtle">توهج خفيف (Subtle)</SelectItem>
                       <SelectItem value="vivid">توهج حيوي (Vivid Aura)</SelectItem>
@@ -660,12 +660,12 @@ export default function TeacherThemeEditorPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-zinc-300">جزيئات متناثرة (Sprinkles)</Label>
+                  <Label className="text-xs text-slate-300">جزيئات متناثرة (Sprinkles)</Label>
                   <Select value={themeSprinkles} onValueChange={(v: any) => setThemeSprinkles(v)}>
-                    <SelectTrigger className="bg-zinc-950 border-zinc-800 text-xs">
+                    <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
+                    <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
                       <SelectItem value="none">بدون جزيئات (None)</SelectItem>
                       <SelectItem value="sparkles">بريق براق (Sparkles)</SelectItem>
                       <SelectItem value="stars">نجوم فضية (Stars)</SelectItem>
@@ -682,22 +682,22 @@ export default function TeacherThemeEditorPage() {
         <div className="lg:col-span-6 space-y-4">
           <div className="sticky top-6 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
-                <Eye className="w-4 h-4 text-purple-400" />
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                <Eye className="w-4 h-4 text-[#3B82F6]" />
                 <span>معاينة حية للملف الأكاديمي الشامل (Full Profile Preview)</span>
               </span>
 
               {/* Toggle Dark / Light preview */}
-              <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 p-1 rounded-xl">
+              <div className="flex items-center gap-1 bg-[#131C2E] border border-[#1E293B] p-1 rounded-xl">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('dark')}
                   className={cn(
                     "px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all",
-                    previewMode === 'dark' ? "bg-zinc-800 text-white shadow-xs" : "text-zinc-500 hover:text-white"
+                    previewMode === 'dark' ? "bg-[#2563EB] text-white shadow-xs" : "text-slate-400 hover:text-white"
                   )}
                 >
-                  <Moon className="w-3 h-3 text-blue-400" />
+                  <Moon className="w-3 h-3 text-blue-300" />
                   <span>ليلي</span>
                 </button>
                 <button
@@ -705,7 +705,7 @@ export default function TeacherThemeEditorPage() {
                   onClick={() => setPreviewMode('light')}
                   className={cn(
                     "px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all",
-                    previewMode === 'light' ? "bg-white text-zinc-950 shadow-xs" : "text-zinc-500 hover:text-white"
+                    previewMode === 'light' ? "bg-white text-slate-950 shadow-xs" : "text-slate-400 hover:text-white"
                   )}
                 >
                   <Sun className="w-3 h-3 text-amber-500" />
@@ -780,13 +780,13 @@ export default function TeacherThemeEditorPage() {
                 />
               )}
 
-              {/* Animated Sprinkles / Particles Atmosphere */}
+              {/* Static Sprinkles / Particles Atmosphere */}
               {themeSprinkles !== 'none' && (
                 <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                  <span className="absolute top-4 left-6 text-xs animate-bounce opacity-40">✨</span>
-                  <span className="absolute top-1/3 right-8 text-xs animate-pulse opacity-50" style={{ animationDuration: '2s' }}>✦</span>
-                  <span className="absolute bottom-12 left-10 text-xs animate-bounce opacity-30" style={{ animationDuration: '3s' }}>✨</span>
-                  <span className="absolute bottom-1/4 right-1/4 text-xs animate-pulse opacity-40" style={{ animationDuration: '2.5s' }}>★</span>
+                  <span className="absolute top-4 left-6 text-xs opacity-40">✨</span>
+                  <span className="absolute top-1/3 right-8 text-xs opacity-50">✦</span>
+                  <span className="absolute bottom-12 left-10 text-xs opacity-30">✨</span>
+                  <span className="absolute bottom-1/4 right-1/4 text-xs opacity-40">★</span>
                 </div>
               )}
 
@@ -812,7 +812,7 @@ export default function TeacherThemeEditorPage() {
                     }}
                     title="كود الدكتور للطلاب"
                   >
-                    {copiedDoctorCode ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                    {copiedDoctorCode ? <Check className="w-3 h-3 text-[#3B82F6]" /> : <Copy className="w-3 h-3" />}
                     <span>كود الدكتور: [{(teacherData as any)?.code || (teacherId && teacherId.length <= 4 ? teacherId : 'DOC4')}]</span>
                   </button>
                 </div>
@@ -1182,7 +1182,7 @@ export default function TeacherThemeEditorPage() {
                     <span className="text-[9px] opacity-70">يتم تطبيقه فوراً لجميع طلابك عند حفظ الإعدادات</span>
                   </div>
                 </div>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 text-[#3B82F6]" />
               </div>
 
               {/* Footer Note */}
@@ -1197,7 +1197,7 @@ export default function TeacherThemeEditorPage() {
             <Button
               onClick={handleSaveTheme}
               disabled={isSaving}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 !text-white font-extrabold text-xs sm:text-sm h-12 rounded-2xl shadow-xl shadow-emerald-600/25 flex items-center justify-center gap-2"
+              className="w-full bg-[#2563EB] hover:bg-blue-700 !text-white font-extrabold text-xs sm:text-sm h-12 rounded-2xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />
               <span>نشر الثيم الآن وتفعيله لطلابي</span>

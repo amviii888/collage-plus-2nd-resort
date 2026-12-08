@@ -56,28 +56,28 @@
 }
 
 .info-value-select {
-    @apply bg-input border-zinc-700 h-11;
+    @apply bg-input border-[#1E293B] h-11;
 }
 
 .profile-section-title {
     @apply flex items-center gap-3 text-xl font-bold text-foreground mb-4;
 }
 .profile-section-title.completed {
-    @apply text-green-400;
+    @apply text-[#F59E0B];
 }
 .profile-section-title svg {
     @apply w-6 h-6 text-primary;
 }
 .profile-section-title.completed svg {
-    @apply text-green-500;
+    @apply text-[#F59E0B];
 }
 
 .profile-empty-state {
-    @apply col-span-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-zinc-700/50 rounded-3xl text-center p-8;
+    @apply col-span-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-[#1E293B] rounded-3xl text-center p-8;
 }
 
 .profile-empty-state svg {
-    @apply w-24 h-24 text-zinc-800;
+    @apply w-24 h-24 text-slate-700;
 }
 
 .teacher-dashboard-container {
@@ -365,7 +365,7 @@
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    border: 2px solid #a8e063;
+    border: 2px solid #3B82F6;
     object-fit: cover;
 }
 
@@ -382,8 +382,8 @@
     font-size: 0.65rem;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: #f8f7f4;
-    opacity: 0.5;
+    color: #f8fafc;
+    opacity: 0.55;
 }
 
 .instructor-backup-btn {
@@ -391,8 +391,8 @@
     font-size: 0.75rem;
     padding: 0.6rem 1rem;
     background: transparent;
-    border: 1px solid rgba(248, 247, 244, 0.1);
-    color: #f8f7f4;
+    border: 1px solid #1E293B;
+    color: #f8fafc;
     border-radius: 4px;
     cursor: pointer;
     display: flex;
@@ -403,9 +403,9 @@
 }
 
 .instructor-backup-btn:hover {
-    border-color: #a8e063;
-    color: #a8e063;
-    background: rgba(168, 224, 99, 0.05);
+    border-color: #3B82F6;
+    color: #3B82F6;
+    background: rgba(59, 130, 246, 0.08);
 }
 
 /* Stats Grid */
@@ -413,12 +413,12 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 1px;
-    background: rgba(248, 247, 244, 0.1);
-    border: 1px solid rgba(248, 247, 244, 0.1);
+    background: #1E293B;
+    border: 1px solid #1E293B;
 }
 
 .instructor-stat-box {
-    background: #0c0c0e;
+    background: #0F172A;
     padding: 1.25rem;
     text-align: left;
 }
@@ -441,7 +441,7 @@
     align-items: center;
     gap: 0.5rem;
     font-weight: 800;
-    color: #f8f7f4;
+    color: #f8fafc;
 }
 
 .instructor-dot { 
@@ -450,12 +450,12 @@
     border-radius: 50%; 
 }
 .instructor-dot-primary { 
-    background: #a8e063; 
-    box-shadow: 0 0 10px #a8e063; 
+    background: #3B82F6; 
+    box-shadow: 0 0 10px #3B82F6; 
 }
 .instructor-dot-alt { 
-    background: #ca8a04; 
-    box-shadow: 0 0 10px #ca8a04; 
+    background: #F59E0B; 
+    box-shadow: 0 0 10px #F59E0B; 
 }
 .instructor-dot-indigo { 
     background: #8b7bff; 
@@ -469,8 +469,8 @@
 }
 
 .instructor-tool-card {
-    background: #16161a;
-    border: 1px solid rgba(248, 247, 244, 0.1);
+    background: #0F172A;
+    border: 1px solid #1E293B;
     padding: 1.5rem;
     border-radius: 8px;
     text-decoration: none;
@@ -482,15 +482,15 @@
 }
 
 .instructor-tool-card:hover {
-    border-color: var(--accent-hover, #a8e063);
+    border-color: var(--accent-hover, #3B82F6);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .instructor-tool-card h3 { 
     font-size: 0.95rem; 
     font-weight: 700; 
-    color: #f8f7f4;
+    color: #f8fafc;
 }
 .instructor-tool-card p { 
     font-size: 0.75rem; 

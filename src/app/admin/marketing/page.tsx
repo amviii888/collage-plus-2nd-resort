@@ -687,14 +687,14 @@ function NotificationCenter() {
     };
 
     return (
-        <Card className="glass-card border border-border shadow-2xl relative overflow-hidden" id="admin-notification-center">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
+        <Card className="glass-card border border-[#1E293B] bg-[#0F172A] shadow-2xl relative overflow-hidden" id="admin-notification-center">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
             <CardHeader className="pb-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <CardTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold">
-                            <span className="p-2 rounded-xl bg-primary/20 text-primary border border-primary/30">
-                                <Radio className="w-5 h-5 animate-pulse" />
+                            <span className="p-2 rounded-xl bg-blue-500/15 text-[#3B82F6] border border-blue-500/30">
+                                <Radio className="w-5 h-5" />
                             </span>
                             <span>{t('System Notification Broadcast & Live Device Engine')}</span>
                         </CardTitle>
@@ -706,7 +706,7 @@ function NotificationCenter() {
                     {/* Permission status pill */}
                     <div className="flex items-center gap-2 self-start sm:self-auto">
                         {permissionState === 'granted' ? (
-                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-[#3B82F6] text-xs font-semibold">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>{isArabic ? 'الإشعارات مفعلة بجهازك' : 'Device Alerts Enabled'}</span>
                             </div>
@@ -827,9 +827,9 @@ function NotificationCenter() {
                     </div>
 
                     {/* Live Preview of Phone Status Bar Banner */}
-                    <div className="p-4 rounded-2xl bg-[#09090b]/80 border border-primary/20 space-y-2">
+                    <div className="p-4 rounded-2xl bg-[#090D16]/90 border border-[#1E293B] space-y-2">
                         <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
-                            <span className="flex items-center gap-1.5 text-primary">
+                            <span className="flex items-center gap-1.5 text-[#3B82F6]">
                                 <Smartphone className="w-3.5 h-3.5" />
                                 {isArabic ? 'معاينة شريط إشعارات الهاتف المباشر:' : 'Live Phone Notification Shade Preview:'}
                             </span>
@@ -877,7 +877,7 @@ function NotificationCenter() {
                 </form>
 
                 {lastActionTime && (
-                    <div className="text-center text-xs font-mono text-emerald-400/90 pt-1">
+                    <div className="text-center text-xs font-mono text-[#3B82F6] tabular-nums pt-1">
                         {isArabic ? `✓ آخر عملية تمت بنجاح في: ${lastActionTime}` : `✓ Latest operation completed at: ${lastActionTime}`}
                     </div>
                 )}

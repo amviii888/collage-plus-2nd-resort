@@ -64,28 +64,28 @@ export default function TeacherCollectionsList({ teacherId }: { teacherId: strin
   return (
     <div className="space-y-6">
       {/* Filtering and Sorting Bar */}
-      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="p-4 rounded-2xl bg-[#131C2E] border border-[#1E293B] flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 rtl:right-3 rtl:left-auto top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="بحث في سلاسل ومجموعات الدكتور..."
-            className="h-10 pl-9 rtl:pr-9 rtl:pl-3 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-xs"
+            className="h-10 ps-9 rounded-xl bg-[#0F172A] border-[#1E293B] text-white text-xs"
           />
         </div>
 
         {/* Sorting & Counter */}
         <div className="flex items-center gap-2 flex-wrap justify-between md:justify-end">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-bold border border-blue-200 dark:border-blue-900/50">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB]/15 text-[#3B82F6] text-xs font-bold border border-[#2563EB]/30 tabular-nums">
             <Layers className="w-3.5 h-3.5" />
             <span>{filteredAndSortedCollections.length} مجموعة</span>
           </div>
 
           <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-            <SelectTrigger className="h-10 w-[160px] text-xs rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-              <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-slate-400" />
+            <SelectTrigger className="h-10 w-[160px] text-xs rounded-xl bg-[#0F172A] border-[#1E293B] text-white">
+              <ArrowUpDown className="w-3.5 h-3.5 me-1 text-[#F59E0B]" />
               <SelectValue placeholder="الترتيب حسب" />
             </SelectTrigger>
             <SelectContent>
@@ -105,10 +105,10 @@ export default function TeacherCollectionsList({ teacherId }: { teacherId: strin
           ))}
         </div>
       ) : (
-        <div className="col-span-full min-h-[350px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl text-center">
-          <Library className="w-16 h-16 text-slate-300 dark:text-slate-700 mb-3" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">لا توجد مجموعات مطابقة</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
+        <div className="col-span-full min-h-[350px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-[#1E293B] bg-[#131C2E]/60 rounded-3xl text-center">
+          <Library className="w-16 h-16 text-slate-600 mb-3" />
+          <h3 className="text-base font-bold text-white">لا توجد مجموعات مطابقة</h3>
+          <p className="text-xs text-slate-400 mt-1 max-w-sm">
             {searchQuery ? 'لم يتم العثور على سلاسل تناسب البحث المحدد.' : 'لم يقم الدكتور بنشر أي مجموعات أو سلاسل محاضرات بعد.'}
           </p>
         </div>

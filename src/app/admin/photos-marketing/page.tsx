@@ -250,7 +250,7 @@ export default function AdminPhotosMarketingPage() {
         {/* Left column: pricing, campaign and offers config */}
         <div className="lg:col-span-1 space-y-6">
           {/* Base Hourly Rate Card */}
-          <Card>
+          <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader>
               <CardTitle>{t('Hourly Shoot Pricing')}</CardTitle>
               <CardDescription>{t('Define the default hourly photography price.')}</CardDescription>
@@ -264,6 +264,7 @@ export default function AdminPhotosMarketingPage() {
                     type="number"
                     value={pricePerHour}
                     onChange={(e) => handleUpdatePricePerHour(e.target.value)}
+                    className="tabular-nums"
                   />
                   <Button onClick={handleSavePricePerHour}>{t('Save')}</Button>
                 </div>
@@ -272,7 +273,7 @@ export default function AdminPhotosMarketingPage() {
               <div className="flex flex-col gap-2 pt-4 border-t">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${isComingSoon ? 'bg-amber-400' : 'bg-emerald-500'}`} />
+                    <span className={`w-2 h-2 rounded-full ${isComingSoon ? 'bg-[#F59E0B]' : 'bg-[#3B82F6]'}`} />
                     {t('Coming Soon Mode')}
                   </span>
                   <button
@@ -283,7 +284,7 @@ export default function AdminPhotosMarketingPage() {
                       handleSaveConfig(packages, offers, pricePerHour, showPrices, newVal);
                     }}
                     className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      isComingSoon ? 'bg-amber-500' : 'bg-zinc-700'
+                      isComingSoon ? 'bg-[#D97706]' : 'bg-[#1E293B]'
                     }`}
                   >
                     <span
@@ -329,7 +330,7 @@ export default function AdminPhotosMarketingPage() {
           </Card>
 
           {/* Campaign Banners & Promos */}
-          <Card>
+          <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader>
               <CardTitle>{t('Active Campaigns')}</CardTitle>
               <CardDescription>{t('Announce promotional bundles and special offers.')}</CardDescription>
@@ -355,7 +356,7 @@ export default function AdminPhotosMarketingPage() {
                   <Label>{t('Current Live Campaigns')}</Label>
                   <div className="space-y-2">
                     {offers.map((offer, idx) => (
-                      <div key={idx} className="bg-emerald-500/5 p-3 rounded-lg border border-emerald-500/10 text-xs space-y-2">
+                      <div key={idx} className="bg-[#131C2E] p-3 rounded-lg border border-[#1E293B] text-xs space-y-2">
                         {editingOfferIdx === idx ? (
                           <div className="space-y-2">
                             <Textarea
@@ -397,7 +398,7 @@ export default function AdminPhotosMarketingPage() {
 
         {/* Right column: packages config */}
         <div className="lg:col-span-2">
-          <Card className="h-full">
+          <Card className="h-full dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>{t('Photography Packages')}</CardTitle>
@@ -423,7 +424,7 @@ export default function AdminPhotosMarketingPage() {
                         <p className="font-bold">{pkg.title}</p>
                         <p className="text-xs text-muted-foreground max-w-sm mt-0.5 line-clamp-2">{pkg.description}</p>
                       </TableCell>
-                      <TableCell className="font-bold text-primary">£{pkg.price}</TableCell>
+                      <TableCell className="font-bold text-[#3B82F6] tabular-nums">£{pkg.price}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" size="icon" onClick={() => handleOpenEditModal(pkg)}>
@@ -451,7 +452,7 @@ export default function AdminPhotosMarketingPage() {
       </div>
 
       {/* Inquiry submissions tracking card */}
-      <Card>
+      <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
         <CardHeader>
           <CardTitle>{t('Teacher Photoshoot Inquiries')}</CardTitle>
           <CardDescription>{t('Review requests and interest expressions logged by teachers.')}</CardDescription>
@@ -475,7 +476,7 @@ export default function AdminPhotosMarketingPage() {
                   <TableRow key={booking.id}>
                     <TableCell className="font-semibold">{booking.teacherName}</TableCell>
                     <TableCell>{booking.packageTitle}</TableCell>
-                    <TableCell className="font-semibold text-primary">£{booking.price}</TableCell>
+                    <TableCell className="font-semibold text-[#F59E0B] tabular-nums">£{booking.price}</TableCell>
                     <TableCell className="text-muted-foreground text-xs">
                       {booking.createdAt ? format(booking.createdAt.toDate(), 'PPP p') : 'Pending'}
                     </TableCell>

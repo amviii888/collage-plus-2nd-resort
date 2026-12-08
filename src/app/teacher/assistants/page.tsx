@@ -81,24 +81,24 @@ export default function TeacherAssistantsPage() {
     
     return (
         <div className="space-y-6 max-w-lg">
-            <Card className="liquid-glass border-zinc-800">
+            <Card className="border-[#1E293B] bg-[#0F172A]">
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Briefcase className="text-primary" /> إدارة المساعدين (Assistants)</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Briefcase className="text-[#3B82F6]" /> إدارة المساعدين (Assistants)</CardTitle>
                     <CardDescription>
                         هذا هو الكود الخاص بمساعديك لتسجيل الدخول. سيتمكنون من إدارة مقرراتك، التقويم، ونظام الحضور الخاص بك.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-2xl font-mono p-4 bg-zinc-950 rounded-xl border border-zinc-800 text-center tracking-widest text-primary font-bold shadow-inner">
+                    <p className="text-2xl font-mono p-4 bg-[#090D16] rounded-xl border border-[#1E293B] text-center tracking-widest text-[#3B82F6] font-bold shadow-inner tabular-nums">
                         {teacher?.assistantCode || 'جاري التحميل...'}
                     </p>
                 </CardContent>
             </Card>
 
-            <Card className="liquid-glass border-zinc-800">
+            <Card className="border-[#1E293B] bg-[#0F172A]">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <Users className="text-accent" /> المساعدون النشطون حالياً
+                        <Users className="text-[#F59E0B]" /> المساعدون النشطون حالياً
                     </CardTitle>
                     <CardDescription>
                         قائمة المساعدين المنضمين لحسابك. يمكنك سحب الصلاحيات فوراً في أي وقت.
@@ -111,23 +111,23 @@ export default function TeacherAssistantsPage() {
                             <Skeleton className="h-16 w-full" />
                         </div>
                     ) : !assistants || assistants.length === 0 ? (
-                        <div className="text-center py-6 text-muted-foreground border border-dashed border-zinc-800 rounded-xl bg-zinc-950/40 p-4">
-                            <User className="mx-auto w-10 h-10 text-zinc-600 mb-2" />
-                            <p className="text-sm">لا يوجد مساعدون متصلون حالياً.</p>
-                            <p className="text-xs text-zinc-500 mt-1">شارك الكود أعلاه مع مساعديك للبدء.</p>
+                        <div className="text-center py-6 text-slate-400 border border-dashed border-[#1E293B] rounded-xl bg-[#090D16]/60 p-4">
+                            <User className="mx-auto w-10 h-10 text-slate-500 mb-2" />
+                            <p className="text-sm text-slate-300">لا يوجد مساعدون متصلون حالياً.</p>
+                            <p className="text-xs text-slate-400 mt-1">شارك الكود أعلاه مع مساعديك للبدء.</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-zinc-800 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-950/20">
+                        <div className="divide-y divide-[#1E293B] border border-[#1E293B] rounded-xl overflow-hidden bg-[#090D16]/40">
                             {assistants.map((asst) => (
-                                <div key={asst.id} className="flex items-center justify-between p-4 bg-zinc-900/10 hover:bg-zinc-900/30 transition-colors">
+                                <div key={asst.id} className="flex items-center justify-between p-4 bg-[#131C2E]/40 hover:bg-[#131C2E] transition-colors">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-9 h-9 rounded-full bg-zinc-950 flex items-center justify-center border border-zinc-800 text-primary">
+                                        <div className="w-9 h-9 rounded-full bg-[#131C2E] flex items-center justify-center border border-[#1E293B] text-[#3B82F6]">
                                             <User className="w-5 h-5" />
                                         </div>
                                         <div>
                                             <h4 className="font-medium text-foreground">{asst.name}</h4>
                                             {asst.joinedAt && (
-                                                <p className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
+                                                <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 tabular-nums">
                                                     <Clock className="w-3 h-3" />
                                                     {new Date(asst.joinedAt).toLocaleDateString('ar-EG')}
                                                 </p>

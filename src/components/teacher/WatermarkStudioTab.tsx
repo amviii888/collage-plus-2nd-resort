@@ -98,49 +98,25 @@ export function WatermarkStudioTab({
       const uniSample = config.showUniversity ? '، جامعة القاهرة' : '';
       const sampleText = `تنبيه أمني. محتوى مرخص للطالب أحمد محمود رضوان، كود الطالب 2026-94، هاتف 01099887766${uniSample}.`;
       const utterance = new SpeechSynthesisUtterance(sampleText);
-      
-      const voiceStyle = config.ttsVoice || 'female';
-      let pitch = 1.15;
-      let rate = 0.94;
 
-      if (voiceStyle === 'child') {
-        pitch = 1.68;
-        rate = 1.05;
-      } else if (voiceStyle === 'male') {
-        pitch = 0.72;
-        rate = 0.88;
-      }
-
-      utterance.pitch = pitch;
-      utterance.rate = rate;
+      utterance.pitch = 1.0;
+      utterance.rate = 0.94;
       utterance.volume = 1.0;
       utterance.lang = 'ar-SA';
 
       const assignVoiceAndSpeak = () => {
         try {
           const voices = window.speechSynthesis.getVoices();
-          const arVoices = voices.filter(v => v.lang.startsWith('ar') || v.name.toLowerCase().includes('arabic') || v.lang.includes('ar-EG') || v.lang.includes('ar-SA'));
-          
+          const arVoices = voices.filter(
+            (v) =>
+              v.lang.startsWith('ar') ||
+              v.name.toLowerCase().includes('arabic') ||
+              v.lang.includes('ar-EG') ||
+              v.lang.includes('ar-SA')
+          );
+
           if (arVoices.length > 0) {
-            if (voiceStyle === 'male') {
-              const maleAr = arVoices.find(v => 
-                v.name.toLowerCase().includes('male') || 
-                v.name.toLowerCase().includes('maged') || 
-                v.name.toLowerCase().includes('tarik') ||
-                v.name.toLowerCase().includes('shakir')
-              );
-              utterance.voice = maleAr || arVoices[0];
-            } else if (voiceStyle === 'female') {
-              const femaleAr = arVoices.find(v => 
-                v.name.toLowerCase().includes('female') || 
-                v.name.toLowerCase().includes('salma') || 
-                v.name.toLowerCase().includes('hoda') || 
-                v.name.toLowerCase().includes('laila')
-              );
-              utterance.voice = femaleAr || arVoices[0];
-            } else {
-              utterance.voice = arVoices[0];
-            }
+            utterance.voice = arVoices[0];
           }
 
           utterance.onend = () => setIsTestingSpeech(false);
@@ -151,8 +127,8 @@ export function WatermarkStudioTab({
 
           window.speechSynthesis.speak(utterance);
           toast({
-            title: '🔊 جاري تجربة البصمة الصوتية (Audio Watermark Test)',
-            description: `تم تشغيل البصمة الصوتية بنمط (${voiceStyle === 'child' ? 'صوت طفل' : voiceStyle === 'male' ? 'صوت رجل' : 'صوت أنثوي'}).`,
+            title: '🔊 جاري تجربة البصمة الصوتية',
+            description: 'تم تشغيل البصمة الصوتية التجريبية بنجاح.',
           });
         } catch (e: any) {
           setIsTestingSpeech(false);
@@ -248,17 +224,17 @@ export function WatermarkStudioTab({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-950/60 via-zinc-900 to-amber-950/40 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+      <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[#131C2E] via-[#0F172A] to-[#131C2E] border border-[#1E293B] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <span className="p-2 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
               <ShieldAlert className="w-5 h-5" />
             </span>
             <h2 className="text-lg sm:text-xl font-black text-white">
               العلامة المائية الديناميكية الفائقة (Ultra Dynamic Watermark)
             </h2>
           </div>
-          <p className="text-xs text-zinc-300">
+          <p className="text-xs text-slate-300">
             حماية متقدمة ومضادة للقرصنة والتصوير بالكاميرات؛ تُطبق تلقائياً على كل فيديو تنشره بدون أي خطوات إضافية من الطالب.
           </p>
         </div>
@@ -266,7 +242,7 @@ export function WatermarkStudioTab({
         <Button
           onClick={handleSaveWatermark}
           disabled={isSaving}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm h-11 px-6 rounded-2xl shadow-lg shadow-emerald-600/30 shrink-0 flex items-center gap-2"
+          className="bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm h-11 px-6 rounded-2xl shadow-lg shadow-blue-600/25 shrink-0 flex items-center gap-2 cursor-pointer"
         >
           {isSaving ? <RotateCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           <span>{isSaving ? 'جارٍ النشر والتثبيت...' : 'حفظ وتفعيل العلامة المائية لجميع الفيديوهات'}</span>
@@ -529,18 +505,27 @@ export function WatermarkStudioTab({
               </div>
 
               {/* Movement Speed Control */}
-              <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5">
+              <div className="p-3.5 rounded-2xl bg-[#090D16] border border-[#1E293B] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Move className="w-3.5 h-3.5 text-emerald-400" />
+                    <Move className="w-3.5 h-3.5 text-amber-400" />
                     <Label className="text-xs font-bold text-white">سرعة حركة العلامة المائية (DVD Movement Speed):</Label>
                   </div>
-                  <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                    {config.movementSpeed === 'slow' ? '0.5x بطيء' : config.movementSpeed === 'fast' ? '2.0x سريع' : config.movementSpeed === 'ultra_fast' ? '3.2x فائق السرعة' : '1.0x عادي'}
+                  <span className="text-[10px] text-amber-400 font-mono font-bold tabular-nums">
+                    {config.movementSpeed === 'ultra_slow'
+                      ? '0.2x بطيء جداً'
+                      : config.movementSpeed === 'slow'
+                      ? '0.5x بطيء'
+                      : config.movementSpeed === 'fast'
+                      ? '2.0x سريع'
+                      : config.movementSpeed === 'ultra_fast'
+                      ? '3.2x فائق السرعة'
+                      : '1.0x عادي'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {[
+                    { key: 'ultra_slow', label: 'بطيء جداً (0.2x)' },
                     { key: 'slow', label: 'بطيء (0.5x)' },
                     { key: 'normal', label: 'عادي (1.0x)' },
                     { key: 'fast', label: 'سريع (2.0x)' },
@@ -550,10 +535,10 @@ export function WatermarkStudioTab({
                       key={spd.key}
                       type="button"
                       onClick={() => updateConfig({ movementSpeed: spd.key as any })}
-                      className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition-all ${
+                      className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
                         (config.movementSpeed || 'normal') === spd.key
-                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                          ? 'bg-blue-500/20 border-blue-500 text-blue-300'
+                          : 'bg-[#131C2E] border-[#1E293B] text-slate-400 hover:text-white'
                       }`}
                     >
                       {spd.label}
@@ -821,43 +806,24 @@ export function WatermarkStudioTab({
                 </div>
 
                 {config.ttsEnabled && (
-                  <div className="pt-3 border-t border-zinc-800/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-zinc-300">نبرة وصوت القارئ (Voice):</Label>
-                        <Select 
-                          value={config.ttsVoice || 'female'} 
-                          onValueChange={(v) => updateConfig({ ttsVoice: v as any })}
-                        >
-                          <SelectTrigger className="bg-zinc-900 border-zinc-700 text-xs w-44">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
-                            <SelectItem value="female">صوت أنثوي (Female)</SelectItem>
-                            <SelectItem value="male">صوت رجل عميق (Male)</SelectItem>
-                            <SelectItem value="child">صوت طفل (Child)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-xs text-zinc-300">تكرار القراءة الصوتية:</Label>
-                        <Select 
-                          value={String(config.ttsIntervalMinutes || 15)} 
-                          onValueChange={(v) => updateConfig({ ttsIntervalMinutes: Number(v) as any })}
-                        >
-                          <SelectTrigger className="bg-zinc-900 border-zinc-700 text-xs w-44">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="bg-zinc-900 border-zinc-800 text-white">
-                            <SelectItem value="5">كل 5 دقائق (مكثف)</SelectItem>
-                            <SelectItem value="10">كل 10 دقائق</SelectItem>
-                            <SelectItem value="15">كل 15 دقيقة (الموصى به)</SelectItem>
-                            <SelectItem value="30">كل 30 دقيقة (نصف ساعة)</SelectItem>
-                            <SelectItem value="60">كل 60 دقيقة (ساعة كاملة)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
+                  <div className="pt-3 border-t border-[#1E293B] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-slate-300">تكرار القراءة الصوتية:</Label>
+                      <Select 
+                        value={String(config.ttsIntervalMinutes || 15)} 
+                        onValueChange={(v) => updateConfig({ ttsIntervalMinutes: Number(v) as any })}
+                      >
+                        <SelectTrigger className="bg-[#090D16] border-[#1E293B] text-xs w-52">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-[#131C2E] border-[#1E293B] text-white">
+                          <SelectItem value="5">كل 5 دقائق (مكثف)</SelectItem>
+                          <SelectItem value="10">كل 10 دقائق</SelectItem>
+                          <SelectItem value="15">كل 15 دقيقة (الموصى به)</SelectItem>
+                          <SelectItem value="30">كل 30 دقيقة (نصف ساعة)</SelectItem>
+                          <SelectItem value="60">كل 60 دقيقة (ساعة كاملة)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -867,10 +833,10 @@ export function WatermarkStudioTab({
                         size="sm"
                         onClick={handleTestSpeech}
                         disabled={isTestingSpeech}
-                        className="border-blue-500/40 bg-blue-950/40 text-blue-300 hover:bg-blue-900/50 rounded-xl text-xs flex items-center gap-1.5 self-end md:self-auto cursor-pointer"
+                        className="border-blue-500/40 bg-blue-950/40 text-blue-300 hover:bg-blue-900/50 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         {isTestingSpeech ? <Volume2 className="w-3.5 h-3.5 animate-pulse" /> : <Play className="w-3.5 h-3.5" />}
-                        <span>{isTestingSpeech ? 'جاري القراءة بصوت مسموع...' : 'تجربة الصوت الآن (Free Test)'}</span>
+                        <span>{isTestingSpeech ? 'جاري القراءة بصوت مسموع...' : 'اختبار الصوت الآن'}</span>
                       </Button>
                     </div>
                   </div>
@@ -1144,7 +1110,7 @@ export function WatermarkStudioTab({
             <Button
               onClick={handleSaveWatermark}
               disabled={isSaving}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 !text-white font-black text-xs sm:text-sm h-12 rounded-2xl shadow-xl shadow-emerald-600/30 flex items-center justify-center gap-2"
+              className="w-full bg-[#2563EB] hover:bg-blue-700 !text-white font-black text-xs sm:text-sm h-12 rounded-2xl shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>نشر وتطبيق العلامة المائية الآن</span>

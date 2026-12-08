@@ -110,13 +110,13 @@ interface CanvasConfigItem {
 }
 
 const StatCard = ({ title, value, icon, description }: { title: string, value: string | number, icon: React.ReactNode, description?: string }) => (
-  <Card className="liquid-glass border-primary/10">
+  <Card className="liquid-glass dark:bg-[#0F172A] dark:border-[#1E293B] border-[#1E293B]/60">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-xs font-black uppercase tracking-wider text-muted-foreground">{title}</CardTitle>
       {icon}
     </CardHeader>
     <CardContent className="space-y-1">
-      <div className="text-3xl font-black text-foreground">{value}</div>
+      <div className="text-3xl font-black text-foreground tabular-nums">{value}</div>
       {description && <p className="text-xs text-muted-foreground">{description}</p>}
     </CardContent>
   </Card>
@@ -575,9 +575,9 @@ export default function AdminAnalyticsPage() {
 
       {/* Stats Cards - Unified and Connected to Custom Parameters */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Roster Teachers" value={teachersCount} icon={<Users className="text-indigo-400" />} description={t('Active faculty members')} />
-        <StatCard title="Estimated Student Hub" value={totalStudentsCount} icon={<UserCheck className="text-emerald-400" />} description={t('Aggregated physical student roster')} />
-        <StatCard title="Monthly Revenue Est." value={`£${projectedRevenue.toFixed(0)}`} icon={<DollarSign className="text-amber-400" />} description={t('Linked to custom projections')} />
+        <StatCard title="Total Roster Teachers" value={teachersCount} icon={<Users className="text-[#3B82F6]" />} description={t('Active faculty members')} />
+        <StatCard title="Estimated Student Hub" value={totalStudentsCount} icon={<UserCheck className="text-[#3B82F6]" />} description={t('Aggregated physical student roster')} />
+        <StatCard title="Monthly Revenue Est." value={`£${projectedRevenue.toFixed(0)}`} icon={<DollarSign className="text-[#F59E0B]" />} description={t('Linked to custom projections')} />
         <StatCard title="Active Target Expenses" value={`£${activeOverhead.toFixed(0)}`} icon={<Landmark className="text-rose-400" />} description={isLinkedToExpenses ? t('Dynamic tracker overhead') : t('Linked to custom projections')} />
       </div>
 
@@ -758,22 +758,22 @@ export default function AdminAnalyticsPage() {
                       className={cn(
                         "flex items-center gap-1.5 text-[10px] font-black px-2 py-0.5 rounded border transition-all",
                         isLinkedToExpenses 
-                          ? "bg-green-500/10 border-green-500/30 text-green-500 font-bold" 
+                          ? "bg-blue-500/10 border-blue-500/30 text-[#3B82F6] font-bold" 
                           : "bg-muted text-muted-foreground border-border/30 hover:bg-muted/80"
                       )}
                     >
                       <LinkIcon className="w-3 h-3" />
-                      {isLinkedToExpenses ? t('Linked to Tracker 🔗') : t('Link Tracker')}
+                      {isLinkedToExpenses ? t('Linked to Tracker') : t('Link Tracker')}
                     </button>
                   </div>
 
                   {isLinkedToExpenses ? (
-                    <div className="p-3 bg-green-500/5 border border-green-500/20 rounded-xl space-y-1">
+                    <div className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-xl space-y-1">
                       <div className="flex justify-between items-center">
                         <span className="text-xs text-muted-foreground">{t('Connected Overhead:')}</span>
-                        <span className="font-mono text-xs font-bold text-green-500">£{totalExpenses.toFixed(2)}</span>
+                        <span className="font-mono text-xs font-bold text-[#3B82F6] tabular-nums">£{totalExpenses.toFixed(2)}</span>
                       </div>
-                      <p className="text-[10px] text-muted-foreground leading-tight">
+                      <p className="text-[10px] text-muted-foreground leading-tight tabular-nums">
                         Calculated dynamically from general calculator expenses (£{totalCalcExpenses.toFixed(2)}) + manual transactions (£{(canvasConfig?.expenses?.reduce((sum: any, item: any) => sum + item.amount, 0) || 0).toFixed(2)}).
                       </p>
                     </div>
@@ -818,7 +818,7 @@ export default function AdminAnalyticsPage() {
                         onChange={(e) => setMonthlyGrowth(Math.max(0, Number(e.target.value)))}
                         className="w-14 h-7 font-mono font-bold text-right p-1 text-xs"
                       />
-                      <span className="text-xs font-bold text-emerald-500">%</span>
+                      <span className="text-xs font-bold text-[#3B82F6]">%</span>
                     </div>
                   </div>
                   <input
@@ -827,11 +827,11 @@ export default function AdminAnalyticsPage() {
                     max="40"
                     value={monthlyGrowth}
                     onChange={(e) => setMonthlyGrowth(Number(e.target.value))}
-                    className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                    className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-[#2563EB]"
                   />
                   <div className="flex gap-1.5 pt-1">
-                    <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 font-bold hover:bg-emerald-500/5 hover:text-emerald-500 hover:border-emerald-500/30" onClick={() => setMonthlyGrowth(11)}>11% Target</Button>
-                    <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 font-bold hover:bg-emerald-500/5 hover:text-emerald-500 hover:border-emerald-500/30" onClick={() => setMonthlyGrowth(15)}>15% High</Button>
+                    <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 font-bold hover:bg-blue-500/5 hover:text-[#3B82F6] hover:border-blue-500/30" onClick={() => setMonthlyGrowth(11)}>11% Target</Button>
+                    <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 font-bold hover:bg-blue-500/5 hover:text-[#3B82F6] hover:border-blue-500/30" onClick={() => setMonthlyGrowth(15)}>15% High</Button>
                     <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 font-bold hover:bg-muted" onClick={() => setMonthlyGrowth(5)}>5% Stable</Button>
                   </div>
                 </div>
@@ -910,15 +910,15 @@ export default function AdminAnalyticsPage() {
                 <div className="grid grid-cols-3 gap-2.5 pt-2 border-t text-center">
                   <div>
                     <span className="text-[10px] uppercase font-black tracking-wider text-muted-foreground block">{t('End Roster')}</span>
-                    <span className="text-lg font-bold text-foreground font-mono">{monthlyProjections[11]?.students || 0} {t('St.')}</span>
+                    <span className="text-lg font-bold text-foreground font-mono tabular-nums">{monthlyProjections[11]?.students || 0} {t('St.')}</span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-black tracking-wider text-muted-foreground block">{t('End Monthly Profit')}</span>
-                    <span className="text-lg font-bold text-primary font-mono">£{monthlyProjections[11]?.profit || 0}</span>
+                    <span className="text-lg font-bold text-[#3B82F6] font-mono tabular-nums">£{monthlyProjections[11]?.profit || 0}</span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-black tracking-wider text-muted-foreground block">{t('Yearly Accumulated')}</span>
-                    <span className="text-lg font-bold text-emerald-500 font-mono">£{insights.annualSavings}</span>
+                    <span className="text-lg font-bold text-[#F59E0B] font-mono tabular-nums">£{insights.annualSavings}</span>
                   </div>
                 </div>
               </div>
@@ -928,7 +928,7 @@ export default function AdminAnalyticsPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 pt-6 border-t border-border/40">
               {/* Break-Even Status Card */}
               <div className="p-4 rounded-xl border bg-card/50 flex items-start gap-3">
-                <div className={`p-2.5 rounded-lg shrink-0 ${insights.isProfitable ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}`}>
+                <div className={`p-2.5 rounded-lg shrink-0 ${insights.isProfitable ? 'bg-blue-500/10 text-[#3B82F6]' : 'bg-rose-500/10 text-rose-500'}`}>
                   {insights.isProfitable ? <ArrowUpRight className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
                 </div>
                 <div className="space-y-1">
@@ -1057,13 +1057,13 @@ export default function AdminAnalyticsPage() {
                       id="absLinkStudents"
                       onClick={() => setIsAbsLinkedToStudentCount(!isAbsLinkedToStudentCount)}
                       className={cn(
-                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all",
+                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all tabular-nums",
                         isAbsLinkedToStudentCount 
-                          ? "bg-green-500/15 border-green-500/30 text-green-600 dark:text-green-400" 
+                          ? "bg-blue-500/15 border-blue-500/30 text-[#3B82F6]" 
                           : "bg-muted text-muted-foreground border-border/30"
                       )}
                     >
-                      {isAbsLinkedToStudentCount ? `Linked (${calculatorStudents || totalStudentsCount}) 🔗` : 'Link Tracker'}
+                      {isAbsLinkedToStudentCount ? `Linked (${calculatorStudents || totalStudentsCount})` : 'Link Tracker'}
                     </button>
                   </div>
 
@@ -1077,13 +1077,13 @@ export default function AdminAnalyticsPage() {
                       id="absLinkIncome"
                       onClick={() => setIsAbsLinkedToIncome(!isAbsLinkedToIncome)}
                       className={cn(
-                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all",
+                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all tabular-nums",
                         isAbsLinkedToIncome 
-                          ? "bg-green-500/15 border-green-500/30 text-green-600 dark:text-green-400" 
+                          ? "bg-blue-500/15 border-blue-500/30 text-[#3B82F6]" 
                           : "bg-muted text-muted-foreground border-border/30"
                       )}
                     >
-                      {isAbsLinkedToIncome ? `Linked (£${totalIncome.toFixed(0)}) 🔗` : 'Link Tracker'}
+                      {isAbsLinkedToIncome ? `Linked (£${totalIncome.toFixed(0)})` : 'Link Tracker'}
                     </button>
                   </div>
 
@@ -1097,13 +1097,13 @@ export default function AdminAnalyticsPage() {
                       id="absLinkExpenses"
                       onClick={() => setIsAbsLinkedToExpenses(!isAbsLinkedToExpenses)}
                       className={cn(
-                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all",
+                        "text-[10px] font-bold px-2 py-0.5 rounded border transition-all tabular-nums",
                         isAbsLinkedToExpenses 
-                          ? "bg-green-500/15 border-green-500/30 text-green-600 dark:text-green-400" 
+                          ? "bg-blue-500/15 border-blue-500/30 text-[#3B82F6]" 
                           : "bg-muted text-muted-foreground border-border/30"
                       )}
                     >
-                      {isAbsLinkedToExpenses ? `Linked (£${totalExpenses.toFixed(0)}) 🔗` : 'Link Tracker'}
+                      {isAbsLinkedToExpenses ? `Linked (£${totalExpenses.toFixed(0)})` : 'Link Tracker'}
                     </button>
                   </div>
                 </div>
@@ -1113,7 +1113,7 @@ export default function AdminAnalyticsPage() {
                   <div className="flex justify-between items-center text-xs">
                     <Label htmlFor="absStudentsInput" className="font-bold flex items-center gap-1">
                       {t('Amount of Students')}
-                      {isAbsLinkedToStudentCount && <Badge variant="outline" className="text-[9px] px-1 py-0 border-green-500/30 text-green-500 bg-green-500/5">Synced</Badge>}
+                      {isAbsLinkedToStudentCount && <Badge variant="outline" className="text-[9px] px-1 py-0 border-blue-500/30 text-[#3B82F6] bg-blue-500/5">Synced</Badge>}
                     </Label>
                     <Input
                       id="absStudentsInput"
@@ -1275,8 +1275,8 @@ export default function AdminAnalyticsPage() {
                                 <p className="text-indigo-500 font-bold">{t('Gross Revenue')}: <span className="text-foreground">£{payload[0].payload.revenue?.toLocaleString()}</span></p>
                                 {isAbsLinkedToExpenses && (
                                   <>
-                                    <p className="text-rose-400 font-semibold">{t('Expenses')}: <span className="text-foreground">£{payload[0].payload.expenses?.toLocaleString()}</span></p>
-                                    <p className="text-emerald-500 font-bold">{t('Projected Profit')}: <span className="text-foreground">£{payload[0].payload.profit?.toLocaleString()}</span></p>
+                                    <p className="text-rose-400 font-semibold">{t('Expenses')}: <span className="text-foreground tabular-nums">£{payload[0].payload.expenses?.toLocaleString()}</span></p>
+                                    <p className="text-[#3B82F6] font-bold">{t('Projected Profit')}: <span className="text-foreground tabular-nums">£{payload[0].payload.profit?.toLocaleString()}</span></p>
                                   </>
                                 )}
                               </div>
@@ -1287,7 +1287,7 @@ export default function AdminAnalyticsPage() {
                         <ChartLegend />
                         <Area type="monotone" name={t("Gross Revenue")} dataKey="revenue" stroke="#6366f1" strokeWidth={3} fillOpacity={1} fill="url(#absRevenueGrad)" />
                         {isAbsLinkedToExpenses && (
-                          <Area type="monotone" name={t("Projected Profit")} dataKey="profit" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#absProfitGrad)" />
+                          <Area type="monotone" name={t("Projected Profit")} dataKey="profit" stroke="#3B82F6" strokeWidth={3} fillOpacity={1} fill="url(#absProfitGrad)" />
                         )}
                       </AreaChart>
                     </ResponsiveContainer>
@@ -1314,12 +1314,12 @@ export default function AdminAnalyticsPage() {
                       {absoluteProjections.map((row, idx) => (
                         <TableRow key={idx}>
                           <TableCell className="font-bold text-xs py-2">{row.label}</TableCell>
-                          <TableCell className="text-right font-mono text-xs py-2">{row.students.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-mono text-xs text-indigo-500 font-bold py-2">£{row.revenue.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-mono text-xs py-2 tabular-nums">{row.students.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-[#3B82F6] font-bold py-2 tabular-nums">£{row.revenue.toLocaleString()}</TableCell>
                           {isAbsLinkedToExpenses && (
                             <>
-                              <TableCell className="text-right font-mono text-xs text-rose-500 py-2">£{row.expenses.toLocaleString()}</TableCell>
-                              <TableCell className="text-right font-mono text-xs text-emerald-500 font-bold py-2">£{row.profit.toLocaleString()}</TableCell>
+                              <TableCell className="text-right font-mono text-xs text-rose-500 py-2 tabular-nums">£{row.expenses.toLocaleString()}</TableCell>
+                              <TableCell className="text-right font-mono text-xs text-[#F59E0B] font-bold py-2 tabular-nums">£{row.profit.toLocaleString()}</TableCell>
                             </>
                           )}
                         </TableRow>
@@ -1454,9 +1454,9 @@ export default function AdminAnalyticsPage() {
 
                                         <div className="p-2.5 bg-muted rounded-xl text-right">
                                           <Label className="text-[11px] text-muted-foreground font-semibold">Gross Profit Generated:</Label>
-                                          <p className="text-base font-black font-mono">£{teacher.totalIncome.toFixed(2)}</p>
+                                          <p className="text-base font-black font-mono tabular-nums">£{teacher.totalIncome.toFixed(2)}</p>
                                           {!isCustom && teacher.mode === 'auto' && (
-                                            <p className="text-[10px] text-muted-foreground mt-0.5">{teacher.studentCount} students @ £{teacher.ratePerStudent}/student</p>
+                                            <p className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">{teacher.studentCount} students @ £{teacher.ratePerStudent}/student</p>
                                           )}
                                         </div>
 
@@ -1478,10 +1478,10 @@ export default function AdminAnalyticsPage() {
                                               <div className="space-y-2">
                                                 {teacher.splits.map(split => (
                                                   <div key={split.id} className="flex items-center gap-2">
-                                                    <Input type="number" value={split.percentage} onChange={(e) => updateSplit(teacher.id, split.id, Number(e.target.value))} className="w-16 h-7 text-xs font-bold font-mono text-center" />
-                                                    <span className="text-xs font-bold text-sky-500">%</span>
+                                                    <Input type="number" value={split.percentage} onChange={(e) => updateSplit(teacher.id, split.id, Number(e.target.value))} className="w-16 h-7 text-xs font-bold font-mono text-center tabular-nums" />
+                                                    <span className="text-xs font-bold text-[#3B82F6]">%</span>
                                                     <div className="flex-grow p-1 bg-muted rounded text-right">
-                                                      <p className="text-xs font-bold text-sky-500 font-mono">£{split.amount.toFixed(2)}</p>
+                                                      <p className="text-xs font-bold text-[#3B82F6] font-mono tabular-nums">£{split.amount.toFixed(2)}</p>
                                                     </div>
                                                     <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={() => removeSplit(teacher.id, split.id)}>
                                                       <X className="w-3.5 h-3.5"/>
@@ -1494,21 +1494,21 @@ export default function AdminAnalyticsPage() {
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                                          <div className="p-2.5 bg-sky-500/10 rounded-xl text-right border border-sky-500/20">
-                                            <Label className="text-[10px] text-sky-800 dark:text-sky-300 font-bold block">
+                                          <div className="p-2.5 bg-blue-500/10 rounded-xl text-right border border-blue-500/20">
+                                            <Label className="text-[10px] text-[#3B82F6] font-bold block">
                                               {isCustom ? "Total Hub Share Cut:" : "Total Hub Cut:"}
                                             </Label>
-                                            <p className="text-lg font-black text-sky-600 dark:text-sky-400 font-mono">£{totalHubCutAmount.toFixed(2)}</p>
+                                            <p className="text-lg font-black text-[#3B82F6] font-mono tabular-nums">£{totalHubCutAmount.toFixed(2)}</p>
                                           </div>
                                           
-                                          <div className="p-2.5 bg-green-500/10 rounded-xl text-right border border-green-500/20 flex justify-between items-center">
+                                          <div className="p-2.5 bg-amber-500/10 rounded-xl text-right border border-amber-500/20 flex justify-between items-center">
                                             <div className="text-left">
-                                              <Label className="text-[10px] text-green-800 dark:text-green-300 font-bold block">
+                                              <Label className="text-[10px] text-[#F59E0B] font-bold block">
                                                 {isCustom ? "Partner/Seller Remainder:" : "Teacher Remainder:"}
                                               </Label>
-                                              <p className="text-lg font-black text-green-600 dark:text-green-400 font-mono">£{teacherRemainderAmount.toFixed(2)}</p>
+                                              <p className="text-lg font-black text-[#F59E0B] font-mono tabular-nums">£{teacherRemainderAmount.toFixed(2)}</p>
                                             </div>
-                                            <Badge className="text-xs bg-green-600 font-bold font-mono shrink-0">{teacherRemainderPercentage.toFixed(0)}%</Badge>
+                                            <Badge className="text-xs bg-[#D97706] text-white font-bold font-mono tabular-nums shrink-0">{teacherRemainderPercentage.toFixed(0)}%</Badge>
                                           </div>
                                         </div>
                                     </div>
@@ -1585,34 +1585,34 @@ export default function AdminAnalyticsPage() {
               <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6">
                 <div className="p-3 bg-muted rounded-lg space-y-1">
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-semibold">
-                    <Coins className="w-3.5 h-3.5 text-green-500" />
+                    <Coins className="w-3.5 h-3.5 text-[#3B82F6]" />
                     {t('Total Income')}
                   </p>
-                  <p className="text-xl font-bold text-green-500 font-mono">£{totalIncome.toFixed(2)}</p>
+                  <p className="text-xl font-bold text-[#3B82F6] font-mono tabular-nums">£{totalIncome.toFixed(2)}</p>
                 </div>
                 <div className="p-3 bg-muted rounded-lg space-y-1">
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-semibold">
                     <TrendingDown className="w-3.5 h-3.5 text-red-500" />
                     {t('Total Expenses')}
                   </p>
-                  <p className="text-xl font-bold text-red-500 font-mono">£{totalExpenses.toFixed(2)}</p>
+                  <p className="text-xl font-bold text-red-500 font-mono tabular-nums">£{totalExpenses.toFixed(2)}</p>
                 </div>
                 <div className="p-3 bg-muted rounded-lg space-y-1">
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-semibold">
-                    <Wallet className="w-3.5 h-3.5 text-indigo-500" />
+                    <Wallet className="w-3.5 h-3.5 text-[#F59E0B]" />
                     {t('Net Capital')}
                   </p>
-                  <p className={cn("text-xl font-bold font-mono", netCapital >= 0 ? "text-indigo-600 dark:text-indigo-400" : "text-destructive")}>
+                  <p className={cn("text-xl font-bold font-mono tabular-nums", netCapital >= 0 ? "text-[#F59E0B]" : "text-destructive")}>
                     £{netCapital.toFixed(2)}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border-indigo-500/10 shadow-sm">
+            <Card className="dark:bg-[#0F172A] dark:border-[#1E293B] border-indigo-500/10 shadow-sm">
               <CardHeader className="pb-4 border-b border-border/40">
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <span className="bg-sky-500/10 p-1 rounded text-sky-500"><PieChartIcon className="w-4 h-4" /></span>
+                  <span className="bg-blue-500/10 p-1 rounded text-[#3B82F6]"><PieChartIcon className="w-4 h-4" /></span>
                   {t('Profit Distribution (Hub Shares)')}
                 </CardTitle>
                 <CardDescription>
@@ -1622,17 +1622,17 @@ export default function AdminAnalyticsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6">
-                <div className="p-3 bg-green-500/10 rounded-lg space-y-1 border border-green-500/30">
-                  <p className="text-[11px] text-green-700 dark:text-green-300 flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>10% Share</p>
-                  <p className="text-lg font-bold text-green-600 dark:text-green-400 font-mono">£{(netCapital * 0.10).toFixed(2)}</p>
+                <div className="p-3 bg-blue-500/10 rounded-lg space-y-1 border border-blue-500/30">
+                  <p className="text-[11px] text-[#3B82F6] flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>10% Share</p>
+                  <p className="text-lg font-bold text-[#3B82F6] font-mono tabular-nums">£{(netCapital * 0.10).toFixed(2)}</p>
                 </div>
-                <div className="p-3 bg-sky-500/10 rounded-lg space-y-1 border border-sky-500/30">
-                  <p className="text-[11px] text-sky-700 dark:text-sky-300 flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>40% Share</p>
-                  <p className="text-lg font-bold text-sky-600 dark:text-sky-400 font-mono">£{(netCapital * 0.40).toFixed(2)}</p>
+                <div className="p-3 bg-amber-500/10 rounded-lg space-y-1 border border-amber-500/30">
+                  <p className="text-[11px] text-[#F59E0B] flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>40% Share</p>
+                  <p className="text-lg font-bold text-[#F59E0B] font-mono tabular-nums">£{(netCapital * 0.40).toFixed(2)}</p>
                 </div>
                 <div className="p-3 bg-purple-500/10 rounded-lg space-y-1 border border-purple-500/30">
-                  <p className="text-[11px] text-purple-700 dark:text-purple-300 flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>50% Share</p>
-                  <p className="text-lg font-bold text-purple-600 dark:text-purple-400 font-mono">£{(netCapital * 0.50).toFixed(2)}</p>
+                  <p className="text-[11px] text-purple-400 flex items-center gap-1 font-semibold"><PieChartIcon className="w-3 h-3"/>50% Share</p>
+                  <p className="text-lg font-bold text-purple-400 font-mono tabular-nums">£{(netCapital * 0.50).toFixed(2)}</p>
                 </div>
               </CardContent>
             </Card>
@@ -1668,8 +1668,8 @@ export default function AdminAnalyticsPage() {
                       return (
                         <div className="bg-background/95 border p-3 rounded-lg shadow-xl text-xs space-y-1">
                           <p className="font-bold">{payload[0].payload.name}</p>
-                          <p className="text-indigo-400 font-semibold">{t('Students')}: <span className="text-foreground">{payload[0].value}</span></p>
-                          <p className="text-emerald-400 font-semibold">{t('Growth Rate')}: <span className="text-foreground">{payload[1]?.value}%</span></p>
+                          <p className="text-[#3B82F6] font-semibold">{t('Students')}: <span className="text-foreground tabular-nums">{payload[0].value}</span></p>
+                          <p className="text-[#F59E0B] font-semibold">{t('Growth Rate')}: <span className="text-foreground tabular-nums">{payload[1]?.value}%</span></p>
                         </div>
                       );
                     }

@@ -24,7 +24,7 @@ export interface DynamicWatermarkConfig {
   customY?: number; // 0 - 100%
 
   // Movement Speed control
-  movementSpeed: 'slow' | 'normal' | 'fast' | 'ultra_fast'; // DVD / corner movement speed
+  movementSpeed: 'ultra_slow' | 'slow' | 'normal' | 'fast' | 'ultra_fast'; // DVD / corner movement speed
 
   // Security Overkill features
   flickerEnabled: boolean; // periodically increases visibility/flickers
@@ -34,7 +34,6 @@ export interface DynamicWatermarkConfig {
   ttsEnabled: boolean;
   ttsAutoStart?: boolean; // speaks immediately on video start
   ttsIntervalMinutes: number; // 5, 10, 15, 30, 60 minutes
-  ttsVoice: 'female' | 'male' | 'child'; // voice personality
   ttsInitialTestDelaySeconds?: number; // delay in seconds before initial speech
 
   // Anti-Tamper & Anti-Inspect Shield
@@ -76,7 +75,7 @@ export const DEFAULT_WATERMARK_CONFIG: DynamicWatermarkConfig = {
   borderStyle: 'thin',
   borderColor: 'rgba(34, 197, 94, 0.3)',
   movementType: 'wandering', // DVD / wandering bounce by default
-  movementSpeed: 'normal', // slow, normal, fast, ultra_fast
+  movementSpeed: 'normal', // ultra_slow, slow, normal, fast, ultra_fast
   fixedPosition: 'top-left',
   customX: 10,
   customY: 10,
@@ -85,7 +84,6 @@ export const DEFAULT_WATERMARK_CONFIG: DynamicWatermarkConfig = {
   ttsEnabled: false,
   ttsAutoStart: true,
   ttsIntervalMinutes: 15,
-  ttsVoice: 'female',
   ttsInitialTestDelaySeconds: 3,
   antiTamperShieldEnabled: true,
   showQrStamp: true,

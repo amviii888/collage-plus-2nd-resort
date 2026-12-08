@@ -27,20 +27,32 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { WifiOff } from 'lucide-react';
 
 function UnauthorizedAccess() {
+    const isArabic = i18n.language !== 'en';
     return (
-        <div className="flex h-screen w-full items-center justify-center bg-background p-8 animated-gradient-dark">
-            <Card className="w-full max-w-md text-center liquid-glass">
+        <div className="flex h-screen w-full items-center justify-center bg-[#090D16] p-6">
+            <Card className="w-full max-w-md text-center bg-[#131C2E] border-[#1E293B] shadow-2xl rounded-3xl">
                 <CardHeader>
-                    <ShieldAlert className="mx-auto h-16 w-16 text-primary" />
-                    <CardTitle className="mt-4 text-2xl font-bold text-primary">Access Denied</CardTitle>
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center">
+                        <ShieldAlert className="h-9 w-9 text-[#F59E0B]" />
+                    </div>
+                    <CardTitle className="mt-4 text-2xl font-black text-slate-50">
+                        {isArabic ? 'يلزم تسجيل الدخول' : 'Sign In Required'}
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <p className="text-muted-foreground">
-                        You must be logged in to access this page. Please create an account or sign in to continue.
+                    <p className="text-sm text-slate-400 leading-relaxed">
+                        {isArabic
+                            ? 'يجب تسجيل الدخول للوصول إلى هذه الصفحة. يرجى تسجيل الدخول أو إنشاء حساب جديد للمتابعة.'
+                            : 'You must be signed in to view this page. Please sign in or create an account to continue.'}
                     </p>
-                    <Button asChild size="lg" className="w-full">
-                        <Link href="/signup-options">Create Account</Link>
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                        <Button asChild size="lg" className="flex-1 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl">
+                            <Link href="/login">{isArabic ? 'تسجيل الدخول' : 'Sign In'}</Link>
+                        </Button>
+                        <Button asChild size="lg" variant="outline" className="flex-1 border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-[#1E293B] rounded-xl">
+                            <Link href="/signup-options">{isArabic ? 'إنشاء حساب' : 'Create Account'}</Link>
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>
@@ -234,21 +246,20 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
   return (
     <I18nextProvider i18n={i18n}>
       {showAuthSplash && (
-        <div className="fixed inset-0 z-[2147483645] flex h-screen w-full items-center justify-center bg-slate-950 select-none" id="app-auth-splash">
+        <div className="fixed inset-0 z-[2147483645] flex h-screen w-full items-center justify-center bg-[#090D16] select-none" id="app-auth-splash">
           <div className="flex flex-col items-center gap-4 text-center z-10">
-            <div className="w-16 h-16 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center shadow-[0_0_30px_rgba(37,99,235,0.25)] animate-pulse">
+            <div className="w-16 h-16 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center shadow-[0_0_30px_rgba(37,99,235,0.25)] animate-pulse">
               <Logo width={40} height={40} showText={false} className="rounded-lg shadow-sm" />
             </div>
             <div className="space-y-1">
-              <p className="font-sans font-bold text-base tracking-widest text-white uppercase">
-                MOL5SATY <span className="text-blue-500">UNI</span>
+              <p className="font-sans font-bold text-base tracking-wide text-slate-50">
+                {i18n.language !== 'en' ? 'ملخصاتي' : 'Mol5saty'}
               </p>
-              <p className="text-[11px] font-mono text-slate-400 tracking-wider">
-                VERIFYING_SECURITY_SESSION...
+              <p className="text-xs text-slate-400">
+                {i18n.language !== 'en' ? 'جاري التحقق من الجلسة...' : 'Checking your session...'}
               </p>
             </div>
           </div>
-          {/* Subtle ambient glow */}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.1)_0%,transparent_60%)] pointer-events-none" />
         </div>
       )}

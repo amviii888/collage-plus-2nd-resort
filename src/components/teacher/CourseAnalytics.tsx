@@ -448,14 +448,14 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
   if (!courses || courses.length === 0) {
     return (
-      <Card className="p-8 text-center bg-card/60 border-zinc-800">
+      <Card className="p-8 text-center bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B]">
         <CardContent className="space-y-4 pt-6">
           <BookOpen className="h-12 w-12 text-muted-foreground mx-auto" />
           <h3 className="text-xl font-semibold">No Courses Found</h3>
           <p className="text-muted-foreground max-w-md mx-auto">
             You haven&apos;t created any courses yet. Create your first course to track student views, lesson progress, and ratings.
           </p>
-          <Button asChild className="bg-emerald-600 hover:bg-emerald-500 text-white">
+          <Button asChild className="bg-[#2563EB] hover:bg-blue-700 text-white">
             <Link href="/teacher/courses">Go to Manage Courses</Link>
           </Button>
         </CardContent>
@@ -466,13 +466,13 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
   return (
     <div className="space-y-8">
       {/* Top Header & Course Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-zinc-800/80 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] shadow-sm">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-emerald-500 dark:text-emerald-400" />
+            <BarChart3 className="h-6 w-6 text-[#2563EB] dark:text-[#3B82F6]" />
             <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Course Analytics</h2>
           </div>
-          <p className="text-xs text-slate-500 dark:text-muted-foreground">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Monitor who viewed your lessons, student watch milestones, and privacy-protected ratings.
           </p>
         </div>
@@ -480,10 +480,10 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
         {/* Course Select Dropdown */}
         <div className="w-full md:w-80">
           <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
-            <SelectTrigger className="w-full bg-slate-50 dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 font-medium">
+            <SelectTrigger className="w-full bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-slate-100 font-medium">
               <SelectValue placeholder="Select a course..." />
             </SelectTrigger>
-            <SelectContent className="bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100">
+            <SelectContent className="bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-slate-100">
               {courses.map(course => (
                 <SelectItem key={course.id} value={course.id}>
                   <div className="flex items-center gap-2 truncate">
@@ -499,10 +499,10 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
       {currentCourse && (
         <>
           {/* Selected Course Banner */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B]">
             <div className="flex items-center gap-4">
               {currentCourse.thumbnailUrl && (
-                <div className="relative h-16 w-24 rounded-lg overflow-hidden border border-slate-200 dark:border-zinc-800 shrink-0">
+                <div className="relative h-16 w-24 rounded-lg overflow-hidden border border-slate-200 dark:border-[#1E293B] shrink-0">
                   <Image
                     src={currentCourse.thumbnailUrl}
                     alt={currentCourse.title}
@@ -513,12 +513,12 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                 </div>
               )}
               <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100">{currentCourse.title}</h3>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-muted-foreground mt-1">
-                  <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">{currentCourse.title}</h3>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <Badge variant="outline" className="border-blue-500/30 text-[#2563EB] dark:text-[#3B82F6]">
                     {currentCourse.units?.length || 0} Units
                   </Badge>
-                  <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400">
+                  <Badge variant="outline" className="border-amber-500/30 text-[#D97706] dark:text-[#F59E0B]">
                     {totalCourseVideos} Lessons
                   </Badge>
                   <span>•</span>
@@ -527,79 +527,79 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
               </div>
             </div>
 
-            <Button asChild variant="outline" size="sm" className="border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200">
+            <Button asChild variant="outline" size="sm" className="border-slate-300 dark:border-[#1E293B] hover:bg-slate-100 dark:hover:bg-[#131C2E] text-slate-800 dark:text-slate-200">
               <Link href={`/courses/${teacherId}/${currentCourse.id}`} target="_blank">
-                <Eye className="h-4 w-4 mr-2 text-emerald-500 dark:text-emerald-400" /> View Course Page
+                <Eye className="h-4 w-4 mr-2 text-[#2563EB] dark:text-[#3B82F6]" /> View Course Page
               </Link>
             </Button>
           </div>
 
           {/* Key Metric Overview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-medium text-slate-500 dark:text-muted-foreground">Total Viewers</div>
-                  <div className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Viewers</div>
+                  <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
                     {isViewersLoading ? <Skeleton className="h-8 w-16" /> : processedViewers.length}
                   </div>
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                  <div className="text-[11px] text-[#2563EB] dark:text-[#3B82F6] mt-1 flex items-center gap-1">
                     <Users className="h-3 w-3" /> Students opened course
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <div className="p-3 rounded-xl bg-blue-500/10 text-[#2563EB] dark:text-[#3B82F6] border border-blue-500/20">
                   <Users className="h-6 w-6" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-medium text-slate-500 dark:text-muted-foreground">Avg Progress</div>
-                  <div className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Avg Progress</div>
+                  <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
                     {isViewersLoading ? <Skeleton className="h-8 w-16" /> : `${averageCompletionRate}%`}
                   </div>
-                  <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+                  <div className="text-[11px] text-[#D97706] dark:text-[#F59E0B] mt-1 flex items-center gap-1">
                     <PlayCircle className="h-3 w-3" /> Video completion rate
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <div className="p-3 rounded-xl bg-amber-500/10 text-[#D97706] dark:text-[#F59E0B] border border-amber-500/20">
                   <PlayCircle className="h-6 w-6" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-medium text-slate-500 dark:text-muted-foreground">Course Rating</div>
-                  <div className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1 flex items-center gap-1">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Course Rating</div>
+                  <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1 flex items-center gap-1">
                     {ratingStats.average > 0 ? ratingStats.average.toFixed(1) : 'N/A'}
-                    <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+                    <Star className="h-5 w-5 fill-[#F59E0B] text-[#F59E0B]" />
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                     {ratingStats.count} total rating{ratingStats.count === 1 ? '' : 's'}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-400/10 text-amber-500 dark:text-amber-400 border border-amber-400/20">
+                <div className="p-3 rounded-xl bg-amber-400/10 text-[#D97706] dark:text-[#F59E0B] border border-amber-400/20">
                   <Star className="h-6 w-6" />
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-medium text-slate-500 dark:text-muted-foreground">Course Content</div>
-                  <div className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Course Content</div>
+                  <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
                     {totalCourseVideos}
                   </div>
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                  <div className="text-[11px] text-[#2563EB] dark:text-[#3B82F6] mt-1 flex items-center gap-1">
                     <Layers className="h-3 w-3" /> Across {currentCourse.units?.length || 0} unit(s)
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <div className="p-3 rounded-xl bg-blue-500/10 text-[#2563EB] dark:text-[#3B82F6] border border-blue-500/20">
                   <BookOpen className="h-6 w-6" />
                 </div>
               </CardContent>
@@ -609,25 +609,25 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left 2 Cols: Student Viewer Progress Table */}
             <div className="lg:col-span-2 space-y-4">
-              <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
-                <CardHeader className="pb-3 border-b border-slate-200 dark:border-zinc-800/60">
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
+                <CardHeader className="pb-3 border-b border-slate-200 dark:border-[#1E293B]">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <CardTitle className="text-lg flex items-center gap-2 text-slate-900 dark:text-white">
-                        <Users className="h-5 w-5 text-emerald-500 dark:text-emerald-400" />
+                        <Users className="h-5 w-5 text-[#2563EB] dark:text-[#3B82F6]" />
                         Student Viewers & Lesson Milestones
                       </CardTitle>
-                      <CardDescription className="text-slate-500 dark:text-muted-foreground">
+                      <CardDescription className="text-slate-500 dark:text-slate-400">
                         Track who saw the videos and where they stopped watching (e.g. Unit 2, Lesson 1)
                       </CardDescription>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                        <SelectTrigger className="w-32 bg-slate-50 dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 text-xs">
+                        <SelectTrigger className="w-32 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-slate-100 text-xs">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100">
+                        <SelectContent className="bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-slate-100">
                           <SelectItem value="recent">Most Recent</SelectItem>
                           <SelectItem value="progress">Highest Progress</SelectItem>
                           <SelectItem value="name">Student Name</SelectItem>
@@ -638,12 +638,12 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
                   {/* Search Input */}
                   <div className="relative mt-3">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-muted-foreground" />
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-400" />
                     <Input
                       placeholder="Search student by name or lesson..."
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
-                      className="pl-9 bg-slate-50 dark:bg-zinc-900 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-sm"
+                      className="pl-9 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-sm"
                     />
                   </div>
                 </CardHeader>
@@ -656,7 +656,7 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                       <Skeleton className="h-12 w-full" />
                     </div>
                   ) : filteredViewers.length === 0 ? (
-                    <div className="p-8 text-center text-slate-500 dark:text-muted-foreground space-y-2">
+                    <div className="p-8 text-center text-slate-500 dark:text-slate-400 space-y-2">
                       <Users className="h-8 w-8 mx-auto opacity-50" />
                       <p className="font-medium text-slate-700 dark:text-slate-300">No student viewers found</p>
                       <p className="text-xs">
@@ -664,24 +664,24 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-zinc-800/60">
+                    <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
                       {filteredViewers.map(viewer => (
-                        <div key={viewer.id} className="p-4 hover:bg-slate-50 dark:hover:bg-zinc-900/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div key={viewer.id} className="p-4 hover:bg-slate-50 dark:hover:bg-[#131C2E]/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           {/* Student Info */}
                           <div className="flex items-start gap-3 min-w-0">
-                            <div className="h-10 w-10 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center shrink-0 border border-emerald-500/30 text-sm">
+                            <div className="h-10 w-10 rounded-full bg-blue-500/15 text-[#2563EB] dark:text-[#3B82F6] font-bold flex items-center justify-center shrink-0 border border-blue-500/30 text-sm">
                               {(viewer.displayName || 'Student').charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-semibold text-slate-900 dark:text-zinc-100 truncate">{viewer.displayName}</span>
+                                <span className="font-semibold text-slate-900 dark:text-white truncate">{viewer.displayName}</span>
                                 {viewer.studentCode && (
-                                  <Badge variant="outline" className="text-[10px] font-mono py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                                  <Badge variant="outline" className="text-[10px] font-mono py-0 border-amber-500/30 text-[#D97706] dark:text-[#F59E0B] bg-amber-500/10">
                                     Code: #{viewer.studentCode}
                                   </Badge>
                                 )}
                                 {viewer.grade && (
-                                  <Badge variant="outline" className="text-[10px] py-0 border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400">
+                                  <Badge variant="outline" className="text-[10px] py-0 border-slate-300 dark:border-[#1E293B] text-slate-600 dark:text-slate-400">
                                     {viewer.grade}
                                   </Badge>
                                 )}
@@ -689,14 +689,14 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
                               {/* Progress Location Pill */}
                               <div className="flex items-center gap-1.5 mt-1 text-xs">
-                                <span className="text-amber-600 dark:text-amber-400 font-medium">Stopped at:</span>
+                                <span className="text-[#D97706] dark:text-[#F59E0B] font-medium">Stopped at:</span>
                                 <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-xs py-0.5 px-2">
                                   {viewer.locationText}
                                 </Badge>
                               </div>
 
                               {viewer.lastActiveDate && (
-                                <p className="text-[11px] text-slate-500 dark:text-muted-foreground mt-1 flex items-center gap-1">
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
                                   <Clock className="h-3 w-3" />
                                   Last active: {viewer.lastActiveDate.toLocaleDateString()} at {viewer.lastActiveDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </p>
@@ -708,12 +708,12 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                           <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
                             <div className="sm:text-right min-w-36 space-y-1.5">
                               <div className="flex items-center justify-between sm:justify-end gap-2 text-xs">
-                                <span className="text-slate-600 dark:text-zinc-400 font-medium">
+                                <span className="text-slate-600 dark:text-slate-400 font-medium">
                                   {viewer.watchedCount} / {totalCourseVideos} Lessons
                                 </span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400">{viewer.progressPercent}%</span>
+                                <span className="font-bold text-[#2563EB] dark:text-[#3B82F6]">{viewer.progressPercent}%</span>
                               </div>
-                              <Progress value={viewer.progressPercent} className="h-2 bg-slate-200 dark:bg-zinc-800" />
+                              <Progress value={viewer.progressPercent} className="h-2 bg-slate-200 dark:bg-[#1E293B]" />
                             </div>
 
                             {/* Revoke / Trash Action */}
@@ -737,21 +737,21 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
             {/* Right Col: Course Rating Breakdown (Privacy-Preserving) */}
             <div className="space-y-4">
-              <Card className="bg-white dark:bg-card/75 border-slate-200 dark:border-zinc-800 shadow-sm backdrop-blur-xl">
-                <CardHeader className="pb-3 border-b border-slate-200 dark:border-zinc-800/60">
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] shadow-sm">
+                <CardHeader className="pb-3 border-b border-slate-200 dark:border-[#1E293B]">
                   <CardTitle className="text-lg flex items-center gap-2 text-slate-900 dark:text-white">
-                    <Star className="h-5 w-5 text-amber-400 fill-amber-400" />
+                    <Star className="h-5 w-5 text-[#F59E0B] fill-[#F59E0B]" />
                     Course Rating Breakdown
                   </CardTitle>
-                  <CardDescription className="text-slate-500 dark:text-muted-foreground">
+                  <CardDescription className="text-slate-500 dark:text-slate-400">
                     Aggregated rating feedback submitted by students for this course.
                   </CardDescription>
                 </CardHeader>
 
                 <CardContent className="p-5 space-y-6">
                   {/* Rating Overall Score Box */}
-                  <div className="flex items-center justify-center p-6 rounded-2xl bg-slate-50 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 text-center flex-col gap-2">
-                    <span className="text-4xl font-black text-slate-900 dark:text-zinc-100">
+                  <div className="flex items-center justify-center p-6 rounded-2xl bg-slate-50 dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] text-center flex-col gap-2">
+                    <span className="text-4xl font-black text-slate-900 dark:text-white">
                       {ratingStats.average > 0 ? ratingStats.average.toFixed(1) : '0.0'}
                     </span>
                     <div className="flex items-center gap-1">
@@ -760,20 +760,20 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                           key={star}
                           className={`h-5 w-5 ${
                             star <= Math.round(ratingStats.average)
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-slate-300 dark:text-zinc-700'
+                              ? 'fill-[#F59E0B] text-[#F59E0B]'
+                              : 'text-slate-300 dark:text-slate-700'
                           }`}
                         />
                       ))}
                     </div>
-                    <span className="text-xs text-slate-500 dark:text-muted-foreground mt-1">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       Based on {ratingStats.count} rating{ratingStats.count === 1 ? '' : 's'}
                     </span>
                   </div>
 
                   {/* Distribution Bars */}
                   <div className="space-y-3">
-                    <h4 className="text-xs font-semibold text-slate-700 dark:text-zinc-400 uppercase tracking-wider">
+                    <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-400 uppercase tracking-wider">
                       Rating Distribution
                     </h4>
                     {[5, 4, 3, 2, 1].map(starNum => {
@@ -782,12 +782,12 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
                       return (
                         <div key={starNum} className="flex items-center gap-3 text-xs">
-                          <div className="flex items-center gap-1 w-12 font-medium text-slate-700 dark:text-zinc-300 shrink-0">
+                          <div className="flex items-center gap-1 w-12 font-medium text-slate-700 dark:text-slate-300 shrink-0">
                             <span>{starNum}</span>
-                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                            <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                           </div>
-                          <Progress value={pct} className="h-2 bg-slate-200 dark:bg-zinc-800 flex-grow" />
-                          <div className="w-16 text-right text-slate-500 dark:text-muted-foreground text-[11px] shrink-0">
+                          <Progress value={pct} className="h-2 bg-slate-200 dark:bg-[#1E293B] flex-grow" />
+                          <div className="w-16 text-right text-slate-500 dark:text-slate-400 text-[11px] shrink-0">
                             {count} ({pct}%)
                           </div>
                         </div>
@@ -795,8 +795,8 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
                     })}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/50 border border-slate-200 dark:border-zinc-800/80 text-[11px] text-slate-600 dark:text-muted-foreground flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-amber-500 dark:text-amber-400 shrink-0" />
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#F59E0B] shrink-0" />
                     <span>Ratings are anonymized to encourage honest student feedback.</span>
                   </div>
                 </CardContent>
@@ -808,14 +808,14 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
 
       {/* Revoke / Kick Student Confirmation Dialog */}
       <Dialog open={!!revokeTarget} onOpenChange={(open) => !open && setRevokeTarget(null)}>
-        <DialogContent className="bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 sm:max-w-md shadow-2xl">
+        <DialogContent className="bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white sm:max-w-md shadow-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400 text-lg">
               <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
               Revoke Course Access
             </DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-zinc-400 text-sm pt-1">
-              Are you sure you want to revoke access for <strong className="text-slate-900 dark:text-zinc-100 font-semibold">{revokeTarget?.displayName}</strong>
+            <DialogDescription className="text-slate-600 dark:text-slate-400 text-sm pt-1">
+              Are you sure you want to revoke access for <strong className="text-slate-900 dark:text-white font-semibold">{revokeTarget?.displayName}</strong>
               {revokeTarget?.studentCode ? ` (Student Code #${revokeTarget?.studentCode})` : ''}?
             </DialogDescription>
           </DialogHeader>
@@ -835,7 +835,7 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
               variant="outline"
               onClick={() => setRevokeTarget(null)}
               disabled={isRevoking}
-              className="border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-300"
+              className="border-slate-300 dark:border-[#1E293B] hover:bg-slate-100 dark:hover:bg-[#0F172A] text-slate-700 dark:text-slate-300"
             >
               Cancel
             </Button>

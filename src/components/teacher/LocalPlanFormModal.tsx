@@ -72,9 +72,9 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="bg-[#131C2E] border-[#1E293B] text-slate-100 rounded-3xl">
         <DialogHeader>
-          <DialogTitle>{planToEdit ? t('Edit Personal Plan') : t('Create Personal Plan')}</DialogTitle>
+          <DialogTitle className="text-white">{planToEdit ? t('Edit Personal Plan') : t('Create Personal Plan')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
@@ -85,7 +85,7 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
                 <FormItem>
                   <FormLabel>{t('Plan Name')}</FormLabel>
                   <FormControl>
-                    <Input placeholder={t('e.g., Weekly Math Session')} {...field} />
+                    <Input className="bg-[#0F172A] border-[#1E293B] text-white" placeholder={t('e.g., Weekly Math Session')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -99,7 +99,7 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
                   <FormItem>
                     <FormLabel>{t('Duration (Months)')}</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="1" {...field} />
+                      <Input className="bg-[#0F172A] border-[#1E293B] text-white tabular-nums" type="number" placeholder="1" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -112,7 +112,7 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
                   <FormItem>
                     <FormLabel>{t('Price (£)')}</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g. 150" {...field} />
+                      <Input className="bg-[#0F172A] border-[#1E293B] text-white tabular-nums" type="number" placeholder="e.g. 150" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -125,14 +125,14 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
               render={() => (
                   <FormItem>
                       <FormLabel>{t('Session Days (Optional)')}</FormLabel>
-                      <div className="grid grid-cols-3 gap-2 rounded-lg border p-2">
+                      <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#1E293B] bg-[#0F172A] p-3">
                       {daysOfWeek.map((day) => (
                           <FormField
                               key={day}
                               control={form.control}
                               name="sessionDays"
                               render={({ field }) => (
-                                  <FormItem className="flex flex-row items-start space-x-2 space-y-0">
+                                  <FormItem className="flex flex-row items-center gap-2 space-y-0">
                                       <FormControl>
                                           <Checkbox
                                               checked={field.value?.includes(day)}
@@ -144,7 +144,7 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
                                               }}
                                           />
                                       </FormControl>
-                                      <FormLabel className="font-normal">{t(day)}</FormLabel>
+                                      <FormLabel className="font-normal text-slate-200">{t(day)}</FormLabel>
                                   </FormItem>
                               )}
                           />
@@ -155,8 +155,8 @@ export function LocalPlanFormModal({ isOpen, onClose, onSave, planToEdit }: Loca
               )}
             />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
-              <Button type="submit">{t('Save Plan')}</Button>
+              <Button type="button" variant="outline" className="border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-[#1E293B]" onClick={onClose}>{t('Cancel')}</Button>
+              <Button type="submit" className="bg-[#2563EB] hover:bg-[#3B82F6] text-white font-bold">{t('Save Plan')}</Button>
             </DialogFooter>
           </form>
         </Form>

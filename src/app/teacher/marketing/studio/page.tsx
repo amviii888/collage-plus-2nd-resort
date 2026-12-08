@@ -175,17 +175,17 @@ export default function TeacherStudioMarketingPage() {
               {t('Back to Dashboard')}
             </Link>
           </Button>
-          <Badge className="bg-amber-500/10 text-amber-400 border border-amber-500/30 px-3 py-1 font-mono tracking-wider font-bold">
-            <Sparkles className="w-3.5 h-3.5 mr-1.5 inline animate-pulse" />
+          <Badge className="bg-amber-500/10 text-[#F59E0B] border border-amber-500/30 px-3 py-1 font-mono tracking-wider font-bold">
+            <Sparkles className="w-3.5 h-3.5 me-1.5 inline" />
             COMING SOON
           </Badge>
         </div>
 
-        <Card className="glass-card border-primary/20 bg-gradient-to-b from-primary/[0.04] to-transparent p-6 md:p-10 text-center space-y-6 relative overflow-hidden">
-          <div className="absolute -right-20 -top-20 w-60 h-60 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -left-20 -bottom-20 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <Card className="border-[#1E293B] bg-[#0F172A] p-6 md:p-10 text-center space-y-6 relative overflow-hidden">
+          <div className="absolute -right-20 -top-20 w-60 h-60 bg-[#2563EB]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-20 -bottom-20 w-60 h-60 bg-[#D97706]/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="w-20 h-20 mx-auto rounded-3xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary shadow-lg shadow-primary/10">
+          <div className="w-20 h-20 mx-auto rounded-3xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#3B82F6] shadow-lg shadow-[#2563EB]/10">
             <Video className="w-10 h-10" />
           </div>
 
@@ -198,25 +198,25 @@ export default function TeacherStudioMarketingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-emerald-500/10 text-emerald-400">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-start">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#2563EB]/15 text-[#3B82F6]">
                 <Mic className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('Acoustic Sound Booths')}</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">{t('Crystal clear audio isolation with broadcast-grade condenser microphones.')}</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-indigo-500/10 text-indigo-400">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#2563EB]/15 text-[#3B82F6]">
                 <Layers className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('4K Multi-Camera & Chroma')}</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">{t('Cinematic digital blackboard, green screen, and dynamic course overlays.')}</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-amber-500/10 text-amber-400">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#D97706]/15 text-[#F59E0B]">
                 <Sliders className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('Rapid Post-Production')}</h3>
@@ -225,14 +225,14 @@ export default function TeacherStudioMarketingPage() {
           </div>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button asChild className="h-11 px-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button asChild className="h-11 px-6 font-bold bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
               <Link href="/profile">
                 {t('Return to Dashboard')}
               </Link>
             </Button>
-            <Button asChild variant="outline" className="h-11 px-6 font-bold border-zinc-700 bg-background/50 hover:bg-accent">
+            <Button asChild variant="outline" className="h-11 px-6 font-bold border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B]">
               <a href="https://wa.me/201201921424?text=Hi!%20I%20am%20interested%20in%20early%20access%20to%20the%20Studio%20Recording%20services." target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4 text-emerald-500" />
+                <ExternalLink className="me-2 h-4 w-4 text-[#3B82F6]" />
                 {t('Inquire on WhatsApp')}
               </a>
             </Button>
@@ -291,7 +291,7 @@ export default function TeacherStudioMarketingPage() {
                         <div className="mt-4 flex items-baseline gap-1">
                           {showPrices ? (
                             <>
-                              <span className="text-3xl font-black text-primary">£{offer.price}</span>
+                              <span className="text-3xl font-black text-[#3B82F6] tabular-nums">£{offer.price}</span>
                               <span className="text-xs text-muted-foreground font-mono">
                                 / {offer.type === 'per-hour' ? t('hour') : `${offer.videoCount || 0} videos`}
                               </span>
@@ -350,7 +350,7 @@ export default function TeacherStudioMarketingPage() {
                   unavailable: unavailableDays,
                 }}
                 modifiersClassNames={{
-                  available: "bg-emerald-500 text-white font-bold hover:bg-emerald-600 rounded-md",
+                  available: "bg-[#2563EB] text-white font-bold hover:bg-[#1D4ED8] rounded-md",
                   unavailable: "bg-destructive text-destructive-foreground font-bold hover:bg-destructive/90 rounded-md",
                 }}
               />
@@ -358,8 +358,8 @@ export default function TeacherStudioMarketingPage() {
               {/* Status Legend */}
               <div className="grid grid-cols-2 gap-4 w-full text-xs pt-2 border-t">
                 <div className="flex items-center gap-1.5 justify-center">
-                  <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                  <span className="font-semibold text-emerald-600">{t('Available')}</span>
+                  <div className="w-3 h-3 rounded-full bg-[#2563EB]" />
+                  <span className="font-semibold text-[#3B82F6]">{t('Available')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 justify-center">
                   <div className="w-3 h-3 rounded-full bg-red-500" />

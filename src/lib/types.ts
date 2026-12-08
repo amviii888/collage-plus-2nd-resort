@@ -138,7 +138,7 @@ export type Course = {
   locked: boolean;
   lockMode?: 'requests_only' | 'codes_only' | 'both';
   price?: number;
-  viewLimit?: number; // The number of times a student can open the course after unlocking it. 0 or undefined means unlimited views.
+  viewLimit?: number; // Strict view cap per unlocked course or unit (1 to 3 views max; defaults to 3).
   viewCount?: number;
   viewsCount?: number;
   totalViews?: number;

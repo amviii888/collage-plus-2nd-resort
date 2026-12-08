@@ -55,14 +55,15 @@ const CourseCardComponent = ({ course, teacher, progress }: CourseCardProps) => 
   const hasAccess = useMemo(() => {
     if (isOwner || !course.locked) return true;
     if (effectiveAccess) {
+      const rawLimit = Number(effectiveAccess.viewLimit ?? course.viewLimit ?? 3);
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawLimit))) : 3;
+      if ((effectiveAccess.viewCount ?? 0) >= limit) return false;
       if (effectiveAccess.fullAccess) return true;
       if (effectiveAccess.unlockedUnitIds && effectiveAccess.unlockedUnitIds.length > 0) return true;
-      const limit = effectiveAccess.viewLimit ?? 3;
-      if (limit === 0) return true;
       return (effectiveAccess.viewCount ?? 0) < limit;
     }
     return false;
-  }, [isOwner, course.locked, effectiveAccess]);
+  }, [isOwner, course.locked, course.viewLimit, effectiveAccess]);
 
   const hasOnlyUnitAccess = useMemo(() => {
     if (isOwner || !course.locked) return false;

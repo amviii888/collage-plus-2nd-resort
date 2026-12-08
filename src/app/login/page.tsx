@@ -27,16 +27,14 @@ import {
   KeyRound,
   Sun,
   Moon,
-  ScanFace,
-  Fingerprint
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { isStudentEmail, clearAllStudentAuthSessions, isDeviceLockedOutForStudent, unlockDeviceForStudent } from '@/lib/auth-helpers';
+import { isStudentEmail, clearAllStudentAuthSessions } from '@/lib/auth-helpers';
 import { fetchSessionRole } from '@/lib/admin-client';
 
 const AuthHeader = () => {
     const { i18n } = useTranslation();
-    const isArabic = i18n.language === 'ar';
+    const isArabic = i18n.language !== 'en';
     const [isDarkMode, setIsDarkMode] = useState(false);
 
     useEffect(() => {
@@ -72,22 +70,25 @@ const AuthHeader = () => {
       i18n.changeLanguage(newLang);
       if (typeof window !== 'undefined') {
           localStorage.setItem('mol5saty-lang', newLang);
+          localStorage.setItem('universe-lang', newLang);
+          document.documentElement.lang = newLang;
+          document.documentElement.dir = newLang === 'en' ? 'ltr' : 'rtl';
       }
     };
   
     return (
-      <header className="px-4 sm:px-8 py-4 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#070b14]/80 backdrop-blur-md sticky top-0 z-40 shadow-xs">
+      <header className="px-4 sm:px-8 py-4 flex justify-between items-center border-b border-slate-200 dark:border-[#1E293B] bg-white/80 dark:bg-[#090D16]/90 backdrop-blur-md sticky top-0 z-40 shadow-xs">
         <Link href="/" className="flex items-center gap-2.5 group select-none">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1e40af] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
-            <div className="w-full h-full bg-white dark:bg-slate-900 rounded-[9px] flex items-center justify-center">
-              <BookOpen className="w-4 h-4 text-[#2563eb] group-hover:scale-110 transition-transform" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
+            <div className="w-full h-full bg-white dark:bg-[#131C2E] rounded-[9px] flex items-center justify-center">
+              <BookOpen className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6] group-hover:scale-110 transition-transform" />
             </div>
           </div>
           <div className="flex flex-col">
-            <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#0f172a] dark:text-white">
+            <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#0f172a] dark:text-slate-50">
               {isArabic ? 'ملخصاتي' : 'Mol5saty'}
             </span>
-            <span className="text-[9px] text-[#2563eb] dark:text-blue-400 font-bold tracking-wider uppercase">
+            <span className="text-[9px] text-[#D97706] dark:text-[#F59E0B] font-bold tracking-wider uppercase">
               {isArabic ? 'بوابة الكليات والجامعات' : 'COLLEGE PORTAL'}
             </span>
           </div>
@@ -97,23 +98,23 @@ const AuthHeader = () => {
           <button
             onClick={toggleTheme}
             type="button"
-            className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+            className="h-9 w-9 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
             title={isDarkMode ? 'Light Mode' : 'Dark Mode'}
           >
-            {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
+            {isDarkMode ? <Sun className="w-4 h-4 text-[#F59E0B]" /> : <Moon className="w-4 h-4 text-[#2563EB]" />}
           </button>
 
           <button 
             onClick={toggleLanguage} 
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer text-slate-700 dark:text-slate-200 shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-xs font-bold hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors cursor-pointer text-slate-700 dark:text-slate-200 shadow-xs"
           >
-            <Globe className="w-3.5 h-3.5 text-[#2563eb]"/>
+            <Globe className="w-3.5 h-3.5 text-[#3B82F6]"/>
             <span>{isArabic ? 'English' : 'العربية'}</span>
           </button>
           
           <Link 
             href="/" 
-            className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 px-3 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl transition-colors bg-white dark:bg-slate-900 shadow-xs"
+            className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#2563EB] px-3 py-1.5 border border-slate-200 dark:border-[#1E293B] rounded-xl transition-colors bg-white dark:bg-[#131C2E] shadow-xs"
           >
             {isArabic ? 'الرئيسية' : 'Home'}
           </Link>
@@ -164,7 +165,7 @@ function LoginFormContent() {
     const router = useRouter();
     const { user, isUserLoading } = useUser();
     const { i18n } = useTranslation();
-    const isArabic = i18n.language === 'ar';
+    const isArabic = i18n.language !== 'en';
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -269,7 +270,10 @@ function LoginFormContent() {
             } catch {}
 
             // Verify server-side elevated roles (admin / librarian) via Firebase ID token
-            const sessionRole = await fetchSessionRole(auth);
+            let sessionRole = await fetchSessionRole(auth);
+            if (sessionRole.roleCheckError) {
+                sessionRole = await fetchSessionRole(auth);
+            }
             if (sessionRole.isAdmin) {
                 resetFailedAttempts('universal');
                 window.location.href = '/profile';
@@ -278,6 +282,15 @@ function LoginFormContent() {
             if (sessionRole.isLibrarian) {
                 resetFailedAttempts('universal');
                 window.location.href = '/librarian';
+                return;
+            }
+            if (sessionRole.roleCheckError && !isStudentAttempt && !isStudentEmail(userCredential.user.email)) {
+                setError(
+                    isArabic
+                        ? 'تعذر التحقق من صلاحيات الحساب مع الخادم. يرجى إعادة المحاولة خلال لحظات.'
+                        : 'Unable to verify account role with the server right now. Please try again.'
+                );
+                setIsSubmitting(false);
                 return;
             }
 
@@ -478,13 +491,13 @@ function LoginFormContent() {
 
     return (
         <div 
-          className="min-h-screen bg-white dark:bg-[#070b14] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563eb] selection:text-white flex flex-col justify-between relative overflow-hidden transition-colors"
+          className="min-h-screen bg-slate-50 dark:bg-[#090D16] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563EB] selection:text-white flex flex-col justify-between relative overflow-hidden transition-colors"
           dir={isArabic ? 'rtl' : 'ltr'}
           style={{ fontFamily: "'Cairo', sans-serif" }}
         >
           {/* Ambient Glows */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1000px] h-[350px] bg-gradient-to-b from-blue-100/50 via-indigo-50/20 dark:from-blue-900/20 dark:via-transparent to-transparent blur-3xl pointer-events-none -z-10" />
-          <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-blue-50/60 dark:bg-blue-950/20 rounded-full blur-[120px] pointer-events-none -z-10" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1000px] h-[350px] bg-gradient-to-b from-blue-100/50 via-amber-50/20 dark:from-[#2563EB]/15 dark:via-[#D97706]/5 to-transparent blur-3xl pointer-events-none -z-10" />
+          <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-blue-50/60 dark:bg-[#2563EB]/10 rounded-full blur-[120px] pointer-events-none -z-10" />
 
           {/* Top Header */}
           <AuthHeader />
@@ -495,16 +508,16 @@ function LoginFormContent() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="w-full max-w-md bg-white dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/60 relative overflow-hidden space-y-6"
+              className="w-full max-w-md bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/60 relative overflow-hidden space-y-6"
             >
               {/* Badge & Title */}
               <div className="space-y-2 text-center">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-[#1e40af] dark:text-blue-400">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/30 text-[#D97706] dark:text-[#F59E0B]">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>{isArabic ? 'بوابة الدخول الموحدة' : 'Unified Academic Sign In'}</span>
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl font-black text-[#0f172a] dark:text-white tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-[#0f172a] dark:text-slate-50 tracking-tight">
                   {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                 </h1>
 
@@ -608,8 +621,8 @@ function LoginFormContent() {
           </main>
 
           {/* Footer */}
-          <footer className="py-4 text-center text-xs text-slate-500 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
-            <span>© {new Date().getFullYear()} Mol5saty Academic Portal • المنظومة الأكاديمية للكليات</span>
+          <footer className="py-4 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-[#1E293B]">
+            <span>{isArabic ? `© ${new Date().getFullYear()} ملخصاتي — المنظومة الأكاديمية للكليات` : `© ${new Date().getFullYear()} Mol5saty Academic Portal`}</span>
           </footer>
         </div>
     );
@@ -618,8 +631,8 @@ function LoginFormContent() {
 export default function LoginPage() {
     return (
         <Suspense fallback={
-          <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#070b14]">
-            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#090D16]">
+            <div className="w-10 h-10 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
           </div>
         }>
             <LoginFormContent />

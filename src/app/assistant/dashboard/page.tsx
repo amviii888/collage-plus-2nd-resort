@@ -86,15 +86,15 @@ export default function AssistantDashboardPage() {
     
     return (
         <LocalDataProvider teacherId={teacherId}>
-            <div className="p-4 space-y-6">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-zinc-800 pb-6">
+            <div className="min-h-screen bg-[#090D16] text-slate-100 p-4 sm:p-6 space-y-6">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-[#1E293B] pb-6">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tighter">Assistant Dashboard</h1>
-                        <p className="text-muted-foreground">Managing local students for: <span className="font-semibold text-primary">{teacherName}</span></p>
+                        <h1 className="text-3xl font-bold tracking-tighter text-white">Assistant Dashboard</h1>
+                        <p className="text-slate-400">Managing local students for: <span className="font-semibold text-[#3B82F6]">{teacherName}</span></p>
                     </div>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                         <SyncControl />
-                        <Button onClick={handleLogout} variant="outline" size="sm" className="gap-2 border-zinc-800 hover:bg-destructive/10 hover:text-destructive h-10 sm:h-9">
+                        <Button onClick={handleLogout} variant="outline" size="sm" className="gap-2 border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30 h-10 sm:h-9 cursor-pointer">
                             <LogOut className="w-4 h-4" />
                             Log out
                         </Button>

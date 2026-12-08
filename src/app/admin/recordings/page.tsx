@@ -288,7 +288,7 @@ export default function AdminRecordingsPage() {
   
   const getStatusBadge = (status: RecordingBooking['status']) => {
     switch(status) {
-        case 'approved': return <Badge variant="default" className="bg-green-500 hover:bg-green-600"><CheckCircle className="mr-1 h-3 w-3" /> {t('Approved')}</Badge>
+        case 'approved': return <Badge variant="default" className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white"><CheckCircle className="mr-1 h-3 w-3" /> {t('Approved')}</Badge>
         case 'declined': return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" /> {t('Declined')}</Badge>
         case 'pending':
         default:
@@ -306,7 +306,7 @@ export default function AdminRecordingsPage() {
 
   return (
     <div className="p-4 space-y-6">
-      <Card>
+      <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>{t('Manage Recording Offers')}</CardTitle>
@@ -338,7 +338,7 @@ export default function AdminRecordingsPage() {
                 {offers?.map((offer) => (
                   <TableRow key={offer.id}>
                     <TableCell className="font-medium">{t(offer.title)}</TableCell>
-                    <TableCell>£{offer.price}</TableCell>
+                    <TableCell className="tabular-nums font-bold text-[#3B82F6]">£{offer.price}</TableCell>
                     <TableCell>{t(offer.type)} {offer.type === 'per-package' ? `(${offer.videoCount} videos)` : ''}</TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -365,7 +365,7 @@ export default function AdminRecordingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1">
-          <Card>
+          <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CalendarRange className="h-5 w-5 text-primary" />
@@ -384,13 +384,13 @@ export default function AdminRecordingsPage() {
                   unavailable: unavailableDays,
                 }}
                 modifiersClassNames={{
-                  available: "bg-emerald-500 text-white font-bold hover:bg-emerald-600 rounded-md",
+                  available: "bg-[#2563EB] text-white font-bold hover:bg-[#3B82F6] rounded-md",
                   unavailable: "bg-destructive text-destructive-foreground font-bold hover:bg-destructive/90 rounded-md",
                 }}
               />
               <div className="flex flex-col gap-2 w-full pt-2">
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 w-full font-bold" onClick={() => handleSetAvailabilityStatus('available')}>
-                  {t('Mark Available (Green)')}
+                <Button size="sm" className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white w-full font-bold" onClick={() => handleSetAvailabilityStatus('available')}>
+                  {t('Mark Available')}
                 </Button>
                 <Button size="sm" variant="destructive" className="w-full font-bold" onClick={() => handleSetAvailabilityStatus('unavailable')}>
                   {t('Mark Booked (Red)')}
@@ -403,7 +403,7 @@ export default function AdminRecordingsPage() {
               <div className="flex flex-col gap-2 w-full pt-4 border-t">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${isComingSoon ? 'bg-amber-400' : 'bg-emerald-500'}`} />
+                    <span className={`w-2 h-2 rounded-full ${isComingSoon ? 'bg-[#F59E0B]' : 'bg-[#3B82F6]'}`} />
                     {t('Coming Soon Mode')}
                   </span>
                   <button
@@ -413,7 +413,7 @@ export default function AdminRecordingsPage() {
                       handleToggleComingSoon(newVal);
                     }}
                     className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      isComingSoon ? 'bg-amber-500' : 'bg-zinc-700'
+                      isComingSoon ? 'bg-[#D97706]' : 'bg-[#1E293B]'
                     }`}
                   >
                     <span
@@ -459,7 +459,7 @@ export default function AdminRecordingsPage() {
         </div>
 
         <div className="lg:col-span-2">
-          <Card className="h-full">
+          <Card className="h-full dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader>
               <CardTitle>{t('Booking Requests')}</CardTitle>
               <CardDescription>{t('Review and manage booking requests from teachers.')}</CardDescription>

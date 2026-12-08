@@ -314,15 +314,15 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                 <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
-                            <div className="p-3 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
-                                <RotateCcw className="w-6 h-6 animate-pulse" />
+                            <div className="p-3 rounded-xl bg-amber-500/10 text-[#F59E0B] border border-amber-500/20 shrink-0">
+                                <RotateCcw className="w-6 h-6" />
                             </div>
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <h3 className="font-bold text-lg text-foreground">
                                         {isArabic ? 'التعافي من الكوارث (استعادة البيانات)' : 'Cloud Recovery Pipeline'}
                                     </h3>
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-amber-500/10 text-[#F59E0B] border border-amber-500/20">
                                         {isArabic ? 'مرة واحدة كل 24 ساعة' : '1 Click / 24 Hours'}
                                     </span>
                                 </div>
@@ -376,8 +376,8 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                 {/* 2. Manual Snapshot Vault Section (UABK & Excel) */}
                 <div className="pt-4 border-t border-border/40 space-y-4">
                     <div className="flex items-start gap-3">
-                        <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
-                            <Database className="w-6 h-6 animate-pulse" />
+                        <div className="p-3 rounded-xl bg-blue-500/10 text-[#3B82F6] border border-blue-500/20 shrink-0">
+                            <Database className="w-6 h-6" />
                         </div>
                         <div className="space-y-1 flex-grow">
                             <h3 className="font-bold text-lg text-foreground">
@@ -392,8 +392,8 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                     </div>
 
                     <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/40 w-full">
-                        <p className="text-[11px] text-primary/80 font-medium flex items-center gap-1.5 self-start sm:self-center">
-                            <AlertCircle className="w-4 h-4 shrink-0 text-primary" />
+                        <p className="text-[11px] text-blue-400 font-medium flex items-center gap-1.5 self-start sm:self-center">
+                            <AlertCircle className="w-4 h-4 shrink-0 text-[#3B82F6]" />
                             {vaultRemainingHours > 0
                                 ? (isArabic ? `العملية القادمة متاحة بعد ${vaultRemainingHours} ساعة` : `Next backup/restore available in ${vaultRemainingHours} hour(s)`)
                                 : (isArabic ? 'جاهز لحفظ البيانات محلياً' : 'Ready to secure snapshots with zero cloud cost')}
@@ -406,8 +406,8 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                     className={cn(
                                         "w-full sm:w-auto font-bold shadow-md transition-all duration-300 cursor-pointer flex items-center gap-2",
                                         vaultRemainingHours > 0 
-                                            ? "bg-muted text-muted-foreground border border-zinc-800 cursor-not-allowed opacity-70"
-                                            : "bg-primary hover:bg-primary/95 text-zinc-950"
+                                            ? "bg-muted text-muted-foreground border border-[#1E293B] cursor-not-allowed opacity-70"
+                                            : "bg-[#2563EB] hover:bg-[#3B82F6] text-white"
                                     )}
                                 >
                                     <Database className="w-4 h-4" />
@@ -418,13 +418,13 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                     </span>
                                 </Button>
                             </DialogTrigger>
-                            <DialogContent className="bg-zinc-950 border border-zinc-800 text-foreground max-w-lg rounded-2xl shadow-2xl p-6" dir={isArabic ? 'rtl' : 'ltr'}>
+                            <DialogContent className="bg-[#131C2E] border border-[#1E293B] text-slate-100 max-w-lg rounded-2xl shadow-2xl p-6" dir={isArabic ? 'rtl' : 'ltr'}>
                                 <DialogHeader>
-                                    <DialogTitle className="text-xl font-bold flex items-center gap-2 text-foreground font-mono">
-                                        <Database className="h-5 w-5 text-primary" />
+                                    <DialogTitle className="text-xl font-bold flex items-center gap-2 text-white font-mono">
+                                        <Database className="h-5 w-5 text-[#3B82F6]" />
                                         {isArabic ? 'مستودع الأكاديمية والمزود' : 'Enterprise Backup & Vault'}
                                     </DialogTitle>
-                                    <DialogDescription className="text-zinc-400 text-xs">
+                                    <DialogDescription className="text-slate-400 text-xs">
                                         {isArabic
                                             ? 'قم بتنزيل نسخ احتياطية كاملة أو استيرادها بدون استهلاك حصة القراءة من السحابة.'
                                             : 'Safeguard your entire academy\'s operations. Download offline snapshots or execute bulletproof system restorations with zero cloud reads.'}
@@ -441,39 +441,39 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                         >
                                             {/* Section 1: EXPORT */}
                                             <div className="space-y-3">
-                                                <h3 className="text-xs font-mono uppercase tracking-wider text-primary font-bold">
+                                                <h3 className="text-xs font-mono uppercase tracking-wider text-[#3B82F6] font-bold">
                                                     {isArabic ? '١. تصدير البيانات' : '1. Export Snapshots'}
                                                 </h3>
                                                 <div className="grid grid-cols-2 gap-3">
                                                     <Button 
                                                         onClick={handleExportUABK} 
                                                         disabled={isExporting}
-                                                        className="h-24 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl flex flex-col justify-center gap-1 hover:border-primary/30 group cursor-pointer text-center"
+                                                        className="h-24 bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] rounded-xl flex flex-col justify-center gap-1 hover:border-[#3B82F6]/40 group cursor-pointer text-center"
                                                     >
-                                                        <Download className="h-5 w-5 text-primary group-hover:scale-110 transition-transform mx-auto" />
-                                                        <span className="text-xs font-bold font-mono text-zinc-200">{isArabic ? 'تحميل .uabk' : 'Download .uabk'}</span>
-                                                        <span className="text-[9px] text-zinc-500">{isArabic ? 'أرشيف النظام الكامل' : 'System Backup Archive'}</span>
+                                                        <Download className="h-5 w-5 text-[#3B82F6] group-hover:scale-110 transition-transform mx-auto" />
+                                                        <span className="text-xs font-bold font-mono text-slate-200">{isArabic ? 'تحميل .uabk' : 'Download .uabk'}</span>
+                                                        <span className="text-[9px] text-slate-400">{isArabic ? 'أرشيف النظام الكامل' : 'System Backup Archive'}</span>
                                                     </Button>
                                                     <Button 
                                                         onClick={handleExportLocalData}
-                                                        className="h-24 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl flex flex-col justify-center gap-1 hover:border-amber-500/30 group cursor-pointer text-center"
+                                                        className="h-24 bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] rounded-xl flex flex-col justify-center gap-1 hover:border-amber-500/40 group cursor-pointer text-center"
                                                     >
-                                                        <FileText className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform mx-auto" />
-                                                        <span className="text-xs font-bold font-mono text-zinc-200">{isArabic ? 'تحميل إكسل' : 'Download Excel'}</span>
-                                                        <span className="text-[9px] text-zinc-500">{isArabic ? 'جدول بيانات مقروء' : 'Readable Spreadsheet'}</span>
+                                                        <FileText className="h-5 w-5 text-[#F59E0B] group-hover:scale-110 transition-transform mx-auto" />
+                                                        <span className="text-xs font-bold font-mono text-slate-200">{isArabic ? 'تحميل إكسل' : 'Download Excel'}</span>
+                                                        <span className="text-[9px] text-slate-400">{isArabic ? 'جدول بيانات مقروء' : 'Readable Spreadsheet'}</span>
                                                     </Button>
                                                 </div>
                                             </div>
 
                                             {/* Section 2: IMPORT */}
                                             <div className="space-y-3">
-                                                <h3 className="text-xs font-mono uppercase tracking-wider text-primary font-bold">
+                                                <h3 className="text-xs font-mono uppercase tracking-wider text-[#3B82F6] font-bold">
                                                     {isArabic ? '٢. استيراد واستعادة' : '2. System Restoration'}
                                                 </h3>
-                                                <label className="border border-dashed border-zinc-800 bg-zinc-900/40 hover:bg-zinc-900/80 hover:border-primary/40 rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all group">
-                                                    <Upload className="h-6 w-6 text-zinc-500 group-hover:text-primary transition-colors" />
-                                                    <span className="text-xs font-bold text-zinc-300">{isArabic ? 'رفع ملف أرشيف `.uabk`' : 'Upload `.uabk` Snapshot'}</span>
-                                                    <span className="text-[10px] text-zinc-500">{isArabic ? 'اسحب الملف هنا أو انقر للاختيار' : 'Drag or click to choose system file'}</span>
+                                                <label className="border border-dashed border-[#1E293B] bg-[#0F172A] hover:bg-[#1E293B]/60 hover:border-[#3B82F6]/40 rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all group">
+                                                    <Upload className="h-6 w-6 text-slate-400 group-hover:text-[#3B82F6] transition-colors" />
+                                                    <span className="text-xs font-bold text-slate-200">{isArabic ? 'رفع ملف أرشيف `.uabk`' : 'Upload `.uabk` Snapshot'}</span>
+                                                    <span className="text-[10px] text-slate-400">{isArabic ? 'اسحب الملف هنا أو انقر للاختيار' : 'Drag or click to choose system file'}</span>
                                                     <input 
                                                         type="file" 
                                                         accept=".uabk" 
@@ -509,41 +509,41 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                                 </div>
                                             </div>
 
-                                            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 space-y-3">
-                                                <div className="flex justify-between items-center pb-2 border-b border-zinc-800 text-xs">
-                                                    <span className="text-zinc-500 font-mono">{isArabic ? 'تاريخ النسخة الاحتياطية:' : 'Backup Date:'}</span>
-                                                    <span className="font-bold text-zinc-300 font-mono">
+                                            <div className="bg-[#0F172A] border border-[#1E293B] rounded-xl p-4 space-y-3">
+                                                <div className="flex justify-between items-center pb-2 border-b border-[#1E293B] text-xs">
+                                                    <span className="text-slate-400 font-mono">{isArabic ? 'تاريخ النسخة الاحتياطية:' : 'Backup Date:'}</span>
+                                                    <span className="font-bold text-slate-200 font-mono">
                                                         {new Date(backupToRestore.timestamp).toLocaleString()}
                                                     </span>
                                                 </div>
                                                 
-                                                <h5 className="text-[10px] font-mono uppercase text-primary font-bold">{isArabic ? 'مكونات الملف المستورد:' : 'Roster Snapshot Inventory:'}</h5>
+                                                <h5 className="text-[10px] font-mono uppercase text-[#3B82F6] font-bold">{isArabic ? 'مكونات الملف المستورد:' : 'Roster Snapshot Inventory:'}</h5>
                                                 <div className="grid grid-cols-2 gap-2 text-xs">
-                                                    <div className="bg-zinc-900 p-2 rounded-lg flex justify-between">
-                                                        <span className="text-zinc-500">{isArabic ? 'الطلاب:' : 'Students:'}</span>
-                                                        <span className="font-mono font-bold text-foreground">{(backupToRestore.localStudents || []).length}</span>
+                                                    <div className="bg-[#090D16] border border-[#1E293B] p-2 rounded-lg flex justify-between">
+                                                        <span className="text-slate-400">{isArabic ? 'الطلاب:' : 'Students:'}</span>
+                                                        <span className="font-mono font-bold text-white">{(backupToRestore.localStudents || []).length}</span>
                                                     </div>
-                                                    <div className="bg-zinc-900 p-2 rounded-lg flex justify-between">
-                                                        <span className="text-zinc-500">{isArabic ? 'الخطط الإضافية:' : 'Plans:'}</span>
-                                                        <span className="font-mono font-bold text-foreground">{(backupToRestore.localPlans || []).length}</span>
+                                                    <div className="bg-[#090D16] border border-[#1E293B] p-2 rounded-lg flex justify-between">
+                                                        <span className="text-slate-400">{isArabic ? 'الخطط الإضافية:' : 'Plans:'}</span>
+                                                        <span className="font-mono font-bold text-white">{(backupToRestore.localPlans || []).length}</span>
                                                     </div>
-                                                    <div className="bg-zinc-900 p-2 rounded-lg flex justify-between">
-                                                        <span className="text-zinc-500">{isArabic ? 'العمليات المالية:' : 'Payments:'}</span>
-                                                        <span className="font-mono font-bold text-foreground">{(backupToRestore.localTransactions || []).length}</span>
+                                                    <div className="bg-[#090D16] border border-[#1E293B] p-2 rounded-lg flex justify-between">
+                                                        <span className="text-slate-400">{isArabic ? 'العمليات المالية:' : 'Payments:'}</span>
+                                                        <span className="font-mono font-bold text-white">{(backupToRestore.localTransactions || []).length}</span>
                                                     </div>
-                                                    <div className="bg-zinc-900 p-2 rounded-lg flex justify-between">
-                                                        <span className="text-zinc-500">{isArabic ? 'جدول الحضور:' : 'Attendance:'}</span>
-                                                        <span className="font-mono font-bold text-foreground">{(backupToRestore.localAttendance || []).length}</span>
+                                                    <div className="bg-[#090D16] border border-[#1E293B] p-2 rounded-lg flex justify-between">
+                                                        <span className="text-slate-400">{isArabic ? 'جدول الحضور:' : 'Attendance:'}</span>
+                                                        <span className="font-mono font-bold text-white">{(backupToRestore.localAttendance || []).length}</span>
                                                     </div>
-                                                    <div className="bg-zinc-900 p-2 rounded-lg flex justify-between col-span-2">
-                                                        <span className="text-zinc-500">{isArabic ? 'الكورسات المصاحبة:' : 'Courses & Metadata:'}</span>
-                                                        <span className="font-mono font-bold text-primary">{(backupToRestore.courses || []).length} {isArabic ? 'كورس' : 'courses'}</span>
+                                                    <div className="bg-[#090D16] border border-[#1E293B] p-2 rounded-lg flex justify-between col-span-2">
+                                                        <span className="text-slate-400">{isArabic ? 'الكورسات المصاحبة:' : 'Courses & Metadata:'}</span>
+                                                        <span className="font-mono font-bold text-[#F59E0B]">{(backupToRestore.courses || []).length} {isArabic ? 'كورس' : 'courses'}</span>
                                                     </div>
                                                 </div>
                                             </div>
 
                                             <div className="flex justify-end gap-2 pt-2">
-                                                <Button variant="outline" size="sm" onClick={() => { setRestoreStep('idle'); setBackupToRestore(null); }} className="border-zinc-800 text-xs">
+                                                <Button variant="outline" size="sm" onClick={() => { setRestoreStep('idle'); setBackupToRestore(null); }} className="border-[#1E293B] text-slate-300 hover:bg-[#0F172A] text-xs">
                                                     {isArabic ? 'إلغاء' : 'Cancel'}
                                                 </Button>
                                                 <Button variant="destructive" size="sm" onClick={executeRestoreUABK} className="text-xs font-bold font-mono uppercase">
@@ -560,10 +560,10 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                             exit={{ opacity: 0 }}
                                             className="py-12 flex flex-col items-center justify-center gap-4"
                                         >
-                                            <div className="h-10 w-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                                            <div className="h-10 w-10 border-4 border-[#3B82F6] border-t-transparent rounded-full animate-spin" />
                                             <div className="text-center">
-                                                <h4 className="text-sm font-bold font-mono text-foreground uppercase tracking-wider">{isArabic ? 'جاري استيراد الأرشيف...' : 'Restoring Database...'}</h4>
-                                                <p className="text-xs text-zinc-500 mt-1">{isArabic ? 'يرجى الانتظار، جاري تنشيط قاعدة البيانات وتهيئة المزامنة السحابية.' : 'Rebuilding indexes, syncing ledger models, and preparing Firestore pipeline.'}</p>
+                                                <h4 className="text-sm font-bold font-mono text-white uppercase tracking-wider">{isArabic ? 'جاري استيراد الأرشيف...' : 'Restoring Database...'}</h4>
+                                                <p className="text-xs text-slate-400 mt-1">{isArabic ? 'يرجى الانتظار، جاري تنشيط قاعدة البيانات وتهيئة المزامنة السحابية.' : 'Rebuilding indexes, syncing ledger models, and preparing Firestore pipeline.'}</p>
                                             </div>
                                         </motion.div>
                                     )}
@@ -579,13 +579,13 @@ function TeacherDisasterRecoveryContent({ teacherId, isArabic }: { teacherId: st
                                             </div>
                                             <div>
                                                 <h4 className="text-sm font-bold font-mono text-emerald-400 uppercase tracking-wider">{isArabic ? 'اكتملت الاستعادة بنجاح!' : 'Restoration Successful!'}</h4>
-                                                <p className="text-xs text-zinc-400 mt-1 max-w-xs mx-auto">
+                                                <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                                                     {isArabic 
                                                         ? 'تم ملء السجلات بنجاح في ذاكرة المتصفح النشطة وبدأت المزامنة التلقائية مع السحابة.'
                                                         : 'Your local master storage has been fully updated. The app is executing background synchronization to the cloud.'}
                                                 </p>
                                             </div>
-                                            <Button size="sm" onClick={() => { setRestoreStep('idle'); setBackupToRestore(null); }} className="bg-primary text-zinc-950 font-bold text-xs mt-2">
+                                            <Button size="sm" onClick={() => { setRestoreStep('idle'); setBackupToRestore(null); }} className="bg-[#2563EB] hover:bg-[#3B82F6] text-white font-bold text-xs mt-2">
                                                 {isArabic ? 'إغلاق' : 'Dismiss'}
                                             </Button>
                                         </motion.div>
@@ -820,8 +820,13 @@ export default function SettingsPage() {
     };
 
     const toggleLanguage = () => {
-        const newLang = i18n.language === 'en' ? 'ar' : 'en';
+        const currentIsArabic = !(i18n.language || 'ar').toLowerCase().startsWith('en');
+        const newLang = currentIsArabic ? 'en' : 'ar';
         i18n.changeLanguage(newLang);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('mol5saty-lang', newLang);
+            localStorage.setItem('universe-lang', newLang);
+        }
     };
 
     const student = cloudStudent || localStudent;
@@ -1052,19 +1057,19 @@ export default function SettingsPage() {
             {/* 2-Step Confirmation Modal Dialog */}
             <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
                 <DialogContent 
-                    className="max-w-md bg-zinc-950 border-zinc-800 text-zinc-100 p-6 rounded-3xl shadow-2xl"
+                    className="max-w-md bg-[#131C2E] border-[#1E293B] text-slate-100 p-6 rounded-3xl shadow-2xl"
                     dir={isArabic ? 'rtl' : 'ltr'}
                 >
                     <DialogHeader className="space-y-3">
                         <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 mx-auto">
-                            {deleteStep === 1 ? <ShieldAlert className="w-6 h-6" /> : <Trash2 className="w-6 h-6 animate-pulse" />}
+                            {deleteStep === 1 ? <ShieldAlert className="w-6 h-6" /> : <Trash2 className="w-6 h-6" />}
                         </div>
                         <DialogTitle className="text-xl font-extrabold text-center text-white">
                             {deleteStep === 1 
                                 ? (isArabic ? 'الخطوة 1 من 2: هل تريد حذف حسابك؟' : 'Step 1 of 2: Delete Student Account?')
                                 : (isArabic ? 'الخطوة 2 من 2: التأكيد النهائي للحذف' : 'Step 2 of 2: Final Deletion Confirmation')}
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-center text-zinc-400 leading-relaxed">
+                        <DialogDescription className="text-xs text-center text-slate-400 leading-relaxed">
                             {deleteStep === 1 
                                 ? (isArabic 
                                     ? 'يرجى مراجعة تبعات هذا القرار قبل المتابعة للتأكيد النهائي.'
@@ -1082,7 +1087,7 @@ export default function SettingsPage() {
                                     <AlertCircle className="w-4 h-4 shrink-0" />
                                     {isArabic ? 'ما سيتم حذفه ومسحه فوراً:' : 'What will be permanently erased:'}
                                 </p>
-                                <ul className="space-y-1.5 list-disc list-inside text-[11px] text-zinc-300">
+                                <ul className="space-y-1.5 list-disc list-inside text-[11px] text-slate-300">
                                     <li>{isArabic ? 'جميع المواد المسجلة واشتراكات الكورسات والمحاضرات' : 'All enrolled subjects, courses, and lecture records'}</li>
                                     <li>{isArabic ? 'نتائج الاختبارات والدرجات ونقاط الخبرة (XP)' : 'All test results, grades, rewards, and XP points'}</li>
                                     <li>{isArabic ? 'سجلات الحضور والغياب وكود الـ QR وبطاقة الهوية' : 'Attendance logs, student QR pass, and digital badge'}</li>
@@ -1095,7 +1100,7 @@ export default function SettingsPage() {
                                     type="button"
                                     variant="outline"
                                     onClick={() => setDeleteModalOpen(false)}
-                                    className="flex-1 h-11 rounded-xl border-zinc-800 text-zinc-300 hover:bg-zinc-900 font-semibold text-xs cursor-pointer"
+                                    className="flex-1 h-11 rounded-xl border-[#1E293B] bg-[#0F172A] text-slate-300 hover:bg-[#1E293B] font-semibold text-xs cursor-pointer"
                                 >
                                     {isArabic ? 'إلغاء وتراجع' : 'Cancel'}
                                 </Button>
@@ -1111,12 +1116,12 @@ export default function SettingsPage() {
                         </div>
                     ) : (
                         <div className="space-y-4 py-2">
-                            <div className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-xs space-y-2">
-                                <div className="flex justify-between items-center text-zinc-400">
+                            <div className="p-3.5 rounded-2xl bg-[#0F172A] border border-[#1E293B] text-xs space-y-2">
+                                <div className="flex justify-between items-center text-slate-400">
                                     <span>{isArabic ? 'اسم الحساب:' : 'Account Name:'}</span>
                                     <span className="font-bold text-white">{displayName}</span>
                                 </div>
-                                <div className="flex justify-between items-center text-zinc-400">
+                                <div className="flex justify-between items-center text-slate-400">
                                     <span>{isArabic ? 'المعرف / البريد:' : 'Identifier / Email:'}</span>
                                     <span className="font-mono text-white text-[11px]">{displayDetail}</span>
                                 </div>
@@ -1134,7 +1139,7 @@ export default function SettingsPage() {
                                     variant="outline"
                                     onClick={() => setDeleteStep(1)}
                                     disabled={isDeletingAccount}
-                                    className="flex-1 h-11 rounded-xl border-zinc-800 text-zinc-300 hover:bg-zinc-900 font-semibold text-xs cursor-pointer"
+                                    className="flex-1 h-11 rounded-xl border-[#1E293B] bg-[#0F172A] text-slate-300 hover:bg-[#1E293B] font-semibold text-xs cursor-pointer"
                                 >
                                     {isArabic ? 'رجوع للخطوة 1' : 'Back to Step 1'}
                                 </Button>

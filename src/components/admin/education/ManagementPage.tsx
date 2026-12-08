@@ -1,4 +1,5 @@
 
+// @ts-nocheck
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';

@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 export default function SignUpOptionsPage() {
   const { i18n } = useTranslation();
-  const isArabic = i18n.language === 'ar';
+  const isArabic = i18n.language !== 'en';
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
@@ -44,6 +44,9 @@ export default function SignUpOptionsPage() {
     i18n.changeLanguage(nextLang);
     if (typeof window !== 'undefined') {
       localStorage.setItem('mol5saty-lang', nextLang);
+      localStorage.setItem('universe-lang', nextLang);
+      document.documentElement.lang = nextLang;
+      document.documentElement.dir = nextLang === 'en' ? 'ltr' : 'rtl';
     }
   };
 
@@ -85,16 +88,16 @@ export default function SignUpOptionsPage() {
 
   return (
     <div 
-      className="min-h-screen bg-white dark:bg-[#070b14] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563eb] selection:text-white relative flex flex-col justify-between transition-colors" 
+      className="min-h-screen bg-slate-50 dark:bg-[#090D16] text-[#0f172a] dark:text-slate-100 selection:bg-[#2563EB] selection:text-white relative flex flex-col justify-between transition-colors" 
       dir={isArabic ? 'rtl' : 'ltr'} 
       id="signup-options-root"
     >
       {/* Background Soft Gradients */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[400px] bg-gradient-to-b from-[#dbeafe]/80 dark:from-blue-950/30 via-[#eff6ff]/40 dark:via-transparent to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-[#e0f2fe]/60 dark:bg-indigo-950/20 rounded-full blur-[120px] pointer-events-none -z-10" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[400px] bg-gradient-to-b from-[#dbeafe]/80 dark:from-[#2563EB]/15 via-[#eff6ff]/40 dark:via-[#D97706]/5 to-transparent blur-3xl pointer-events-none -z-10" />
+      <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-[#e0f2fe]/60 dark:bg-[#2563EB]/10 rounded-full blur-[120px] pointer-events-none -z-10" />
 
       {/* Header */}
-      <header className="px-4 sm:px-8 py-4 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#070b14]/80 backdrop-blur-md sticky top-0 z-40 shadow-xs">
+      <header className="px-4 sm:px-8 py-4 flex justify-between items-center border-b border-slate-200 dark:border-[#1E293B] bg-white/80 dark:bg-[#090D16]/90 backdrop-blur-md sticky top-0 z-40 shadow-xs">
         <Link 
           href="/" 
           className="flex items-center gap-2.5 group select-none" 
@@ -183,7 +186,7 @@ export default function SignUpOptionsPage() {
             >
               <Link 
                 href={role.href} 
-                className="h-full bg-white dark:bg-[#0b1329] rounded-3xl border-2 border-slate-200 dark:border-slate-800 hover:border-[#2563eb] dark:hover:border-blue-500 p-7 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-blue-500/10 flex flex-col justify-between group relative overflow-hidden"
+                className="h-full bg-white dark:bg-[#131C2E] rounded-3xl border border-slate-200 dark:border-[#1E293B] hover:border-[#2563EB] dark:hover:border-[#3B82F6] p-7 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-blue-500/10 flex flex-col justify-between group relative overflow-hidden"
                 id={`role-card-${index}`}
               >
                 {/* Top Ambient Glow */}
@@ -228,16 +231,16 @@ export default function SignUpOptionsPage() {
       </main>
 
       {/* Footer */}
-      <footer className="px-6 py-6 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070b14] text-xs max-w-5xl mx-auto w-full flex flex-col sm:flex-row justify-between items-center gap-3 text-slate-500 dark:text-slate-400">
-        <div className="font-mono text-[11px]">
-          MOL5SATY // COLLEGE_SYS_2026
+      <footer className="px-6 py-6 border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#090D16] text-xs max-w-5xl mx-auto w-full flex flex-col sm:flex-row justify-between items-center gap-3 text-slate-500 dark:text-slate-400">
+        <div className="text-xs font-medium">
+          {isArabic ? '© 2026 ملخصاتي — المنظومة الأكاديمية للكليات' : '© 2026 Mol5saty Academic Portal'}
         </div>
         
         <div className="flex items-center gap-1.5 text-sm">
           <span>{isArabic ? 'لديك حساب بالفعل؟' : 'Already have an account?'}</span>
           <Link 
             href="/login" 
-            className="text-[#2563eb] dark:text-blue-400 font-bold hover:underline"
+            className="text-[#2563EB] dark:text-[#3B82F6] font-bold hover:underline"
             id="signup-login-link"
           >
             {isArabic ? 'تسجيل الدخول' : 'Sign In'}

@@ -11,11 +11,13 @@ import { Logo } from "./icons";
 export function LoginHeader() {
     const { t, i18n } = useTranslation();
     const { theme, setTheme } = useTheme();
+    const isArabic = !(i18n.language || 'ar').toLowerCase().startsWith('en');
 
     const toggleLanguage = () => {
-        const newLang = i18n.language === 'en' ? 'ar' : 'en';
+        const newLang = isArabic ? 'en' : 'ar';
         i18n.changeLanguage(newLang);
-        if(typeof window !== 'undefined') {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('mol5saty-lang', newLang);
             localStorage.setItem('universe-lang', newLang);
         }
     };
@@ -28,7 +30,7 @@ export function LoginHeader() {
             </Button>
             <button onClick={toggleLanguage} className="h-8 px-2.5 rounded-md border text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 flex items-center gap-1">
                 <Globe className="w-3.5 h-3.5"/>
-                <span>{i18n.language === 'en' ? 'عربي' : 'EN'}</span>
+                <span>{isArabic ? 'EN' : 'عربي'}</span>
             </button>
         </div>
     )
@@ -36,11 +38,11 @@ export function LoginHeader() {
 
 export function LoginHeaderV2() {
     return (
-        <div className="relative hidden h-full flex-col bg-muted p-10 text-white lg:flex dark:border-r">
-            <div className="absolute inset-0 bg-zinc-900" />
+        <div className="relative hidden h-full flex-col bg-muted p-10 text-white lg:flex dark:border-r border-[#1E293B]">
+            <div className="absolute inset-0 bg-[#090D16]" />
             <Link href="/" className="relative z-20 flex items-center text-lg font-medium gap-2">
                 <Logo />
-                Universe Academy
+                Mol5saty
             </Link>
             <div className="relative z-20 mt-auto">
                 <blockquote className="space-y-2">

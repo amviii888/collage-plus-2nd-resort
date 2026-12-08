@@ -1059,9 +1059,9 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
     const firestore = useFirestore();
     const auth = useAuth();
     const { toast } = useToast();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
-    const isArabic = i18next.language === 'ar';
+    const isArabic = i18n.language !== 'en';
     const { user, isUserLoading } = useUser();
 
     // 1. Safe & robust student ID resolution
@@ -1798,8 +1798,8 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
                         <div className="space-y-2 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                                <span className="px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30">
-                                    🎓 MOL5SATY // SCHOLAR
+                                <span className="px-3 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30">
+                                    {isArabic ? '🎓 طالب منصة ملخصاتي' : '🎓 Mol5saty Scholar'}
                                 </span>
                                 {student.governorate && (
                                     <span className="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/10 flex items-center gap-1">
@@ -2741,7 +2741,27 @@ export default function ProfilePage() {
     isAdmin: boolean;
     isLibrarian: boolean;
     needsPasskeySetup: boolean;
-  }>({ checked: false, isAdmin: false, isLibrarian: false, needsPasskeySetup: false });
+    error: boolean;
+  }>({ checked: false, isAdmin: false, isLibrarian: false, needsPasskeySetup: false, error: false });
+
+  const verifyServerRole = async () => {
+    if (!user || user.isAnonymous) {
+      setServerRole({ checked: true, isAdmin: false, isLibrarian: false, needsPasskeySetup: false, error: false });
+      return;
+    }
+    setServerRole((prev) => ({ ...prev, checked: false, error: false }));
+    let role = await fetchSessionRole(auth);
+    if (role.roleCheckError) {
+      role = await fetchSessionRole(auth);
+    }
+    setServerRole({
+      checked: true,
+      isAdmin: role.isAdmin,
+      isLibrarian: role.isLibrarian,
+      needsPasskeySetup: role.needsPasskeySetup,
+      error: Boolean(role.roleCheckError),
+    });
+  };
 
   useEffect(() => {
     setHasMounted(true);
@@ -2755,20 +2775,25 @@ export default function ProfilePage() {
   useEffect(() => {
     if (isUserLoading) return;
     if (!user || user.isAnonymous) {
-      setServerRole({ checked: true, isAdmin: false, isLibrarian: false, needsPasskeySetup: false });
+      setServerRole({ checked: true, isAdmin: false, isLibrarian: false, needsPasskeySetup: false, error: false });
       return;
     }
     let cancelled = false;
-    fetchSessionRole(auth).then((role) => {
+    (async () => {
+      let role = await fetchSessionRole(auth);
+      if (role.roleCheckError && !cancelled) {
+        role = await fetchSessionRole(auth);
+      }
       if (!cancelled) {
         setServerRole({
           checked: true,
           isAdmin: role.isAdmin,
           isLibrarian: role.isLibrarian,
           needsPasskeySetup: role.needsPasskeySetup,
+          error: Boolean(role.roleCheckError),
         });
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
@@ -2836,8 +2861,42 @@ export default function ProfilePage() {
       return null;
   }
 
-  // Robust Student vs Teacher Role Check:
+  // Fail-safe: never drop a non-student account into TeacherDashboard if role verification failed
   const isStudentMail = isStudentEmail(user.email);
+  if (serverRole.error && !isStudentMail && !user.isAnonymous) {
+      return (
+          <div className="p-4 md:p-6 max-w-7xl mx-auto flex items-center justify-center min-h-[75vh]">
+              <Card className="w-full max-w-md bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 text-center space-y-4 shadow-xl">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[#F59E0B]">
+                      <ShieldAlert className="w-7 h-7" />
+                  </div>
+                  <CardTitle className="text-xl font-black text-slate-900 dark:text-slate-50">
+                      تعذر التحقق من صلاحية الحساب
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      حدث خطأ مؤقت أثناء التحقق من دور الحساب مع الخادم. اضغط إعادة المحاولة للمتابعة بأمان إلى لوحتك الصحيحة.
+                  </CardDescription>
+                  <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                      <Button
+                          onClick={verifyServerRole}
+                          className="flex-1 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold"
+                      >
+                          إعادة التحقق الآن
+                      </Button>
+                      <Button
+                          variant="outline"
+                          onClick={() => router.replace('/login')}
+                          className="rounded-xl border-slate-200 dark:border-[#1E293B]"
+                      >
+                          تسجيل الدخول
+                      </Button>
+                  </div>
+              </Card>
+          </div>
+      );
+  }
+
+  // Robust Student vs Teacher Role Check:
   const isTeacherSession = typeof window !== 'undefined' && (
       localStorage.getItem('teacher_session') === 'true' ||
       localStorage.getItem('teacherId') === user.uid

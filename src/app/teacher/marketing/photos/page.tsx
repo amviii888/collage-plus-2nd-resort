@@ -145,17 +145,17 @@ export default function TeacherPhotosMarketingPage() {
               {t('Back to Dashboard')}
             </Link>
           </Button>
-          <Badge className="bg-amber-500/10 text-amber-400 border border-amber-500/30 px-3 py-1 font-mono tracking-wider font-bold">
-            <Sparkles className="w-3.5 h-3.5 mr-1.5 inline animate-pulse" />
+          <Badge className="bg-amber-500/10 text-[#F59E0B] border border-amber-500/30 px-3 py-1 font-mono tracking-wider font-bold">
+            <Sparkles className="w-3.5 h-3.5 me-1.5 inline" />
             COMING SOON
           </Badge>
         </div>
 
-        <Card className="glass-card border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.04] to-transparent p-6 md:p-10 text-center space-y-6 relative overflow-hidden">
-          <div className="absolute -right-20 -top-20 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -left-20 -bottom-20 w-60 h-60 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <Card className="border-[#1E293B] bg-[#0F172A] p-6 md:p-10 text-center space-y-6 relative overflow-hidden">
+          <div className="absolute -right-20 -top-20 w-60 h-60 bg-[#2563EB]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-20 -bottom-20 w-60 h-60 bg-[#D97706]/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
+          <div className="w-20 h-20 mx-auto rounded-3xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#3B82F6] shadow-lg shadow-[#2563EB]/10">
             <Camera className="w-10 h-10" />
           </div>
 
@@ -168,25 +168,25 @@ export default function TeacherPhotosMarketingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-emerald-500/10 text-emerald-400">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-start">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#2563EB]/15 text-[#3B82F6]">
                 <Award className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('Executive Headshots')}</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">{t('Ultra high-res retouched teacher portraits optimized for badges and portals.')}</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-indigo-500/10 text-indigo-400">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#2563EB]/15 text-[#3B82F6]">
                 <Palette className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('Custom Branding Kits')}</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">{t('Bespoke course banners, social headers, and flyer marketing collateral.')}</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-2">
-              <div className="p-2 w-fit rounded-lg bg-amber-500/10 text-amber-400">
+            <div className="p-4 rounded-xl border border-[#1E293B] bg-[#131C2E]/80 space-y-2">
+              <div className="p-2 w-fit rounded-lg bg-[#D97706]/15 text-[#F59E0B]">
                 <ImageIcon className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-foreground">{t('Classroom Action Shots')}</h3>
@@ -195,14 +195,14 @@ export default function TeacherPhotosMarketingPage() {
           </div>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button asChild className="h-11 px-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button asChild className="h-11 px-6 font-bold bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
               <Link href="/profile">
                 {t('Return to Dashboard')}
               </Link>
             </Button>
-            <Button asChild variant="outline" className="h-11 px-6 font-bold border-zinc-700 bg-background/50 hover:bg-accent">
+            <Button asChild variant="outline" className="h-11 px-6 font-bold border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B]">
               <a href="https://wa.me/201201921424?text=Hi!%20I%20am%20interested%20in%20early%20access%20to%20the%20Photo%20and%20Branding%20packages." target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4 text-emerald-500" />
+                <ExternalLink className="me-2 h-4 w-4 text-[#3B82F6]" />
                 {t('Inquire on WhatsApp')}
               </a>
             </Button>
@@ -256,7 +256,7 @@ export default function TeacherPhotosMarketingPage() {
                     <div className="text-left md:text-right min-w-[120px]">
                       {photoConfig.showPrices ? (
                         <>
-                          <span className="text-3xl font-black text-primary">£{pkg.price}</span>
+                          <span className="text-3xl font-black text-[#3B82F6] tabular-nums">£{pkg.price}</span>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">{t('One-time fee')}</p>
                         </>
                       ) : (
@@ -298,7 +298,7 @@ export default function TeacherPhotosMarketingPage() {
               <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 text-center space-y-2">
                 <p className="text-xs font-black uppercase text-primary tracking-widest">{t('Hourly Shooting Rate')}</p>
                 {photoConfig.showPrices ? (
-                  <h3 className="text-4xl font-black text-foreground">£{photoConfig.pricePerHour}<span className="text-sm font-normal text-muted-foreground">/ hr</span></h3>
+                  <h3 className="text-4xl font-black text-foreground tabular-nums">£{photoConfig.pricePerHour}<span className="text-sm font-normal text-muted-foreground">/ hr</span></h3>
                 ) : (
                   <h3 className="text-lg font-bold text-foreground">{t('Custom Rates')}</h3>
                 )}
@@ -332,17 +332,17 @@ export default function TeacherPhotosMarketingPage() {
 
           {/* Active Campaign Alerts */}
           {photoConfig.offers && photoConfig.offers.length > 0 && (
-            <Card className="glass-card border-emerald-500/15 bg-emerald-500/[0.02]">
+            <Card className="border-[#D97706]/30 bg-[#0F172A]">
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-500 flex items-center gap-1.5">
+                <CardTitle className="text-sm font-black uppercase tracking-widest text-[#F59E0B] flex items-center gap-1.5">
                   <CheckCircle className="w-4 h-4" />
                   {t('Ongoing Campaigns')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-3">
                 {photoConfig.offers.map((offer: string, idx: number) => (
-                  <div key={idx} className="flex gap-2 items-start bg-emerald-500/5 p-2.5 rounded-lg border border-emerald-500/10">
-                    <span className="font-bold text-emerald-500">🎁</span>
+                  <div key={idx} className="flex gap-2 items-start bg-[#131C2E] p-2.5 rounded-lg border border-[#1E293B]">
+                    <span className="font-bold text-[#F59E0B]">🎁</span>
                     <p className="leading-relaxed font-medium">{offer}</p>
                   </div>
                 ))}

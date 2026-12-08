@@ -526,13 +526,13 @@ export default function LibrarianPortalPage() {
   if (isUserLoading) {
     return (
       <div 
-        className="min-h-screen bg-[#07090e] text-slate-100 flex items-center justify-center p-4"
+        className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center p-4"
         dir="rtl"
         style={{ fontFamily: "'Cairo', sans-serif" }}
       >
         <div className="text-center space-y-4">
-          <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-zinc-400">جاري التحقق من صلاحيات أمين المكتبة...</p>
+          <div className="w-10 h-10 border-4 border-[#3B82F6] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-slate-400">جاري التحقق من صلاحيات أمين المكتبة...</p>
         </div>
       </div>
     );
@@ -545,21 +545,21 @@ export default function LibrarianPortalPage() {
     }
     return (
       <div 
-        className="min-h-screen bg-[#07090e] text-slate-100 flex items-center justify-center p-4"
+        className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center p-4"
         dir="rtl"
         style={{ fontFamily: "'Cairo', sans-serif" }}
       >
-        <Card className="w-full max-w-md bg-[#0c101c] border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden text-center space-y-4">
+        <Card className="w-full max-w-md bg-[#0F172A] border-[#1E293B] rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden text-center space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-red-600/10 border border-red-500/30 text-red-400 mx-auto flex items-center justify-center">
             <Lock className="w-8 h-8" />
           </div>
           <h1 className="text-xl font-black text-white">منطقة إدارية محمية</h1>
-          <p className="text-xs text-zinc-400 leading-relaxed">
+          <p className="text-xs text-slate-400 leading-relaxed">
             يجب تسجيل الدخول من صفحة الدخول الرسمية باستخدام حساب أمين المكتبة المعتمد.
           </p>
           <Button
             onClick={() => { window.location.href = '/login'; }}
-            className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
+            className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs"
           >
             الانتقال لصفحة تسجيل الدخول الرسمية
           </Button>
@@ -571,24 +571,24 @@ export default function LibrarianPortalPage() {
   // Authorized Librarian Dashboard
   return (
     <div 
-      className="min-h-screen bg-slate-100 dark:bg-[#07090e] text-slate-900 dark:text-slate-100 pb-24 selection:bg-blue-600 transition-colors duration-200"
+      className="min-h-screen bg-slate-100 dark:bg-[#090D16] text-slate-900 dark:text-slate-100 pb-24 selection:bg-[#2563EB] transition-colors duration-200"
       dir="rtl"
       style={{ fontFamily: "'Cairo', sans-serif" }}
     >
       {/* Top Navbar */}
-      <header className="border-b border-slate-300 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-950/85 backdrop-blur-xl sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xs">
+      <header className="border-b border-slate-300 dark:border-[#1E293B] bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-xl sticky top-0 z-30 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25">
+          <div className="p-2.5 rounded-2xl bg-[#2563EB] text-white shadow-lg shadow-blue-600/25">
             <Library className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-base sm:text-lg font-black text-slate-950 dark:text-white flex items-center gap-2">
               <span>لوحة أمين المكتبة (Librarian Portal)</span>
-              <Badge className="text-[10px] bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/40 font-bold">
-                Librarian Access
-              </Badge>
+              <span className="text-[10px] text-[#F59E0B] font-bold">
+                · Librarian Access
+              </span>
             </h1>
-            <p className="text-[11px] text-slate-600 dark:text-zinc-400 font-medium">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
               إدارة الكتب والمراجع الرقمية ومراجعة طلبات وصول الطلاب
             </p>
           </div>
@@ -599,17 +599,17 @@ export default function LibrarianPortalPage() {
             size="sm" 
             variant="outline"
             onClick={() => setTheme(isDark ? 'light' : 'dark')}
-            className="h-9 px-3 rounded-xl border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-900 dark:text-zinc-200 text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer"
+            className="h-9 px-3 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-900 dark:text-slate-200 text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer"
             title="تبديل المظهر النهاري / الليلي"
           >
             {isDark ? (
               <>
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-4 h-4 text-[#F59E0B]" />
                 <span className="hidden sm:inline font-bold">الوضع النهاري</span>
               </>
             ) : (
               <>
-                <Moon className="w-4 h-4 text-blue-600" />
+                <Moon className="w-4 h-4 text-[#2563EB]" />
                 <span className="hidden sm:inline font-bold">الوضع الليلي</span>
               </>
             )}
@@ -619,9 +619,9 @@ export default function LibrarianPortalPage() {
             <Button 
               size="sm" 
               variant="outline"
-              className="h-9 px-3 rounded-xl border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white text-xs font-bold flex items-center gap-1.5"
+              className="h-9 px-3 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white text-xs font-bold flex items-center gap-1.5"
             >
-              <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <Eye className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span>معاينة المكتبة</span>
             </Button>
           </Link>
@@ -641,12 +641,12 @@ export default function LibrarianPortalPage() {
       {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
         {/* Quick Action & Status Banner */}
-        <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-emerald-600/10 dark:from-blue-900/20 dark:via-indigo-900/20 dark:to-emerald-900/20 border border-slate-300 dark:border-zinc-800 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+        <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B] flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="space-y-1 text-right w-full md:w-auto">
             <h2 className="text-lg sm:text-xl font-black text-slate-950 dark:text-white">
               مركز رفع الكتب والمذكرات وإدارة طلبات وصول الطلاب
             </h2>
-            <p className="text-xs text-slate-700 dark:text-zinc-300 font-medium">
+            <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
               ارفع صفحات متعددة مصورة أو ملف PDF كامل وحدد السعر وتصريح التحميل أو المعاينة المحمية فقط.
             </p>
           </div>
@@ -654,7 +654,7 @@ export default function LibrarianPortalPage() {
           <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
             <Button
               onClick={handleOpenCreateBook}
-              className="flex-1 md:flex-none h-11 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer"
+              className="flex-1 md:flex-none h-11 px-5 rounded-2xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer"
             >
               <UploadCloud className="w-5 h-5" />
               <span>رفع كتاب جديد / صفحات متعددة</span>
@@ -663,7 +663,7 @@ export default function LibrarianPortalPage() {
             {pendingRequests.length > 0 && (
               <Button
                 onClick={() => setActiveTab('requests')}
-                className="h-11 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-black font-black text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer animate-pulse"
+                className="h-11 px-4 rounded-2xl bg-[#D97706] hover:bg-amber-700 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer tabular-nums"
               >
                 <Clock className="w-4 h-4" />
                 <span>مراجعة {pendingRequests.length} طلب معلق</span>
@@ -674,13 +674,13 @@ export default function LibrarianPortalPage() {
 
         {/* Navigation Tabs */}
         <div className="flex items-center justify-between gap-3 overflow-x-auto pb-4 scrollbar-none">
-          <div className="flex items-center gap-2 bg-slate-200/90 dark:bg-zinc-900/90 p-1.5 rounded-2xl border border-slate-300 dark:border-zinc-800/80">
+          <div className="flex items-center gap-2 bg-slate-200/90 dark:bg-[#131C2E] p-1.5 rounded-2xl border border-slate-300 dark:border-[#1E293B]">
             <button
               onClick={() => setActiveTab('books')}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer tabular-nums ${
                 activeTab === 'books'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-800 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <BookOpen className="w-4 h-4" />
@@ -691,14 +691,14 @@ export default function LibrarianPortalPage() {
               onClick={() => setActiveTab('requests')}
               className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer relative ${
                 activeTab === 'requests'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-800 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Clock className="w-4 h-4" />
               <span>طلبات الطلاب</span>
               {pendingRequests.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-black font-extrabold text-[10px]">
+                <span className="px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-black font-extrabold text-[10px] tabular-nums">
                   {pendingRequests.length}
                 </span>
               )}
@@ -706,10 +706,10 @@ export default function LibrarianPortalPage() {
 
             <button
               onClick={() => setActiveTab('subscribers')}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer tabular-nums ${
                 activeTab === 'subscribers'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-800 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Users className="w-4 h-4" />
@@ -720,8 +720,8 @@ export default function LibrarianPortalPage() {
               onClick={() => setActiveTab('settings')}
               className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-800 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <KeyRound className="w-4 h-4" />
@@ -732,7 +732,7 @@ export default function LibrarianPortalPage() {
           {activeTab === 'books' && (
             <Button
               onClick={handleOpenCreateBook}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/20 shrink-0"
+              className="h-10 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-blue-600/20 shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>إضافة كتاب جديد</span>
@@ -747,12 +747,12 @@ export default function LibrarianPortalPage() {
               {books?.map((book) => (
                 <Card 
                   key={book.id}
-                  className="bg-white dark:bg-[#0c101c] border-slate-300/80 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-md flex flex-col justify-between"
+                  className="bg-white dark:bg-[#0F172A] border-slate-300/80 dark:border-[#1E293B] rounded-3xl overflow-hidden shadow-md flex flex-col justify-between"
                 >
                   <div className="p-4 space-y-3">
                     {/* Cover Preview Thumbnail */}
                     {book.coverUrl && (
-                      <div className="w-full h-36 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 mb-2">
+                      <div className="w-full h-36 rounded-2xl overflow-hidden border border-slate-200 dark:border-[#1E293B] bg-slate-100 dark:bg-[#090D16] mb-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover" />
                       </div>
@@ -760,51 +760,51 @@ export default function LibrarianPortalPage() {
 
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <Badge variant="outline" className="text-[10px] bg-blue-500/15 text-blue-800 dark:text-blue-300 border-blue-500/30 font-bold">
+                        <span className="text-[10px] text-[#3B82F6] font-bold">
                           {book.category || 'عام'}
-                        </Badge>
+                        </span>
                         <h3 className="font-black text-sm text-slate-950 dark:text-white line-clamp-1">{book.title}</h3>
-                        <p className="text-xs text-slate-700 dark:text-zinc-300 font-bold">المؤلف: {book.author || 'المعتمد'}</p>
+                        <p className="text-xs text-slate-700 dark:text-slate-300 font-bold">المؤلف: {book.author || 'المعتمد'}</p>
                       </div>
-                      <div className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-600/30 text-emerald-800 dark:text-emerald-300 font-black text-xs shrink-0">
+                      <div className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-[#F59E0B] font-black text-xs shrink-0 tabular-nums">
                         {book.price > 0 ? `${book.price} EGP` : 'مجاني'}
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-800 dark:text-zinc-200 line-clamp-2 leading-relaxed font-medium">
+                    <p className="text-xs text-slate-800 dark:text-slate-300 line-clamp-2 leading-relaxed font-medium">
                       {book.description || 'لا يوجد وصف مضاف لهذا الكتاب.'}
                     </p>
 
-                    <div className="text-xs text-slate-700 dark:text-zinc-300 flex flex-wrap items-center gap-2 font-bold">
-                      <span>{book.pageCount ? `${book.pageCount} صفحة` : 'غير محدد'}</span>
-                      <span>•</span>
-                      <span className={book.pdfUrl ? 'text-emerald-700 dark:text-emerald-400 font-black' : 'text-amber-700 dark:text-amber-400 font-black'}>
+                    <div className="text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-2 font-bold">
+                      <span className="tabular-nums">{book.pageCount ? `${book.pageCount} صفحة` : 'غير محدد'}</span>
+                      <span>·</span>
+                      <span className={book.pdfUrl ? 'text-[#2563EB] dark:text-[#3B82F6] font-black' : 'text-[#D97706] dark:text-[#F59E0B] font-black'}>
                         {book.pdfUrl ? '✓ PDF متاح' : '⚠️ بدون PDF'}
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       {book.allowDownload ? (
-                        <span className="text-blue-700 dark:text-blue-400 font-black flex items-center gap-0.5">
+                        <span className="text-blue-700 dark:text-[#3B82F6] font-black flex items-center gap-0.5">
                           <Download className="w-3 h-3 inline" /> متاح للتحميل
                         </span>
                       ) : (
-                        <span className="text-amber-700 dark:text-amber-400 font-black flex items-center gap-0.5">
+                        <span className="text-amber-700 dark:text-[#F59E0B] font-black flex items-center gap-0.5">
                           <EyeOff className="w-3 h-3 inline" /> معاينة فقط (محمي)
                         </span>
                       )}
                       {book.pages && book.pages.length > 0 && (
-                        <span className="text-purple-700 dark:text-purple-400 font-black">
-                          • {book.pages.length} ص مصورة
+                        <span className="text-[#3B82F6] font-black tabular-nums">
+                          · {book.pages.length} ص مصورة
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="p-3 bg-slate-50 dark:bg-zinc-950/80 border-t border-slate-200 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                  <div className="p-3 bg-slate-50 dark:bg-[#131C2E] border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2">
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => handleOpenEditBook(book)}
-                      className="flex-1 h-8 rounded-xl border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white text-xs font-black flex items-center justify-center gap-1.5"
+                      className="flex-1 h-8 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white text-xs font-black flex items-center justify-center gap-1.5"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>تعديل</span>
@@ -825,15 +825,15 @@ export default function LibrarianPortalPage() {
             </div>
 
             {(!books || books.length === 0) && (
-              <div className="text-center py-20 rounded-3xl border border-dashed border-zinc-800 p-8 space-y-4">
-                <BookOpen className="w-12 h-12 text-zinc-600 mx-auto" />
-                <h3 className="text-base font-bold text-zinc-300">لا توجد كتب مضافة بعد في المكتبة</h3>
-                <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+              <div className="text-center py-20 rounded-3xl border border-dashed border-[#1E293B] bg-[#0F172A] p-8 space-y-4">
+                <BookOpen className="w-12 h-12 text-slate-600 mx-auto" />
+                <h3 className="text-base font-bold text-slate-300">لا توجد كتب مضافة بعد في المكتبة</h3>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   ابدأ بإضافة أول كتاب دراسي أو مرجع إلى المكتبة لإتاحته للطلاب.
                 </p>
                 <Button 
                   onClick={handleOpenCreateBook}
-                  className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                  className="rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold"
                 >
                   إضافة كتاب الآن
                 </Button>
@@ -846,42 +846,42 @@ export default function LibrarianPortalPage() {
         {activeTab === 'requests' && (
           <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-slate-900 dark:text-zinc-200">
+              <h2 className="text-sm font-black text-slate-900 dark:text-slate-200">
                 طلبات الكتب المعلقة للمراجعة ({pendingRequests.length})
               </h2>
             </div>
 
             {pendingRequests.length === 0 ? (
-              <div className="text-center py-16 rounded-3xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950/40 p-8 space-y-2">
-                <CheckCircle className="w-10 h-10 text-emerald-600 dark:text-emerald-500 mx-auto" />
-                <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">لا توجد طلبات جديدة معلقة</h3>
-                <p className="text-xs text-slate-600 dark:text-zinc-500">تمت مراجعة والرد على كافة طلبات وصول الكتب.</p>
+              <div className="text-center py-16 rounded-3xl border border-dashed border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] p-8 space-y-2">
+                <CheckCircle className="w-10 h-10 text-[#3B82F6] mx-auto" />
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-300">لا توجد طلبات جديدة معلقة</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-500">تمت مراجعة والرد على كافة طلبات وصول الكتب.</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {pendingRequests.map((req) => (
                   <Card 
                     key={req.id} 
-                    className="bg-white dark:bg-[#0c101c] border-slate-300 dark:border-zinc-800 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm"
+                    className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm"
                   >
                     <div className="space-y-1.5 text-right">
                       <div className="flex items-center gap-2">
                         <span className="font-black text-sm text-slate-950 dark:text-white">{req.studentName}</span>
-                        <Badge variant="outline" className="text-[10px] font-mono border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 font-bold">
-                          {req.studentBarcode || 'بدون كود'}
-                        </Badge>
+                        <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 font-bold">
+                          · {req.studentBarcode || 'بدون كود'}
+                        </span>
                       </div>
 
-                      <div className="text-xs text-slate-800 dark:text-zinc-200 flex flex-wrap items-center gap-3 font-bold">
-                        <span className="text-blue-700 dark:text-blue-400 font-black">كتاب: {req.bookTitle}</span>
-                        <span>•</span>
-                        <span className="text-emerald-700 dark:text-emerald-400 font-black">{req.bookPrice} EGP</span>
-                        <span>•</span>
-                        <span className="font-mono text-slate-900 dark:text-zinc-100 font-black">{req.studentPhone}</span>
+                      <div className="text-xs text-slate-800 dark:text-slate-200 flex flex-wrap items-center gap-3 font-bold">
+                        <span className="text-blue-700 dark:text-[#3B82F6] font-black">كتاب: {req.bookTitle}</span>
+                        <span>·</span>
+                        <span className="text-amber-700 dark:text-[#F59E0B] font-black tabular-nums">{req.bookPrice} EGP</span>
+                        <span>·</span>
+                        <span className="font-mono text-slate-900 dark:text-slate-100 font-black tabular-nums">{req.studentPhone}</span>
                       </div>
 
                       {req.note && (
-                        <p className="text-xs text-slate-800 dark:text-zinc-200 bg-slate-100 dark:bg-zinc-900/90 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 font-medium">
+                        <p className="text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-[#131C2E] p-2.5 rounded-xl border border-slate-200 dark:border-[#1E293B] font-medium">
                           ملاحظة الطالب: {req.note}
                         </p>
                       )}
@@ -891,7 +891,7 @@ export default function LibrarianPortalPage() {
                       <Button
                         size="sm"
                         onClick={() => handleGrantRequest(req)}
-                        className="flex-1 sm:flex-none h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/20 cursor-pointer"
+                        className="flex-1 sm:flex-none h-9 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
                       >
                         <CheckCircle className="w-4 h-4" />
                         <span>قبول ومنح الوصول</span>
@@ -901,7 +901,7 @@ export default function LibrarianPortalPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleRejectRequest(req)}
-                        className="h-9 px-3 rounded-xl border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 text-xs font-bold cursor-pointer"
+                        className="h-9 px-3 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-slate-800 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 text-xs font-bold cursor-pointer"
                       >
                         رفض
                       </Button>
@@ -916,26 +916,26 @@ export default function LibrarianPortalPage() {
         {/* TAB: SUBSCRIBERS / ACTIVE READERS */}
         {activeTab === 'subscribers' && (
           <div className="space-y-4 pt-2">
-            <h2 className="text-sm font-black text-slate-900 dark:text-zinc-200">
+            <h2 className="text-sm font-black text-slate-900 dark:text-slate-200">
               سجل الاشتراكات المفعلة للكتب ({resolvedRequests.length})
             </h2>
 
             {resolvedRequests.length === 0 ? (
-              <div className="text-center py-16 rounded-3xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950/40 p-8 space-y-2">
-                <Users className="w-10 h-10 text-slate-400 dark:text-zinc-600 mx-auto" />
-                <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-300">لا يوجد طلاب نشطون بعد</h3>
-                <p className="text-xs text-slate-600 dark:text-zinc-500">عند قبول طلبات الطلاب ستظهر تفاصيلهم وتاريخ تفعيل الكتب هنا.</p>
+              <div className="text-center py-16 rounded-3xl border border-dashed border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] p-8 space-y-2">
+                <Users className="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto" />
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-300">لا يوجد طلاب نشطون بعد</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-500">عند قبول طلبات الطلاب ستظهر تفاصيلهم وتاريخ تفعيل الكتب هنا.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {resolvedRequests.map((req) => (
-                  <Card key={req.id} className="bg-white dark:bg-[#0b0e17] border-slate-300/80 dark:border-zinc-800 p-4 rounded-2xl flex items-center justify-between shadow-sm">
+                  <Card key={req.id} className="bg-white dark:bg-[#0F172A] border-slate-300/80 dark:border-[#1E293B] p-4 rounded-2xl flex items-center justify-between shadow-sm">
                     <div className="space-y-1 text-right">
                       <div className="font-extrabold text-sm text-slate-950 dark:text-white">{req.studentName}</div>
-                      <div className="text-xs text-blue-700 dark:text-blue-400 font-bold">{req.bookTitle}</div>
-                      <div className="text-[11px] font-mono text-slate-600 dark:text-zinc-400">{req.studentPhone} • {req.studentBarcode}</div>
+                      <div className="text-xs text-blue-700 dark:text-[#3B82F6] font-bold">{req.bookTitle}</div>
+                      <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">{req.studentPhone} · {req.studentBarcode}</div>
                     </div>
-                    <Badge className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/30 text-[11px] font-bold">
+                    <Badge className="bg-blue-500/15 text-blue-800 dark:text-[#3B82F6] border-blue-500/30 text-[11px] font-bold">
                       مفعل وقيد القراءة
                     </Badge>
                   </Card>
@@ -948,24 +948,24 @@ export default function LibrarianPortalPage() {
         {/* TAB 4: LIBRARY SECURITY & ACCESS CODE SETTINGS */}
         {activeTab === 'settings' && (
           <div className="space-y-6 pt-2">
-            <Card className="bg-white dark:bg-[#0c101c] border-slate-300 dark:border-zinc-800 p-6 sm:p-8 rounded-3xl shadow-sm text-right space-y-6">
-              <div className="border-b border-slate-200 dark:border-zinc-800 pb-4">
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-6 sm:p-8 rounded-3xl shadow-sm text-right space-y-6">
+              <div className="border-b border-slate-200 dark:border-[#1E293B] pb-4">
                 <h3 className="text-lg font-black text-slate-950 dark:text-white flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <KeyRound className="w-5 h-5 text-[#F59E0B]" />
                   <span>رمز الدخول العام وإعدادات قفل المكتبة (Library Access Code)</span>
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                   المكتبة مغلقة برمز دخول؛ لن يتمكن أي طالب من الدخول وتصفح الكتب إلا بعد إدخال الرمز السري الذي تحدده هنا (مثل library123).
                 </p>
               </div>
 
               {/* Lock Toggle */}
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <span className="text-sm font-black text-emerald-950 dark:text-emerald-300">
+                  <span className="text-sm font-black text-amber-950 dark:text-amber-300">
                     تفعيل قفل المكتبة برمز الدخول (Lock Library with Code)
                   </span>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     عند التفعيل، تظهر شاشة قفل مشفرة وتطلب من الطالب الرمز قبل إظهار محتويات المكتبة.
                   </p>
                 </div>
@@ -977,7 +977,7 @@ export default function LibrarianPortalPage() {
 
               {/* Access Code Input */}
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   رمز الدخول السري للمكتبة (Universal Access Code) *
                 </Label>
                 <div className="flex gap-2">
@@ -985,7 +985,7 @@ export default function LibrarianPortalPage() {
                     value={libraryAccessCode}
                     onChange={(e) => setLibraryAccessCode(e.target.value)}
                     placeholder="library123"
-                    className="h-11 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-sm font-mono tracking-widest text-left rounded-xl flex-1 font-bold"
+                    className="h-11 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-sm font-mono tracking-widest text-left rounded-xl flex-1 font-bold"
                   />
                   <Button
                     type="button"
@@ -994,20 +994,20 @@ export default function LibrarianPortalPage() {
                       navigator.clipboard.writeText(libraryAccessCode);
                       toast({ title: '📋 تم نسخ كود المكتبة إلى الحافظة' });
                     }}
-                    className="h-11 px-4 rounded-xl border-slate-300 dark:border-zinc-800 text-xs font-bold flex items-center gap-1.5"
+                    className="h-11 px-4 rounded-xl border-slate-300 dark:border-[#1E293B] text-xs font-bold flex items-center gap-1.5"
                   >
                     <Copy className="w-4 h-4" />
                     <span>نسخ</span>
                   </Button>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-500">
-                  الرمز الافتراضي هو <code className="font-mono text-emerald-600 font-bold">library123</code>. يمكنك تغييره في أي وقت، وسيتحدث فوراً لجميع الطلاب.
+                <p className="text-[11px] text-slate-500 dark:text-slate-500">
+                  الرمز الافتراضي هو <code className="font-mono text-[#3B82F6] font-bold">library123</code>. يمكنك تغييره في أي وقت، وسيتحدث فوراً لجميع الطلاب.
                 </p>
               </div>
 
               {/* Library Icon Path */}
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   أيقونة المكتبة في الشريط العلوي (Custom Library Icon Path / Route)
                 </Label>
                 <div className="flex gap-2">
@@ -1015,9 +1015,9 @@ export default function LibrarianPortalPage() {
                     value={libraryIconPath}
                     onChange={(e) => setLibraryIconPath(e.target.value)}
                     placeholder="/icons/library.png أو رابط صورة سحابي"
-                    className="h-11 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
+                    className="h-11 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
                   />
-                  <label className="h-11 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                  <label className="h-11 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
                     <UploadCloud className="w-4 h-4" />
                     <span>رفع أيقونة</span>
                     <input
@@ -1039,14 +1039,14 @@ export default function LibrarianPortalPage() {
                   </label>
                 </div>
                 {libraryIconPath && (
-                  <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                  <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B]">
                     <img 
                       src={normalizeImagePath(libraryIconPath)} 
                       alt="Library Icon" 
                       className="w-8 h-8 object-contain rounded-lg"
                       onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
                     />
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
+                    <span className="text-xs text-[#3B82F6] font-bold">
                       معاينة الأيقونة في الهيدر: ستظهر بجوار الأساتذة في الشريط العلوي
                     </span>
                   </div>
@@ -1054,11 +1054,11 @@ export default function LibrarianPortalPage() {
               </div>
 
               {/* Save Button */}
-              <div className="pt-4 border-t border-slate-200 dark:border-zinc-800 flex justify-end">
+              <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B] flex justify-end">
                 <Button
                   onClick={handleSaveLibrarySettings}
                   disabled={isSavingSettings}
-                  className="h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-emerald-600/20 cursor-pointer"
+                  className="h-11 px-6 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-blue-600/20 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{isSavingSettings ? 'جارٍ الحفظ...' : 'حفظ إعدادات أمان المكتبة'}</span>
@@ -1071,7 +1071,7 @@ export default function LibrarianPortalPage() {
 
       {/* CREATE / EDIT BOOK MODAL */}
       <Dialog open={isBookModalOpen} onOpenChange={setIsBookModalOpen}>
-        <DialogContent className="max-w-lg bg-white dark:bg-[#0c101c] border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white rounded-3xl p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white rounded-3xl p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="text-right space-y-1">
             <DialogTitle className="text-lg font-black text-slate-950 dark:text-white">
               {editingBook ? 'تعديل بيانات الكتاب' : 'إضافة كتاب جديد للمكتبة'}
@@ -1080,76 +1080,76 @@ export default function LibrarianPortalPage() {
 
           <form onSubmit={handleSaveBook} className="space-y-4 pt-2">
             <div className="space-y-1.5 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">عنوان الكتاب *</Label>
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">عنوان الكتاب *</Label>
               <Input
                 value={bookTitle}
                 onChange={(e) => setBookTitle(e.target.value)}
                 placeholder="مثال: أطلس الكيمياء الحيوية السريرية"
                 required
-                className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs rounded-xl font-bold"
+                className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5 text-right">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">المؤلف / الدكتور</Label>
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">المؤلف / الدكتور</Label>
                 <Input
                   value={bookAuthor}
                   onChange={(e) => setBookAuthor(e.target.value)}
                   placeholder="د. محمود الفقي"
-                  className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs rounded-xl font-bold"
+                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold"
                 />
               </div>
 
               <div className="space-y-1.5 text-right">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">التصنيف / المادة</Label>
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">التصنيف / المادة</Label>
                 <Input
                   value={bookCategory}
                   onChange={(e) => setBookCategory(e.target.value)}
                   placeholder="الطب البشري"
-                  className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs rounded-xl font-bold"
+                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5 text-right">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">السعر بالجنيه (EGP)</Label>
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">السعر بالجنيه (EGP)</Label>
                 <Input
                   type="number"
                   value={bookPrice}
                   onChange={(e) => setBookPrice(e.target.value)}
                   placeholder="150"
-                  className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs font-mono rounded-xl font-bold"
+                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono rounded-xl font-bold tabular-nums"
                 />
               </div>
 
               <div className="space-y-1.5 text-right">
-                <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">عدد الصفحات</Label>
+                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">عدد الصفحات</Label>
                 <Input
                   type="number"
                   value={bookPages}
                   onChange={(e) => setBookPages(e.target.value)}
                   placeholder="240"
-                  className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs font-mono rounded-xl font-bold"
+                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono rounded-xl font-bold tabular-nums"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">وصف الكتاب والمحتوى</Label>
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">وصف الكتاب والمحتوى</Label>
               <Textarea
                 value={bookDescription}
                 onChange={(e) => setBookDescription(e.target.value)}
                 placeholder="شرح مبسط ومصور لجميع أجزاء المنهج..."
                 rows={3}
-                className="bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs rounded-xl resize-none font-normal"
+                className="bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl resize-none font-normal"
               />
             </div>
 
             {/* Download vs Protected Preview Setting */}
             <div className="space-y-2 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
                 نوع إتاحة الكتاب للطلاب (صلاحية التحميل)
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1158,15 +1158,15 @@ export default function LibrarianPortalPage() {
                   onClick={() => setAllowDownload(false)}
                   className={`p-3 rounded-2xl border text-right transition-all flex flex-col gap-1 cursor-pointer ${
                     !allowDownload
-                      ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 ring-2 ring-emerald-500/20'
-                      : 'border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-400'
+                      ? 'border-[#F59E0B] bg-amber-50/60 dark:bg-amber-500/10 text-amber-900 dark:text-amber-300 ring-2 ring-amber-500/20'
+                      : 'border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#090D16] text-slate-700 dark:text-slate-400'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold text-xs">
-                    <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Lock className="w-3.5 h-3.5 text-[#F59E0B]" />
                     <span>للمعاينة والقراءة المحمية فقط (افتراضي)</span>
                   </div>
-                  <p className="text-[10px] text-slate-600 dark:text-zinc-400 leading-relaxed font-normal">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                     الكتاب محمي من التحميل والنسخ؛ يُسمح للطلاب فقط بقراءته داخل عارض المكتبة المشفر.
                   </p>
                 </button>
@@ -1176,15 +1176,15 @@ export default function LibrarianPortalPage() {
                   onClick={() => setAllowDownload(true)}
                   className={`p-3 rounded-2xl border text-right transition-all flex flex-col gap-1 cursor-pointer ${
                     allowDownload
-                      ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/30 text-blue-900 dark:text-blue-300 ring-2 ring-blue-500/20'
-                      : 'border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-400'
+                      ? 'border-[#3B82F6] bg-blue-50/60 dark:bg-blue-500/10 text-blue-900 dark:text-blue-300 ring-2 ring-blue-500/20'
+                      : 'border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#090D16] text-slate-700 dark:text-slate-400'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold text-xs">
-                    <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Download className="w-3.5 h-3.5 text-[#3B82F6]" />
                     <span>متاح للتحميل كملف PDF</span>
                   </div>
-                  <p className="text-[10px] text-slate-600 dark:text-zinc-400 leading-relaxed font-normal">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                     يُسمح للطالب بعد تفعيل الكتاب بتحميل نسخة PDF مباشرة على جهازه أو هاتفه.
                   </p>
                 </button>
@@ -1193,14 +1193,14 @@ export default function LibrarianPortalPage() {
 
             {/* Cover image upload */}
             <div className="space-y-2 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">صورة غلاف الكتاب</Label>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-zinc-800">
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">صورة غلاف الكتاب</Label>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B]">
                 <div className="flex items-center gap-2">
                   {bookCoverUrl ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={bookCoverUrl} alt="Cover" className="w-9 h-9 object-cover rounded-lg shadow-xs" />
-                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">تم تعيين صورة الغلاف بنجاح</span>
+                      <span className="text-xs text-[#3B82F6] font-bold">تم تعيين صورة الغلاف بنجاح</span>
                     </>
                   ) : (
                     <span className="text-xs text-slate-500">لم يتم اختيار غلاف بعد</span>
@@ -1216,7 +1216,7 @@ export default function LibrarianPortalPage() {
                       إزالة
                     </button>
                   )}
-                  <label className="h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                  <label className="h-9 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
                     <UploadCloud className="w-4 h-4" />
                     <span>{bookCoverUrl ? 'تغيير الغلاف' : 'رفع غلاف'}</span>
                     <input
@@ -1232,15 +1232,15 @@ export default function LibrarianPortalPage() {
 
             {/* PDF document URL and file upload */}
             <div className="space-y-2 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-zinc-200">ملف الكتاب PDF الكامل (رابط أو رفع من جهازك)</Label>
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">ملف الكتاب PDF الكامل (رابط أو رفع من جهازك)</Label>
               <div className="flex gap-2">
                 <Input
                   value={bookPdfUrl}
                   onChange={(e) => setBookPdfUrl(e.target.value)}
                   placeholder="https://... رابط ملف PDF أو ارفع من جهازك"
-                  className="h-10 bg-slate-50 dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
+                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
                 />
-                <label className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                <label className="h-10 px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
                   <UploadCloud className="w-4 h-4" />
                   <span>رفع PDF</span>
                   <input
@@ -1254,18 +1254,18 @@ export default function LibrarianPortalPage() {
             </div>
 
             {/* Multiple Pages Image Uploader */}
-            <div className="space-y-2 text-right p-3.5 rounded-2xl bg-slate-100 dark:bg-zinc-900/60 border border-slate-300 dark:border-zinc-800">
+            <div className="space-y-2 text-right p-3.5 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <Layers className="w-4 h-4 text-[#F59E0B]" />
                     <span>رفع صفحات الكتاب مصورة (اختيار عدة صفحات)</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                     يمكنك تحديد عدة صور لصفحات الكتاب في وقت واحد لرفعها معاً وحفظها داخل الكتاب.
                   </p>
                 </div>
-                <label className="h-9 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                <label className="h-9 px-3 rounded-xl bg-[#D97706] hover:bg-amber-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
                   <Plus className="w-3.5 h-3.5" />
                   <span>اختيار صفحات</span>
                   <input
@@ -1280,7 +1280,7 @@ export default function LibrarianPortalPage() {
 
               {bookPagesList.length > 0 && (
                 <div className="pt-2 space-y-2">
-                  <div className="text-[11px] font-bold text-purple-700 dark:text-purple-400 flex items-center justify-between">
+                  <div className="text-[11px] font-bold text-[#F59E0B] flex items-center justify-between">
                     <span>الصفحات المرفوعة ({bookPagesList.length} صفحة):</span>
                     <button
                       type="button"
@@ -1290,12 +1290,12 @@ export default function LibrarianPortalPage() {
                       مسح الكل
                     </button>
                   </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1 bg-white dark:bg-[#090D16] rounded-xl border border-slate-200 dark:border-[#1E293B]">
                     {bookPagesList.map((url, idx) => (
-                      <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-100">
+                      <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 dark:border-[#1E293B] bg-slate-100 dark:bg-[#0F172A]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={url} alt={`Page ${idx + 1}`} className="w-full h-full object-cover" />
-                        <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[9px] text-center font-mono py-0.5">
+                        <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[9px] text-center font-mono py-0.5 tabular-nums">
                           {idx + 1}
                         </span>
                         <button
@@ -1313,14 +1313,14 @@ export default function LibrarianPortalPage() {
             </div>
 
             {/* Units & Collections System (نظام الوحدات والمجموعات للكتاب) */}
-            <div className="space-y-3 text-right p-4 rounded-2xl bg-slate-100 dark:bg-zinc-900/70 border border-slate-300 dark:border-zinc-800">
+            <div className="space-y-3 text-right p-4 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <FolderOpen className="w-4 h-4 text-[#3B82F6]" />
                     <span>نظام الوحدات والمجموعات (Units & Collections System)</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-0.5">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                     يمكنك تقسيم الكتاب إلى وحدات وفصول متعددة، وإضافة ملفات أو صور مستقلة لكل وحدة.
                   </p>
                 </div>
@@ -1328,7 +1328,7 @@ export default function LibrarianPortalPage() {
                   type="button"
                   size="sm"
                   onClick={handleAddUnit}
-                  className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 shrink-0"
+                  className="h-8 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>إضافة وحدة</span>
@@ -1338,13 +1338,13 @@ export default function LibrarianPortalPage() {
               {bookUnits.length > 0 && (
                 <div className="space-y-3 pt-2">
                   {bookUnits.map((unit, uIdx) => (
-                    <div key={unit.id || uIdx} className="p-3.5 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-3">
+                    <div key={unit.id || uIdx} className="p-3.5 rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <Input
                           value={unit.title}
                           onChange={(e) => handleUpdateUnitTitle(uIdx, e.target.value)}
                           placeholder={`عنوان الوحدة ${uIdx + 1} (مثال: الوحدة الأولى: الكيمياء العضوية)`}
-                          className="h-9 text-xs font-bold bg-slate-50 dark:bg-zinc-900 border-slate-300 dark:border-zinc-700"
+                          className="h-9 text-xs font-bold bg-slate-50 dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B]"
                         />
                         <Button
                           type="button"
@@ -1359,9 +1359,9 @@ export default function LibrarianPortalPage() {
                       </div>
 
                       {/* Files inside unit */}
-                      <div className="space-y-2 pr-3 border-r-2 border-emerald-500/50">
+                      <div className="space-y-2 pe-3 border-e-2 border-[#3B82F6]/50">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-300">
+                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
                             الملفات والصور داخل هذه الوحدة ({unit.files.length}):
                           </span>
                           <Button
@@ -1369,21 +1369,21 @@ export default function LibrarianPortalPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleAddFileToUnit(uIdx)}
-                            className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                            className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-[#3B82F6]/40 text-[#3B82F6]"
                           >
-                            <Plus className="w-3 h-3 ml-1" />
+                            <Plus className="w-3 h-3 ms-1" />
                             <span>إضافة ملف / صورة</span>
                           </Button>
                         </div>
 
                         {unit.files.map((file, fIdx) => (
-                          <div key={file.id || fIdx} className="p-2.5 rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 space-y-2">
+                          <div key={file.id || fIdx} className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] space-y-2">
                             <div className="flex items-center gap-2">
                               <Input
                                 value={file.title}
                                 onChange={(e) => handleUpdateUnitFile(uIdx, fIdx, { title: e.target.value })}
                                 placeholder="اسم الملف أو المذكرة داخل الوحدة"
-                                className="h-8 text-[11px] bg-white dark:bg-zinc-950 flex-1 font-bold"
+                                className="h-8 text-[11px] bg-white dark:bg-[#090D16] flex-1 font-bold"
                               />
                               <Button
                                 type="button"
@@ -1402,9 +1402,9 @@ export default function LibrarianPortalPage() {
                                 value={file.fileUrl}
                                 onChange={(e) => handleUpdateUnitFile(uIdx, fIdx, { fileUrl: e.target.value })}
                                 placeholder="رابط الملف (PDF أو صورة) أو ارفع من جهازك"
-                                className="h-8 text-[10px] font-mono text-left bg-white dark:bg-zinc-950 flex-1"
+                                className="h-8 text-[10px] font-mono text-left bg-white dark:bg-[#090D16] flex-1"
                               />
-                              <label className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer flex items-center gap-1 shrink-0 shadow-xs">
+                              <label className="h-8 px-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[10px] cursor-pointer flex items-center gap-1 shrink-0 shadow-xs">
                                 <UploadCloud className="w-3.5 h-3.5" />
                                 <span>رفع</span>
                                 <input
@@ -1425,7 +1425,7 @@ export default function LibrarianPortalPage() {
             </div>
 
             {isUploadingFile && (
-              <div className="p-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-800 dark:text-blue-300 text-xs text-center font-bold animate-pulse">
+              <div className="p-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-800 dark:text-blue-300 text-xs text-center font-bold">
                 {uploadProgress || 'جارٍ رفع الملف وحفظه...'}
               </div>
             )}
@@ -1435,14 +1435,14 @@ export default function LibrarianPortalPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsBookModalOpen(false)}
-                className="flex-1 h-10 rounded-xl border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-bold"
+                className="flex-1 h-10 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] text-slate-800 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] text-xs font-bold"
               >
                 إلغاء
               </Button>
               <Button
                 type="submit"
                 disabled={isSavingBook || isUploadingFile}
-                className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
+                className="flex-1 h-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs"
               >
                 {isSavingBook ? 'جارٍ الحفظ...' : editingBook ? 'حفظ التعديلات' : 'إضافة الكتاب'}
               </Button>

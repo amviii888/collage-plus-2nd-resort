@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
     if (!fbUser) {
       return NextResponse.json({
         authenticated: false,
+        uid: null,
         isAdmin: false,
         isLibrarian: false,
         hasAdminSession: Boolean(adminSession),
@@ -38,6 +39,9 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error('Session role resolution error:', error);
-    return NextResponse.json({ authenticated: false, isAdmin: false, isLibrarian: false, hasAdminSession: false }, { status: 500 });
+    return NextResponse.json(
+      { authenticated: false, uid: null, isAdmin: false, isLibrarian: false, hasAdminSession: false, needsPasskeySetup: false },
+      { status: 500 }
+    );
   }
 }

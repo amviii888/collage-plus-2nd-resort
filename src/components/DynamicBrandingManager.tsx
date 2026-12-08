@@ -22,7 +22,7 @@ export function DynamicBrandingManager() {
 
         let targetTitle = customTitle || 'ملخصاتي | Mol5saty';
         let targetIcon = '/icon.png';
-        let targetThemeColor = '#09090b';
+        let targetThemeColor = '#090D16';
 
         if (activeCode) {
           const prof = findProfessorByCode(activeCode);
@@ -86,7 +86,7 @@ export function DynamicBrandingManager() {
           start_url: '/',
           scope: '/',
           display: 'standalone',
-          background_color: '#09090b',
+          background_color: '#090D16',
           theme_color: targetThemeColor,
           icons: [
             {

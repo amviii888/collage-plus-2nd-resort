@@ -79,18 +79,18 @@ function StudentUnlockedCourses({ studentId }: { studentId: string }) {
     if (isLoading) {
         return (
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Skeleton className="h-80 w-full bg-card rounded-2xl" />
-                <Skeleton className="h-80 w-full bg-card rounded-2xl" />
+                <Skeleton className="h-80 w-full bg-[#131C2E] rounded-2xl" />
+                <Skeleton className="h-80 w-full bg-[#131C2E] rounded-2xl" />
             </div>
         )
     }
 
     if (courses.length === 0) {
         return (
-            <div className="col-span-full min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-zinc-700/50 rounded-3xl">
-                <BookOpen className="w-24 h-24 text-zinc-800" />
+            <div className="col-span-full min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-[#1E293B] bg-[#131C2E]/40 rounded-3xl">
+                <BookOpen className="w-24 h-24 text-slate-700" />
                 <h3 className="text-lg font-bold text-white mt-4">No Unlocked Courses</h3>
-                <p className="text-sm text-zinc-500 mt-2">The student has not unlocked any special courses yet.</p>
+                <p className="text-sm text-slate-400 mt-2">The student has not unlocked any special courses yet.</p>
             </div>
         )
     }
@@ -216,35 +216,35 @@ export default function ParentDashboardPage() {
         : student.lastCheckInTime ? `${formatDistanceToNow(parseISO(student.lastCheckInTime), { addSuffix: true })} for ${student.lastCheckInPlanName}` : 'No check-in history';
 
     return (
-        <div className="p-4 md:p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+        <div className="min-h-screen bg-[#090D16] text-slate-100 p-4 md:p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-[#1E293B] pb-5">
                 <div>
-                    <h1 className="text-4xl font-bold text-primary" style={{ textShadow: '0 0 15px hsl(var(--primary) / 0.5)' }}>
+                    <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
                         Parent&apos;s Dashboard
                     </h1>
-                    <p className="text-lg text-secondary">Monitoring profile for: <span className="font-semibold">{student.name}</span></p>
+                    <p className="text-base sm:text-lg text-slate-400">Monitoring profile for: <span className="font-semibold text-[#3B82F6]">{student.name}</span></p>
                 </div>
-                <Button onClick={handleLogout} variant="outline" className="w-full sm:w-auto bg-card border-white/5 hover:border-primary/50">Log Out</Button>
+                <Button onClick={handleLogout} variant="outline" className="w-full sm:w-auto bg-[#0F172A] border-[#1E293B] text-slate-200 hover:bg-[#131C2E] hover:border-[#3B82F6]/50 cursor-pointer">Log Out</Button>
             </div>
             
             {totalDebt > 0 && (
-                <Alert variant="destructive" className="rounded-2xl bg-destructive/10 border-destructive/50">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Outstanding Balance</AlertTitle>
-                    <AlertDescription>
-                        This student has an outstanding balance of <span className="font-bold">£{totalDebt.toFixed(2)}</span>. Please settle this at the office.
+                <Alert variant="destructive" className="rounded-2xl bg-red-950/30 border-red-500/40">
+                    <AlertCircle className="h-4 w-4 text-red-400" />
+                    <AlertTitle className="text-red-300">Outstanding Balance</AlertTitle>
+                    <AlertDescription className="text-red-200/90 tabular-nums">
+                        This student has an outstanding balance of <span className="font-bold text-[#F59E0B]">£{totalDebt.toFixed(2)}</span>. Please settle this at the office.
                     </AlertDescription>
                 </Alert>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                  <div className="lg:col-span-1 flex flex-col gap-6">
-                    <Card className="bg-card border-white/5 rounded-2xl">
+                    <Card className="bg-[#0F172A] border-[#1E293B] rounded-2xl">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><QrCode /> Student&apos;s Attendance QR Code</CardTitle>
+                            <CardTitle className="flex items-center gap-2 text-white"><QrCode className="w-5 h-5 text-[#F59E0B]" /> Student&apos;s Attendance QR Code</CardTitle>
                         </CardHeader>
-                        <CardContent className="flex flex-col items-center gap-2">
-                            <div className="p-2 bg-white rounded-lg">
+                        <CardContent className="flex flex-col items-center gap-3">
+                            <div className="p-2 bg-white rounded-xl">
                                 <Image
                                     src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${student.barcodeId}&bgcolor=ffffff`}
                                     alt="Student QR Code"
@@ -252,33 +252,33 @@ export default function ParentDashboardPage() {
                                     height={200}
                                 />
                             </div>
-                            <p className="font-mono text-xl tracking-widest bg-input p-2 rounded-lg border border-zinc-700 w-full text-center">{student.barcodeId}</p>
+                            <p className="font-mono text-xl tracking-widest bg-[#131C2E] text-white p-2.5 rounded-xl border border-[#1E293B] w-full text-center tabular-nums">{student.barcodeId}</p>
                         </CardContent>
                     </Card>
-                     <Card className="bg-card border-white/5 rounded-2xl">
+                     <Card className="bg-[#0F172A] border-[#1E293B] rounded-2xl">
                         <CardHeader>
-                            <CardTitle>Student Details</CardTitle>
+                            <CardTitle className="text-white">Student Details</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
-                                <Label className="text-muted-foreground">Grade</Label>
-                                <p className="text-lg font-semibold p-3 h-12 bg-input rounded-md flex items-center">{student.grade || 'Not Set'}</p>
+                                <Label className="text-slate-400">Grade</Label>
+                                <p className="text-base font-semibold p-3 h-12 bg-[#131C2E] border border-[#1E293B] text-white rounded-xl flex items-center">{student.grade || 'Not Set'}</p>
                              </div>
                              <div className="space-y-2">
-                                <Label className="text-muted-foreground">Last Check-in</Label>
-                                <p className="text-sm font-semibold p-3 h-12 bg-input rounded-md flex items-center">{lastCheckInInfo}</p>
+                                <Label className="text-slate-400">Last Check-in</Label>
+                                <p className="text-sm font-semibold p-3 h-12 bg-[#131C2E] border border-[#1E293B] text-slate-200 rounded-xl flex items-center tabular-nums">{lastCheckInInfo}</p>
                              </div>
                              <div className="space-y-2">
-                                <Label className="text-muted-foreground">Active Plans</Label>
-                                <p className="text-lg font-semibold p-3 h-12 bg-input rounded-md flex items-center">{activeSubscriptions.length > 0 ? `${activeSubscriptions.length} active plan(s)` : 'No active plans'}</p>
+                                <Label className="text-slate-400">Active Plans</Label>
+                                <p className="text-base font-semibold p-3 h-12 bg-[#131C2E] border border-[#1E293B] text-[#3B82F6] rounded-xl flex items-center tabular-nums">{activeSubscriptions.length > 0 ? `${activeSubscriptions.length} active plan(s)` : 'No active plans'}</p>
                              </div>
                         </CardContent>
                     </Card>
                  </div>
                  <div className="lg:col-span-2 flex flex-col gap-6">
-                    <Card className="bg-card border-white/5 rounded-2xl flex-grow">
+                    <Card className="bg-[#0F172A] border-[#1E293B] rounded-2xl flex-grow">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><BookOpen/> Student&apos;s Unlocked Courses</CardTitle>
+                            <CardTitle className="flex items-center gap-2 text-white"><BookOpen className="w-5 h-5 text-[#3B82F6]"/> Student&apos;s Unlocked Courses</CardTitle>
                         </CardHeader>
                         <CardContent>
                              <StudentUnlockedCourses studentId={student.id} />

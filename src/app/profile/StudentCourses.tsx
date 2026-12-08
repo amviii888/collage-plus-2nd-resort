@@ -112,11 +112,11 @@ export default function StudentCourses({ studentId }: { studentId: string }) {
                     if (courseSnap.exists()) {
                         const courseData = { ...courseSnap.data(), id: courseSnap.id } as Course;
                         
-                        // Check if views are exhausted
-                        if (courseData.locked && access.viewLimit) {
-                            if ((access.viewCount || 0) >= access.viewLimit) {
-                                return null;
-                            }
+                        // Check if views are exhausted (strict 1..3 cap)
+                        const rawCourseLimit = Number(access.viewLimit ?? courseData.viewLimit ?? 3);
+                        const clampedCourseLimit = Number.isFinite(rawCourseLimit) && rawCourseLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawCourseLimit))) : 3;
+                        if (courseData.locked && (access.viewCount || 0) >= clampedCourseLimit) {
+                            return null;
                         }
                         
                         const teacherRef = doc(firestore, 'teachers', courseData.teacherId);
@@ -293,7 +293,8 @@ export default function StudentCourses({ studentId }: { studentId: string }) {
                         {courses.map((course) => {
                             const isFullAccess = course.access?.fullAccess;
                             const hasUnitAccess = course.access?.unlockedUnitIds && course.access.unlockedUnitIds.length > 0;
-                            const viewLimit = course.access?.viewLimit || 3;
+                            const rawLim = Number(course.access?.viewLimit ?? course.viewLimit ?? 3);
+                            const viewLimit = Number.isFinite(rawLim) && rawLim > 0 ? Math.min(3, Math.max(1, Math.round(rawLim))) : 3;
                             const viewCount = course.access?.viewCount || 0;
                             const remainingViews = Math.max(0, viewLimit - viewCount);
 
@@ -306,10 +307,10 @@ export default function StudentCourses({ studentId }: { studentId: string }) {
                                     />
                                     
                                     {/* Overlay Status Bar */}
-                                    <div className="mt-2 p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs flex items-center justify-between text-zinc-300">
+                                    <div className="mt-2 p-2.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-xs flex items-center justify-between text-slate-200">
                                         <div className="flex items-center gap-1.5">
                                             {isFullAccess ? (
-                                                <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                                                <Badge className="bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[10px] font-bold">
                                                     🔓 مفتوح بالكامل
                                                 </Badge>
                                             ) : hasUnitAccess ? (
@@ -318,13 +319,13 @@ export default function StudentCourses({ studentId }: { studentId: string }) {
                                                     وحدات مفعّلة ({course.access?.unlockedUnitIds?.length || 1})
                                                 </Badge>
                                             ) : (
-                                                <Badge className="bg-zinc-800 text-zinc-300 text-[10px]">
+                                                <Badge className="bg-slate-800 text-slate-300 text-[10px]">
                                                     متاح
                                                 </Badge>
                                             )}
                                         </div>
 
-                                        <span className="font-mono text-[11px] text-amber-400 font-bold">
+                                        <span className="font-mono text-[11px] text-[#F59E0B] font-bold tabular-nums">
                                             المشاهدات: {remainingViews} من {viewLimit}
                                         </span>
                                     </div>

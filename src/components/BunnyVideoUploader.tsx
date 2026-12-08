@@ -296,7 +296,7 @@ export function BunnyVideoUploader({
   };
 
   return (
-    <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-950/90 p-4 sm:p-5 shadow-xl text-zinc-100">
+    <div className="w-full rounded-2xl border border-[#1E293B] bg-[#0F172A] p-4 sm:p-5 shadow-xl text-slate-100">
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}
@@ -307,19 +307,19 @@ export function BunnyVideoUploader({
       />
 
       {/* Header Info */}
-      <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-zinc-800/80">
+      <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-[#1E293B]">
         <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <div className="h-8 w-8 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-[#3B82F6]">
             <Film className="w-4 h-4" />
           </div>
           <div>
             <h4 className="text-sm font-bold flex items-center gap-2">
               <span>رفع فيديو سحابي مشفر (Cloud Stream)</span>
-              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 flex items-center gap-1 font-mono">
+              <Badge className="bg-amber-500/15 text-[#F59E0B] border-amber-500/30 text-[10px] py-0 px-1.5 flex items-center gap-1 font-mono">
                 <ShieldCheck className="w-3 h-3" /> DRM Protection
               </Badge>
             </h4>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-slate-400">
               رفع سريع من الموبايل أو الكمبيوتر مع دعم الاستئناف التلقائي وجودات متعددة (1080p, 720p).
             </p>
           </div>
@@ -330,7 +330,7 @@ export function BunnyVideoUploader({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-zinc-400 hover:text-white hover:bg-zinc-800"
+            className="h-8 w-8 text-slate-400 hover:text-white hover:bg-[#1E293B]"
             onClick={onCancel}
           >
             <X className="w-4 h-4" />
@@ -342,23 +342,23 @@ export function BunnyVideoUploader({
       {!selectedFile && (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="group cursor-pointer rounded-xl border-2 border-dashed border-zinc-800 hover:border-emerald-500/50 bg-zinc-900/40 hover:bg-zinc-900/70 p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center gap-3"
+          className="group cursor-pointer rounded-xl border-2 border-dashed border-[#1E293B] hover:border-[#3B82F6]/60 bg-[#131C2E]/60 hover:bg-[#131C2E] p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center gap-3"
         >
-          <div className="h-12 w-12 rounded-2xl bg-zinc-800/80 group-hover:bg-emerald-500/20 border border-zinc-700/60 group-hover:border-emerald-500/40 flex items-center justify-center text-zinc-300 group-hover:text-emerald-400 transition-all">
-            <Upload className="w-6 h-6 animate-pulse" />
+          <div className="h-12 w-12 rounded-2xl bg-[#0F172A] group-hover:bg-blue-500/15 border border-[#1E293B] group-hover:border-blue-500/40 flex items-center justify-center text-slate-300 group-hover:text-[#3B82F6] transition-all">
+            <Upload className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-zinc-200 group-hover:text-white">
+            <p className="text-sm font-semibold text-slate-200 group-hover:text-white">
               اضغط لاختيار فيديو من هاتفك أو جهازك (Select Video File)
             </p>
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               يدعم MP4, MOV, WebM بحجم حتى عدة جيجابايت
             </p>
           </div>
           <Button
             type="button"
             size="sm"
-            className="mt-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-900/30"
+            className="mt-1 bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-900/30"
           >
             <FileVideo className="w-3.5 h-3.5 mr-1.5" />
             تصفح الملفات / الكاميرا
@@ -369,12 +369,12 @@ export function BunnyVideoUploader({
       {/* State: File Selected (Ready to upload) */}
       {selectedFile && uploadState === 'idle' && (
         <div className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-xl bg-[#131C2E] border border-[#1E293B] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 overflow-hidden">
-              <FileVideo className="w-7 h-7 text-emerald-400 shrink-0" />
+              <FileVideo className="w-7 h-7 text-[#3B82F6] shrink-0" />
               <div className="truncate">
                 <p className="text-sm font-medium text-white truncate">{selectedFile.name}</p>
-                <p className="text-xs text-zinc-400 font-mono">{formatBytes(selectedFile.size)}</p>
+                <p className="text-xs text-slate-400 font-mono">{formatBytes(selectedFile.size)}</p>
               </div>
             </div>
             <Button
@@ -382,7 +382,7 @@ export function BunnyVideoUploader({
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="text-xs text-zinc-400 hover:text-rose-400"
+              className="text-xs text-slate-400 hover:text-rose-400"
             >
               تغيير الملف
             </Button>
@@ -392,7 +392,7 @@ export function BunnyVideoUploader({
             <Button
               type="button"
               onClick={startUpload}
-              className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm h-11 rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2"
+              className="flex-1 bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm h-11 rounded-xl shadow-lg shadow-blue-950/50 flex items-center justify-center gap-2"
             >
               <Upload className="w-4 h-4" />
               بدء رفع الفيديو السحابي ({formatBytes(selectedFile.size)})
@@ -402,7 +402,7 @@ export function BunnyVideoUploader({
                 type="button"
                 variant="outline"
                 onClick={onCancel}
-                className="border-zinc-800 bg-zinc-900 text-zinc-300 text-sm h-11 rounded-xl"
+                className="border-[#1E293B] bg-[#131C2E] text-slate-300 text-sm h-11 rounded-xl"
               >
                 إلغاء
               </Button>
@@ -413,32 +413,32 @@ export function BunnyVideoUploader({
 
       {/* State: Creating / Uploading / Processing */}
       {(uploadState === 'creating' || uploadState === 'uploading' || uploadState === 'processing') && (
-        <div className="space-y-4 p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
+        <div className="space-y-4 p-4 rounded-xl bg-[#131C2E] border border-[#1E293B]">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
-              <span className="font-semibold text-emerald-400">
+              <Loader2 className="w-4 h-4 text-[#3B82F6] animate-spin" />
+              <span className="font-semibold text-[#3B82F6]">
                 {uploadState === 'creating' && 'جاري تهيئة مسار الفيديو وتشفيره...'}
                 {uploadState === 'uploading' && `جاري رفع الفيديو (${progressPercent}%)...`}
                 {uploadState === 'processing' && 'تم الرفع! جاري تجهيز المعالجة التلقائية...'}
               </span>
             </div>
-            <span className="font-mono text-zinc-400">
+            <span className="font-mono text-slate-400 tabular-nums">
               {formatBytes(bytesUploaded)} / {formatBytes(bytesTotal)}
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <Progress value={progressPercent} className="h-2.5 bg-zinc-800" />
-            <div className="flex justify-between text-[11px] text-zinc-500 font-mono">
+            <Progress value={progressPercent} className="h-2.5 bg-[#090D16]" />
+            <div className="flex justify-between text-[11px] text-slate-400 font-mono">
               <span>الاستئناف التلقائي مفعل (Resumable TUS)</span>
               <span>{progressPercent}%</span>
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
               يرجى ترك هذه الصفحة مفتوحة حتى يكتمل شريط الرفع.
             </p>
             <Button
@@ -446,7 +446,7 @@ export function BunnyVideoUploader({
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="text-xs text-zinc-400 hover:text-rose-400 h-7 px-2"
+              className="text-xs text-slate-400 hover:text-rose-400 h-7 px-2"
             >
               إلغاء الرفع
             </Button>
@@ -456,19 +456,19 @@ export function BunnyVideoUploader({
 
       {/* State: Ready / Finished */}
       {uploadState === 'ready' && uploadedVideo && (
-        <div className="space-y-3.5 p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+        <div className="space-y-3.5 p-4 rounded-xl bg-blue-950/30 border border-blue-500/30">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-[#3B82F6] shrink-0" />
               <div>
                 <h5 className="text-sm font-bold text-white flex items-center gap-2">
                   <span>تم رفع وربط الفيديو بنجاح!</span>
-                  <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] py-0.5 px-2 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                  <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40 text-[10px] py-0.5 px-2 flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 text-[#3B82F6]" />
                     مشفر ومحمي (DRM)
                   </Badge>
                 </h5>
-                <p className="text-xs text-zinc-300 mt-0.5">
+                <p className="text-xs text-slate-300 mt-0.5">
                   تم حفظ وتأمين الفيديو بنجاح. الفيديو مشفر ومتاح للطلاب بأمان.
                 </p>
               </div>
@@ -479,7 +479,7 @@ export function BunnyVideoUploader({
               size="sm"
               variant="outline"
               onClick={() => setPreviewOpen(!previewOpen)}
-              className="h-8 border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs rounded-lg shrink-0 flex items-center gap-1.5"
+              className="h-8 border-blue-500/40 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 text-xs rounded-lg shrink-0 flex items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5" />
               {previewOpen ? 'إخفاء المعاينة' : 'معاينة المشغل'}
@@ -488,7 +488,7 @@ export function BunnyVideoUploader({
 
           {previewOpen && (
             <div className="space-y-2 mt-2">
-              <div className="rounded-xl overflow-hidden aspect-video w-full bg-black border border-emerald-500/30 shadow-2xl">
+              <div className="rounded-xl overflow-hidden aspect-video w-full bg-[#090D16] border border-[#1E293B] shadow-2xl">
                 <iframe
                   src={uploadedVideo.embedUrl}
                   className="w-full h-full border-0"
@@ -499,8 +499,8 @@ export function BunnyVideoUploader({
                   data-disable-pip="true"
                 />
               </div>
-              <p className="text-[11px] text-zinc-400 bg-zinc-900/70 p-2.5 rounded-lg border border-zinc-800 flex items-start gap-1.5">
-                <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-slate-400 bg-[#090D16]/75 p-2.5 rounded-lg border border-[#1E293B] flex items-start gap-1.5">
+                <Info className="w-4 h-4 text-[#3B82F6] shrink-0 mt-0.5" />
                 <span>
                   <strong>معاينة المحاضرة:</strong> الفيديو متاح الآن للتشغيل بأعلى جودة مع دعم التشفير ومنع التحميل المباشر.
                 </span>
@@ -508,9 +508,9 @@ export function BunnyVideoUploader({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20">
-            <span className="text-[11px] text-emerald-400/90 flex items-center gap-1.5 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="flex items-center justify-between pt-2 border-t border-blue-500/20">
+            <span className="text-[11px] text-[#F59E0B] flex items-center gap-1.5 font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#3B82F6]" />
               فيديو سحابي مؤمن ومشفر ضد التحميل
             </span>
             <Button
@@ -518,7 +518,7 @@ export function BunnyVideoUploader({
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="text-xs text-zinc-400 hover:text-white h-7 px-2 flex items-center gap-1"
+              className="text-xs text-slate-400 hover:text-white h-7 px-2 flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
               رفع فيديو آخر
@@ -543,7 +543,7 @@ export function BunnyVideoUploader({
               size="sm"
               variant="outline"
               onClick={handleReset}
-              className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs h-8 rounded-lg"
+              className="border-[#1E293B] bg-[#131C2E] text-slate-300 text-xs h-8 rounded-lg"
             >
               إلغاء
             </Button>
@@ -560,9 +560,9 @@ export function BunnyVideoUploader({
       )}
 
       {/* Secure Infrastructure Badge */}
-      <div className="mt-3 pt-2.5 border-t border-zinc-900 flex items-center justify-between text-[11px] text-zinc-500">
+      <div className="mt-3 pt-2.5 border-t border-[#1E293B] flex items-center justify-between text-[11px] text-slate-400">
         <span className="flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+          <ShieldCheck className="w-3.5 h-3.5 text-[#F59E0B]" />
           <span>سيرفرات بث فيديو آمنة ومحمية بتشفير عالي السرعة</span>
         </span>
       </div>

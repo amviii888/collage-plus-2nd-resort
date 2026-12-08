@@ -708,7 +708,7 @@ export default function AdminTeacherManagementPage() {
                             </p>
                         </div>
 
-                        <Badge className="bg-blue-600 text-white font-mono text-xs px-3 py-1">
+                        <Badge className="bg-[#2563EB] text-white font-mono text-xs px-3 py-1 tabular-nums">
                             {Object.keys(customCodes).length} {t('active code(s)')}
                         </Badge>
                     </div>
@@ -737,11 +737,11 @@ export default function AdminTeacherManagementPage() {
                             .map(([code, prof]) => {
                                 if (!prof) return null;
                                 return (
-                                    <Card key={code} className="border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all bg-white dark:bg-slate-900/60 overflow-hidden">
+                                    <Card key={code} className="border border-slate-200 dark:border-[#1E293B] shadow-sm hover:shadow-md transition-all bg-white dark:bg-[#0F172A] overflow-hidden">
                                         <CardContent className="p-4 space-y-3">
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800">
+                                                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-[#1E293B] shrink-0 bg-slate-100 dark:bg-[#131C2E]">
                                                         <img src={prof.avatarUrl} alt={prof.name} className="w-full h-full object-cover" />
                                                     </div>
                                                     <div>
@@ -752,15 +752,15 @@ export default function AdminTeacherManagementPage() {
 
                                                 <button
                                                     onClick={() => handleCopy(code)}
-                                                    className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/80 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono font-black text-xs flex items-center gap-1 hover:bg-blue-100 transition-colors"
+                                                    className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-[#131C2E] border border-blue-200 dark:border-[#1E293B] text-blue-700 dark:text-[#3B82F6] font-mono font-black text-xs flex items-center gap-1 hover:bg-blue-100 dark:hover:bg-[#1E293B] transition-colors tabular-nums"
                                                     title={t('Copy Doctor Code')}
                                                 >
-                                                    {copiedCode === code ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                                                    {copiedCode === code ? <Check className="w-3 h-3 text-[#3B82F6]" /> : <Copy className="w-3 h-3" />}
                                                     <span>{code}</span>
                                                 </button>
                                             </div>
 
-                                            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-[11px] space-y-1">
+                                            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200/80 dark:border-[#1E293B] text-[11px] space-y-1">
                                                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                                                     <span>{t('App Icon:')}</span>
                                                     <span className="font-mono text-slate-900 dark:text-white font-bold text-[10px] truncate max-w-[150px]">
@@ -769,41 +769,41 @@ export default function AdminTeacherManagementPage() {
                                                 </div>
                                                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                                                     <span>{t('App Name for Students:')}</span>
-                                                    <span className="text-blue-600 dark:text-blue-400 font-semibold truncate max-w-[150px]">
+                                                    <span className="text-blue-600 dark:text-[#3B82F6] font-semibold truncate max-w-[150px]">
                                                         {prof.appNameAr}
                                                     </span>
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                                            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-[#1E293B]">
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            className="h-8 px-2.5 text-xs font-bold border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 gap-1"
+                                                            className="h-8 px-2.5 text-xs font-bold border-slate-300 dark:border-[#1E293B] dark:bg-[#131C2E] text-[#F59E0B] gap-1"
                                                             title={t('Info & Student Code Tracker')}
                                                         >
                                                             <MoreVertical className="w-3.5 h-3.5" />
                                                             <span>Info</span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="bg-zinc-900 border-zinc-800 text-zinc-100 p-1 rounded-xl">
+                                                    <DropdownMenuContent align="end" className="bg-[#0F172A] border-[#1E293B] text-slate-100 p-1 rounded-xl">
                                                         <DropdownMenuItem
                                                             onClick={() => {
                                                                 setInfoTeacher({ ...prof, code });
                                                                 setIsInfoModalOpen(true);
                                                             }}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-emerald-400 focus:text-emerald-300 focus:bg-emerald-950/50 p-2 rounded-lg"
+                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#3B82F6] focus:text-blue-300 focus:bg-[#131C2E] p-2 rounded-lg"
                                                         >
-                                                            <Info className="w-4 h-4 text-emerald-400" />
+                                                            <Info className="w-4 h-4 text-[#3B82F6]" />
                                                             <span>Info (عدد وحسابات الطلاب المربوطة)</span>
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() => handleOpenExtendModal({ ...prof, code })}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-amber-400 focus:text-amber-300 focus:bg-amber-950/50 p-2 rounded-lg mt-1"
+                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#F59E0B] focus:text-amber-300 focus:bg-[#131C2E] p-2 rounded-lg mt-1"
                                                         >
-                                                            <Sparkles className="w-4 h-4 text-amber-400" />
+                                                            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
                                                             <span>Extend Code Limit (توسيع حد الأكواد)</span>
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
@@ -861,8 +861,8 @@ export default function AdminTeacherManagementPage() {
                             </div>
                         </div>
 
-                        <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900/60 shadow-xs">
-                            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        <div className="border border-slate-200 dark:border-[#1E293B] rounded-2xl overflow-hidden bg-white dark:bg-[#0F172A] shadow-xs">
+                            <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
                                 {allManageableTeachers.map((tItem) => {
                                     const deletedRaw = getDeletedBuiltinProfessors();
                                     const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
@@ -872,9 +872,9 @@ export default function AdminTeacherManagementPage() {
                                                            (tItem.name.includes('خليل') && !deletedUpper.includes('VX')) ? 'VX' : null;
                                     const linkedCode = customMatch || itemCloudCode || defaultFallback;
                                     return (
-                                        <div key={tItem.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                                        <div key={tItem.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-[#131C2E] transition-colors">
                                             <div className="flex items-center gap-3">
-                                                <Avatar className="h-12 w-12 rounded-xl border border-slate-200 dark:border-slate-700">
+                                                <Avatar className="h-12 w-12 rounded-xl border border-slate-200 dark:border-[#1E293B]">
                                                     <AvatarImage src={tItem.pfp} />
                                                     <AvatarFallback className="font-bold text-xs">{tItem.name.slice(0, 2)}</AvatarFallback>
                                                 </Avatar>
@@ -882,7 +882,7 @@ export default function AdminTeacherManagementPage() {
                                                     <div className="flex items-center gap-2">
                                                         <span className="font-bold text-sm text-slate-900 dark:text-white">{tItem.name}</span>
                                                         {linkedCode ? (
-                                                            <Badge className="bg-emerald-600 text-white font-mono text-[10px] px-2 py-0">
+                                                            <Badge className="bg-[#2563EB] text-white font-mono text-[10px] px-2 py-0 tabular-nums">
                                                                 {t('Code:')} {linkedCode}
                                                             </Badge>
                                                         ) : (
@@ -891,7 +891,7 @@ export default function AdminTeacherManagementPage() {
                                                             </Badge>
                                                         )}
                                                     </div>
-                                                    <p className="text-xs text-slate-500 mt-0.5">{tItem.subject} • {tItem.email}</p>
+                                                    <p className="text-xs text-slate-500 mt-0.5">{tItem.subject} · {tItem.email}</p>
                                                 </div>
                                             </div>
 
@@ -901,29 +901,29 @@ export default function AdminTeacherManagementPage() {
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            className="h-9 px-3 text-xs font-bold border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 gap-1.5 rounded-xl"
+                                                            className="h-9 px-3 text-xs font-bold border-slate-300 dark:border-[#1E293B] dark:bg-[#131C2E] text-[#F59E0B] gap-1.5 rounded-xl"
                                                             title={t('Info & Student Code Tracker')}
                                                         >
                                                             <MoreVertical className="w-4 h-4" />
                                                             <span>Info</span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="bg-zinc-900 border-zinc-800 text-zinc-100 p-1 rounded-xl">
+                                                    <DropdownMenuContent align="end" className="bg-[#0F172A] border-[#1E293B] text-slate-100 p-1 rounded-xl">
                                                         <DropdownMenuItem
                                                             onClick={() => {
                                                                 setInfoTeacher({ ...tItem, code: linkedCode });
                                                                 setIsInfoModalOpen(true);
                                                             }}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-emerald-400 focus:text-emerald-300 focus:bg-emerald-950/50 p-2 rounded-lg"
+                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#3B82F6] focus:text-blue-300 focus:bg-[#131C2E] p-2 rounded-lg"
                                                         >
-                                                            <Info className="w-4 h-4 text-emerald-400" />
+                                                            <Info className="w-4 h-4 text-[#3B82F6]" />
                                                             <span>Info (عدد وحسابات الطلاب المربوطة)</span>
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() => handleOpenExtendModal({ ...tItem, code: linkedCode })}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-amber-400 focus:text-amber-300 focus:bg-amber-950/50 p-2 rounded-lg mt-1"
+                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#F59E0B] focus:text-amber-300 focus:bg-[#131C2E] p-2 rounded-lg mt-1"
                                                         >
-                                                            <Sparkles className="w-4 h-4 text-amber-400" />
+                                                            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
                                                             <span>Extend Code Limit (توسيع حد الأكواد)</span>
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
@@ -958,7 +958,7 @@ export default function AdminTeacherManagementPage() {
 
             {/* TAB 2: Create Teacher Account */}
             {activeTab === 'create' && (
-                <Card className="border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900/60">
+                <Card className="border border-slate-200 dark:border-[#1E293B] shadow-sm bg-white dark:bg-[#0F172A]">
                     <CardHeader>
                         <CardTitle className="text-lg font-bold text-slate-900 dark:text-white">{t('New Professor Account Details')}</CardTitle>
                         <CardDescription className="text-xs text-slate-500">{t('Create and activate a new faculty account in the database.')}</CardDescription>
@@ -1121,7 +1121,7 @@ export default function AdminTeacherManagementPage() {
                                     <ImageIcon className="w-4 h-4 text-blue-600" />
                                     <span>{t('Image / Icon Path or Filename:')}</span>
                                 </span>
-                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                                <span className="text-[10px] text-blue-600 dark:text-[#3B82F6] font-mono">
                                     /icons/professors/
                                 </span>
                             </Label>
@@ -1130,14 +1130,14 @@ export default function AdminTeacherManagementPage() {
                                 onChange={(e) => setMappingSelectedIconPath(e.target.value)}
                                 onBlur={(e) => setMappingSelectedIconPath(normalizeImagePath(e.target.value))}
                                 placeholder="387869340_817871683671250_6351633986100870309_n.jpg or /icons/professors/..."
-                                className="h-11 text-sm font-mono text-left bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700"
+                                className="h-11 text-sm font-mono text-left bg-white dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B]"
                                 dir="ltr"
                             />
                             
                             {/* Live Visual Preview Box */}
                             {mappingSelectedIconPath ? (
-                                <div className="flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-slate-950 border border-emerald-500/30">
-                                    <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-emerald-500/40 bg-slate-100 dark:bg-slate-800 shrink-0 shadow-xs">
+                                <div className="flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-[#090D16] border border-blue-500/30">
+                                    <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-blue-500/40 bg-slate-100 dark:bg-[#131C2E] shrink-0 shadow-xs">
                                         <img
                                             src={normalizeImagePath(mappingSelectedIconPath)}
                                             alt="Live Preview"
@@ -1148,7 +1148,7 @@ export default function AdminTeacherManagementPage() {
                                         />
                                     </div>
                                     <div className="text-xs space-y-1 overflow-hidden">
-                                        <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
+                                        <div className="flex items-center gap-1.5 text-blue-600 dark:text-[#3B82F6] font-bold">
                                             <span>✓ معاينة الصورة المباشرة (Active Image Preview)</span>
                                         </div>
                                         <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -1209,37 +1209,37 @@ export default function AdminTeacherManagementPage() {
             </Dialog>
             {/* CODE EXTENSION MODAL */}
             <Dialog open={isExtendModalOpen} onOpenChange={setIsExtendModalOpen}>
-                <DialogContent className="bg-zinc-950 border-zinc-800 text-white rounded-3xl p-6 max-w-md">
+                <DialogContent className="bg-[#0F172A] border-[#1E293B] text-white rounded-3xl p-6 max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-white text-lg font-bold flex items-center gap-2">
-                            <Sparkles className="w-5 h-5 text-emerald-400" />
+                            <Sparkles className="w-5 h-5 text-[#F59E0B]" />
                             <span>توسيع حد الأكواد اليومي للأستاذ</span>
                         </DialogTitle>
-                        <DialogDescription className="text-zinc-400 text-xs">
+                        <DialogDescription className="text-slate-400 text-xs">
                             منح حصص إضافية من الأكواد للأستاذ {selectedTeacherForExtend?.name}. سيتم ترحيل الفائض غير المستخدم لليوم التالي.
                         </DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleSaveCodeExtension} className="space-y-4 pt-2">
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-bold text-zinc-200">العدد الإضافي المطلوب (مثل +100 أو +500)</Label>
+                            <Label className="text-xs font-bold text-slate-200">العدد الإضافي المطلوب (مثل +100 أو +500)</Label>
                             <Input
                                 type="number"
                                 min="1"
                                 max="5000"
                                 value={extendAmount}
                                 onChange={(e) => setExtendAmount(Number(e.target.value))}
-                                className="bg-zinc-900 border-zinc-800 text-white text-sm rounded-xl h-11 font-mono font-bold"
+                                className="bg-[#090D16] border-[#1E293B] text-white text-sm rounded-xl h-11 font-mono font-bold tabular-nums"
                             />
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-bold text-zinc-200">ملاحظات أو سبب التوسيع (اختياري)</Label>
+                            <Label className="text-xs font-bold text-slate-200">ملاحظات أو سبب التوسيع (اختياري)</Label>
                             <Textarea
                                 value={extendNotes}
                                 onChange={(e) => setExtendNotes(e.target.value)}
                                 placeholder="مثال: بناءً على طلب الأستاذ لموسم المراجعات النهائية..."
-                                className="bg-zinc-900 border-zinc-800 text-white text-xs rounded-xl"
+                                className="bg-[#090D16] border-[#1E293B] text-white text-xs rounded-xl"
                             />
                         </div>
 
@@ -1248,14 +1248,14 @@ export default function AdminTeacherManagementPage() {
                                 type="button"
                                 variant="outline"
                                 onClick={() => setIsExtendModalOpen(false)}
-                                className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs rounded-xl h-11 cursor-pointer"
+                                className="border-[#1E293B] bg-[#131C2E] text-slate-300 text-xs rounded-xl h-11 cursor-pointer"
                             >
                                 إلغاء
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={isExtending}
-                                className="bg-emerald-500 hover:bg-emerald-600 text-black font-bold text-xs rounded-xl h-11 px-5 shadow-lg shadow-emerald-500/20 cursor-pointer"
+                                className="bg-[#2563EB] hover:bg-[#3B82F6] text-white font-bold text-xs rounded-xl h-11 px-5 shadow-lg shadow-blue-500/20 cursor-pointer"
                             >
                                 {isExtending ? 'جاري الحفظ...' : 'تأكيد منح الأكواد'}
                             </Button>

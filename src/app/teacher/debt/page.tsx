@@ -30,7 +30,7 @@ export default function DebtStudentsPage() {
     }, [debtStudents]);
 
     return (
-        <Card className="liquid-glass border-zinc-800">
+        <Card className="border-[#1E293B] bg-[#0F172A]">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                     <TrendingDown className="text-destructive"/>
@@ -51,9 +51,9 @@ export default function DebtStudentsPage() {
                             className="pr-10"
                         />
                     </div>
-                    <div className="text-lg font-bold">إجمالي الديون: <span className="text-destructive font-mono">{totalDebt.toFixed(2)} EGP</span></div>
+                    <div className="text-lg font-bold">إجمالي الديون: <span className="text-destructive font-mono tabular-nums">{totalDebt.toFixed(2)} EGP</span></div>
                  </div>
-                <div className="rounded-md border border-zinc-800 bg-zinc-950/20 overflow-hidden">
+                <div className="rounded-xl border border-[#1E293B] bg-[#131C2E]/40 overflow-hidden">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -69,9 +69,9 @@ export default function DebtStudentsPage() {
                                     <TableRow key={student.id}>
                                         <TableCell className="font-medium">{student.name}</TableCell>
                                         <TableCell>{student.planName}</TableCell>
-                                        <TableCell className="font-mono">{student.phone}</TableCell>
+                                        <TableCell className="font-mono tabular-nums">{student.phone}</TableCell>
                                         <TableCell className="text-left">
-                                            <Badge variant="destructive" className="font-mono">{(student.price - student.paid).toFixed(2)} EGP</Badge>
+                                            <Badge variant="destructive" className="font-mono tabular-nums">{(student.price - student.paid).toFixed(2)} EGP</Badge>
                                         </TableCell>
                                     </TableRow>
                                 ))

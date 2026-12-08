@@ -43,13 +43,13 @@ type AdminSession = { id: string; name: string; role: string; };
 
 const StatCard = ({ title, value, icon, isLoading, description, variant = 'default', href }: { title: string, value: string | number, icon: React.ReactNode, isLoading: boolean, description?: string, variant?: 'default' | 'destructive', href?: string }) => {
     const cardContent = (
-        <Card>
+        <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
                 {icon}
             </CardHeader>
             <CardContent>
-                {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className={`text-2xl font-bold ${variant === 'destructive' ? 'text-destructive' : ''}`}>{value}</div>}
+                {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className={`text-2xl font-bold tabular-nums ${variant === 'destructive' ? 'text-destructive' : ''}`}>{value}</div>}
                 {description && <p className="text-xs text-muted-foreground">{description}</p>}
             </CardContent>
         </Card>
@@ -66,7 +66,7 @@ const StatCard = ({ title, value, icon, isLoading, description, variant = 'defau
 const AnalyticsItem = ({ label, value, isCurrency = false }: { label: string, value: string | number, isCurrency?: boolean }) => (
     <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-sm font-semibold">{isCurrency && '£'}{value}</p>
+        <p className="text-sm font-semibold tabular-nums">{isCurrency && '£'}{value}</p>
     </div>
 );
 
@@ -613,7 +613,7 @@ export default function ManagementPage() {
     <div className="space-y-6">
         {isSuperAdmin ? (
             <>
-                 <Card>
+                 <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
                     <CardHeader>
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div className="space-y-1.5">
@@ -628,7 +628,7 @@ export default function ManagementPage() {
                     <StatCard title={t("Total Students")} value={isLoading ? '...' : `${allStudents?.length || 0}`} isLoading={isLoading} icon={<Users className="h-4 w-4 text-muted-foreground" />} description={t('All time')} />
                 </div>
                 <div className="space-y-6">
-                    <Card>
+                    <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
                         <CardHeader>
                             <CardTitle>Aide Security</CardTitle>
                         </CardHeader>
@@ -636,7 +636,7 @@ export default function ManagementPage() {
                             <BiometricManager aide={sessionUser as unknown as Aide} />
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
                         <CardHeader><CardTitle>{t('Data Management')}</CardTitle></CardHeader>
                         <CardContent className="flex flex-col gap-4">
                             <Button variant="outline" onClick={() => setIsExportPhonesModalOpen(true)}><FileDown className="mr-2 h-4 w-4"/> {t('Export Student Phones')}</Button>
@@ -663,22 +663,22 @@ export default function ManagementPage() {
                     <PercentageCalculator />
 
                     {/* Testing & Demo Accounts (Hidden Accounts) */}
-                    <Card className="glass-card shadow-lg border border-border/50 bg-[#131316]/75 backdrop-blur-xl">
+                    <Card className="glass-card shadow-lg border border-[#1E293B] bg-[#0F172A]/95 backdrop-blur-xl">
                         <CardHeader>
-                            <CardTitle className="text-lg font-bold flex items-center gap-2 text-[#22c55e]">
-                                <FlaskConical className="w-5 h-5 text-[#22c55e]" />
+                            <CardTitle className="text-lg font-bold flex items-center gap-2 text-[#3B82F6]">
+                                <FlaskConical className="w-5 h-5 text-[#3B82F6]" />
                                 {t('Testing & Demo Accounts (Hidden Accounts)')}
                             </CardTitle>
-                            <CardDescription>
+                            <CardDescription className="text-slate-400">
                                 {t('Label accounts to be hidden from the public Leaderboard and Discover page. Testing accounts can log in normally but remain anonymous.')}
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
-                            <div className="flex gap-2 p-1 bg-zinc-950 rounded-lg w-full max-w-xs border border-zinc-800">
+                            <div className="flex gap-2 p-1 bg-[#090D16] rounded-lg w-full max-w-xs border border-[#1E293B]">
                                 <Button
                                     type="button"
                                     variant={hiddenAccountsType === 'student' ? 'default' : 'ghost'}
-                                    className={cn("w-1/2 font-semibold text-xs py-1.5 h-auto", hiddenAccountsType === 'student' ? "bg-[#22c55e] text-zinc-950 font-bold hover:bg-[#1eb053]" : "text-zinc-400 hover:text-zinc-200")}
+                                    className={cn("w-1/2 font-semibold text-xs py-1.5 h-auto", hiddenAccountsType === 'student' ? "bg-[#2563EB] text-white font-bold hover:bg-[#3B82F6]" : "text-slate-400 hover:text-slate-200")}
                                     onClick={() => { setHiddenAccountsType('student'); setHiddenAccountsSearch(''); }}
                                 >
                                     {t('Students')}
@@ -686,7 +686,7 @@ export default function ManagementPage() {
                                 <Button
                                     type="button"
                                     variant={hiddenAccountsType === 'teacher' ? 'default' : 'ghost'}
-                                    className={cn("w-1/2 font-semibold text-xs py-1.5 h-auto", hiddenAccountsType === 'teacher' ? "bg-[#22c55e] text-zinc-950 font-bold hover:bg-[#1eb053]" : "text-zinc-400 hover:text-zinc-200")}
+                                    className={cn("w-1/2 font-semibold text-xs py-1.5 h-auto", hiddenAccountsType === 'teacher' ? "bg-[#2563EB] text-white font-bold hover:bg-[#3B82F6]" : "text-slate-400 hover:text-slate-200")}
                                     onClick={() => { setHiddenAccountsType('teacher'); setHiddenAccountsSearch(''); }}
                                 >
                                     {t('Teachers')}
@@ -696,10 +696,10 @@ export default function ManagementPage() {
                             {hiddenAccountsType === 'student' ? (
                                 <div className="space-y-4">
                                     <div className="relative">
-                                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                                         <Input
                                             placeholder={t('Search student by code (e.g. 202401) or name...')}
-                                            className="pl-9 bg-zinc-950 border-zinc-800 focus-visible:ring-primary text-zinc-200 placeholder:text-zinc-500"
+                                            className="pl-9 bg-[#090D16] border-[#1E293B] focus-visible:ring-[#3B82F6] text-slate-200 placeholder:text-slate-500"
                                             value={hiddenAccountsSearch}
                                             onChange={(e) => setHiddenAccountsSearch(e.target.value)}
                                         />
@@ -707,8 +707,8 @@ export default function ManagementPage() {
 
                                     {/* Search Results */}
                                     {debouncedSearch.trim().length > 0 && (
-                                        <div className="space-y-2 border border-zinc-800 rounded-lg p-3 bg-zinc-950/40">
-                                            <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">{t('Search Results')}</h4>
+                                        <div className="space-y-2 border border-[#1E293B] rounded-lg p-3 bg-[#090D16]/60">
+                                            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t('Search Results')}</h4>
                                             {(() => {
                                                 const queryStr = debouncedSearch.toLowerCase().trim();
                                                 const filtered = allStudents?.filter(s => 
@@ -717,19 +717,19 @@ export default function ManagementPage() {
                                                 ) || [];
 
                                                 if (filtered.length === 0) {
-                                                    return <p className="text-xs text-muted-foreground py-2">{t('No students found matching your query.')}</p>;
+                                                    return <p className="text-xs text-slate-400 py-2">{t('No students found matching your query.')}</p>;
                                                 }
 
                                                 return (
-                                                    <div className="divide-y divide-zinc-800">
+                                                    <div className="divide-y divide-[#1E293B]">
                                                         {filtered.slice(0, 10).map(studentDoc => {
                                                             const isHidden = (studentDoc as any).isHiddenAccount === true;
                                                             const isBanned = (studentDoc as any).isBanned === true;
                                                             return (
-                                                                <div key={studentDoc.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between py-2.5 gap-2 border-b border-zinc-800/80 last:border-0">
+                                                                <div key={studentDoc.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between py-2.5 gap-2 border-b border-[#1E293B]/80 last:border-0">
                                                                     <div className="flex flex-col">
                                                                         <div className="flex items-center gap-2">
-                                                                            <span className="text-sm font-bold text-zinc-200">{studentDoc.name || t('Scholar')}</span>
+                                                                            <span className="text-sm font-bold text-slate-200">{studentDoc.name || t('Scholar')}</span>
                                                                             {isBanned && (
                                                                                 <Badge variant="destructive" className="text-[9px] px-1.5 py-0 h-4 font-bold bg-destructive/20 border border-destructive/40 text-destructive flex items-center gap-1">
                                                                                     <Ban className="w-2.5 h-2.5" />
@@ -737,10 +737,10 @@ export default function ManagementPage() {
                                                                                 </Badge>
                                                                             )}
                                                                         </div>
-                                                                        <span className="text-xs text-muted-foreground font-mono">{t('Code')}: {studentDoc.barcodeId}</span>
+                                                                        <span className="text-xs text-slate-400 font-mono tabular-nums">{t('Code')}: {studentDoc.barcodeId}</span>
                                                                     </div>
                                                                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                                                        <Badge variant={isHidden ? "outline" : "default"} className={cn("text-[10px] font-bold px-1.5 py-0.5", isHidden ? "border-amber-600/30 text-amber-500 bg-amber-950/20" : "bg-emerald-950/40 text-emerald-400 border border-emerald-800/40")}>
+                                                                        <Badge variant={isHidden ? "outline" : "default"} className={cn("text-[10px] font-bold px-1.5 py-0.5", isHidden ? "border-amber-500/30 text-[#F59E0B] bg-amber-950/20" : "bg-blue-950/40 text-[#3B82F6] border border-blue-800/40")}>
                                                                             {isHidden ? (
                                                                                 <span className="flex items-center gap-1"><EyeOff className="w-3 h-3" /> {t('Hidden')}</span>
                                                                             ) : (
@@ -750,7 +750,7 @@ export default function ManagementPage() {
                                                                         <Button
                                                                             size="sm"
                                                                             variant="ghost"
-                                                                            className={cn("h-7 px-2 text-xs font-bold transition-all", isHidden ? "text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30" : "text-[#bf7c1c] hover:text-amber-400 hover:bg-amber-950/30")}
+                                                                            className={cn("h-7 px-2 text-xs font-bold transition-all", isHidden ? "text-[#3B82F6] hover:text-blue-300 hover:bg-blue-950/30" : "text-[#F59E0B] hover:text-amber-300 hover:bg-amber-950/30")}
                                                                             onClick={() => handleToggleHiddenAccount(studentDoc.id, true, isHidden)}
                                                                         >
                                                                             {isHidden ? t('Make Public') : t('Hide')}
@@ -758,7 +758,7 @@ export default function ManagementPage() {
                                                                         <Button
                                                                             size="sm"
                                                                             variant="outline"
-                                                                            className={cn("h-7 px-2 text-xs font-bold transition-all border", isBanned ? "border-emerald-500/40 text-emerald-400 hover:bg-emerald-950/30" : "border-destructive/40 text-destructive hover:bg-destructive/10")}
+                                                                            className={cn("h-7 px-2 text-xs font-bold transition-all border", isBanned ? "border-blue-500/40 text-[#3B82F6] hover:bg-blue-950/30" : "border-destructive/40 text-destructive hover:bg-destructive/10")}
                                                                             onClick={() => handleToggleBanAccount(studentDoc.id, true, isBanned)}
                                                                         >
                                                                             {isBanned ? (
@@ -788,19 +788,19 @@ export default function ManagementPage() {
                                 </div>
                             ) : (
                                 <div className="space-y-3">
-                                    <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">{t('All Teachers')}</h4>
+                                    <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t('All Teachers')}</h4>
                                     {(!allTeachers || allTeachers.length === 0) ? (
-                                        <p className="text-xs text-muted-foreground py-2">{t('No registered teachers found.')}</p>
+                                        <p className="text-xs text-slate-400 py-2">{t('No registered teachers found.')}</p>
                                     ) : (
-                                        <div className="border border-zinc-800 rounded-lg divide-y divide-zinc-800 bg-zinc-950/40 max-h-60 overflow-y-auto pr-1">
+                                        <div className="border border-[#1E293B] rounded-lg divide-y divide-[#1E293B] bg-[#090D16]/60 max-h-60 overflow-y-auto pr-1">
                                             {allTeachers.map(teacherDoc => {
                                                 const isHidden = (teacherDoc as any).isHiddenAccount === true;
                                                 const isBanned = (teacherDoc as any).isBanned === true;
                                                 return (
-                                                    <div key={teacherDoc.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between p-3 gap-2 border-b border-zinc-800/80 last:border-0">
+                                                    <div key={teacherDoc.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between p-3 gap-2 border-b border-[#1E293B]/80 last:border-0">
                                                         <div className="flex flex-col">
                                                             <div className="flex items-center gap-2">
-                                                                <span className="text-sm font-bold text-zinc-200">{teacherDoc.name}</span>
+                                                                <span className="text-sm font-bold text-slate-200">{teacherDoc.name}</span>
                                                                 {isBanned && (
                                                                     <Badge variant="destructive" className="text-[9px] px-1.5 py-0 h-4 font-bold bg-destructive/20 border border-destructive/40 text-destructive flex items-center gap-1">
                                                                         <Ban className="w-2.5 h-2.5" />
@@ -808,10 +808,10 @@ export default function ManagementPage() {
                                                                     </Badge>
                                                                 )}
                                                             </div>
-                                                            <span className="text-xs text-muted-foreground font-mono">{teacherDoc.email}</span>
+                                                            <span className="text-xs text-slate-400 font-mono">{teacherDoc.email}</span>
                                                         </div>
                                                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                                                            <Badge variant={isHidden ? "outline" : "default"} className={cn("text-[10px] font-bold px-1.5 py-0.5", isHidden ? "border-amber-600/30 text-amber-500 bg-amber-950/20" : "bg-emerald-950/40 text-emerald-400 border border-emerald-800/40")}>
+                                                            <Badge variant={isHidden ? "outline" : "default"} className={cn("text-[10px] font-bold px-1.5 py-0.5", isHidden ? "border-amber-500/30 text-[#F59E0B] bg-amber-950/20" : "bg-blue-950/40 text-[#3B82F6] border border-blue-800/40")}>
                                                                 {isHidden ? (
                                                                     <span className="flex items-center gap-1"><EyeOff className="w-3 h-3" /> {t('Hidden')}</span>
                                                                 ) : (
@@ -825,22 +825,22 @@ export default function ManagementPage() {
                                                                     <Button
                                                                         size="sm"
                                                                         variant="outline"
-                                                                        className="h-7 px-2 text-xs font-bold border-zinc-700 text-emerald-400 bg-emerald-950/20 hover:bg-emerald-900/40 hover:text-emerald-300 gap-1"
+                                                                        className="h-7 px-2 text-xs font-bold border-[#1E293B] text-[#F59E0B] bg-[#131C2E] hover:bg-[#1E293B] hover:text-amber-300 gap-1"
                                                                         title={t('Teacher Options & Student Info')}
                                                                     >
                                                                         <MoreVertical className="w-3.5 h-3.5" />
                                                                         <span>Info</span>
                                                                     </Button>
                                                                 </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end" className="bg-zinc-900 border-zinc-800 text-zinc-100 p-1 rounded-xl">
+                                                                <DropdownMenuContent align="end" className="bg-[#0F172A] border-[#1E293B] text-slate-100 p-1 rounded-xl">
                                                                     <DropdownMenuItem
                                                                         onClick={() => {
                                                                             setSelectedInfoTeacher(teacherDoc);
                                                                             setIsInfoModalOpen(true);
                                                                         }}
-                                                                        className="gap-2 cursor-pointer text-xs font-bold text-emerald-400 focus:text-emerald-300 focus:bg-emerald-950/50 p-2 rounded-lg"
+                                                                        className="gap-2 cursor-pointer text-xs font-bold text-[#F59E0B] focus:text-amber-300 focus:bg-[#131C2E] p-2 rounded-lg"
                                                                     >
-                                                                        <Info className="w-4 h-4 text-emerald-400" />
+                                                                        <Info className="w-4 h-4 text-[#F59E0B]" />
                                                                         <span>Info (عدد وحسابات الطلاب المربوطة)</span>
                                                                     </DropdownMenuItem>
                                                                 </DropdownMenuContent>
@@ -849,7 +849,7 @@ export default function ManagementPage() {
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                className={cn("h-7 px-2 text-xs font-bold transition-all", isHidden ? "text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30" : "text-[#bf7c1c] hover:text-amber-400 hover:bg-amber-950/30")}
+                                                                className={cn("h-7 px-2 text-xs font-bold transition-all", isHidden ? "text-[#3B82F6] hover:text-blue-300 hover:bg-blue-950/30" : "text-[#F59E0B] hover:text-amber-300 hover:bg-amber-950/30")}
                                                                 onClick={() => handleToggleHiddenAccount(teacherDoc.id, false, isHidden)}
                                                             >
                                                                 {isHidden ? t('Make Public') : t('Hide')}
@@ -857,7 +857,7 @@ export default function ManagementPage() {
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
-                                                                className={cn("h-7 px-2 text-xs font-bold transition-all border", isBanned ? "border-emerald-500/40 text-emerald-400 hover:bg-emerald-950/30" : "border-destructive/40 text-destructive hover:bg-destructive/10")}
+                                                                className={cn("h-7 px-2 text-xs font-bold transition-all border", isBanned ? "border-blue-500/40 text-[#3B82F6] hover:bg-blue-950/30" : "border-destructive/40 text-destructive hover:bg-destructive/10")}
                                                                 onClick={() => handleToggleBanAccount(teacherDoc.id, false, isBanned)}
                                                             >
                                                                 {isBanned ? (
@@ -885,9 +885,9 @@ export default function ManagementPage() {
                             )}
 
                             {/* List of Hidden Accounts Summary */}
-                            <div className="space-y-3 pt-4 border-t border-zinc-800/60">
-                                <h4 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <EyeOff className="w-3.5 h-3.5 text-[#bf7c1c]" />
+                            <div className="space-y-3 pt-4 border-t border-[#1E293B]">
+                                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <EyeOff className="w-3.5 h-3.5 text-[#F59E0B]" />
                                     {t('Currently Hidden Testing Accounts')}
                                 </h4>
                                 {(() => {
@@ -897,27 +897,27 @@ export default function ManagementPage() {
 
                                     if (totalHidden === 0) {
                                         return (
-                                            <div className="text-xs text-muted-foreground p-4 text-center border border-dashed border-zinc-800 rounded-lg bg-zinc-950/20">
+                                            <div className="text-xs text-slate-400 p-4 text-center border border-dashed border-[#1E293B] rounded-lg bg-[#090D16]/40">
                                                 {t('No testing or demo accounts are currently hidden.')}
                                             </div>
                                         );
                                     }
 
                                     return (
-                                        <div className="border border-zinc-800 rounded-lg divide-y divide-zinc-800 bg-zinc-950/40">
+                                        <div className="border border-[#1E293B] rounded-lg divide-y divide-[#1E293B] bg-[#090D16]/60">
                                             {hiddenStudents.map(studentDoc => (
                                                 <div key={studentDoc.id} className="flex items-center justify-between p-3">
                                                     <div className="flex flex-col">
-                                                        <span className="text-sm font-bold text-zinc-200">{studentDoc.name || t('Scholar')}</span>
-                                                        <span className="text-xs text-muted-foreground font-mono flex items-center gap-1.5">
-                                                            <Badge className="bg-zinc-800 text-zinc-300 hover:bg-zinc-800 text-[9px] px-1 py-0 h-auto font-semibold">{t('Student')}</Badge>
+                                                        <span className="text-sm font-bold text-slate-200">{studentDoc.name || t('Scholar')}</span>
+                                                        <span className="text-xs text-slate-400 font-mono tabular-nums flex items-center gap-1.5">
+                                                            <Badge className="bg-[#131C2E] text-slate-300 border border-[#1E293B] hover:bg-[#131C2E] text-[9px] px-1 py-0 h-auto font-semibold">{t('Student')}</Badge>
                                                             {studentDoc.barcodeId}
                                                         </span>
                                                     </div>
                                                     <Button
                                                         size="sm"
                                                         variant="ghost"
-                                                        className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30 text-xs font-bold"
+                                                        className="text-[#3B82F6] hover:text-blue-300 hover:bg-blue-950/30 text-xs font-bold"
                                                         onClick={() => handleToggleHiddenAccount(studentDoc.id, true, true)}
                                                     >
                                                         {t('Make Public')}
@@ -927,16 +927,16 @@ export default function ManagementPage() {
                                             {hiddenTeachers.map(teacherDoc => (
                                                 <div key={teacherDoc.id} className="flex items-center justify-between p-3">
                                                     <div className="flex flex-col">
-                                                        <span className="text-sm font-bold text-zinc-200">{teacherDoc.name}</span>
-                                                        <span className="text-xs text-muted-foreground font-mono flex items-center gap-1.5">
-                                                            <Badge className="bg-zinc-800 text-zinc-300 hover:bg-zinc-800 text-[9px] px-1 py-0 h-auto font-semibold">{t('Teacher')}</Badge>
+                                                        <span className="text-sm font-bold text-slate-200">{teacherDoc.name}</span>
+                                                        <span className="text-xs text-slate-400 font-mono flex items-center gap-1.5">
+                                                            <Badge className="bg-[#131C2E] text-slate-300 border border-[#1E293B] hover:bg-[#131C2E] text-[9px] px-1 py-0 h-auto font-semibold">{t('Teacher')}</Badge>
                                                             {teacherDoc.email}
                                                         </span>
                                                     </div>
                                                     <Button
                                                         size="sm"
                                                         variant="ghost"
-                                                        className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30 text-xs font-bold"
+                                                        className="text-[#3B82F6] hover:text-blue-300 hover:bg-blue-950/30 text-xs font-bold"
                                                         onClick={() => handleToggleHiddenAccount(teacherDoc.id, false, true)}
                                                     >
                                                         {t('Make Public')}
@@ -986,7 +986,7 @@ export default function ManagementPage() {
                                     <div className="space-y-2 border-t pt-2">
                                         <h4 className="font-semibold text-sm">{t('New Enrollments vs Renewals')}</h4>
                                         <div className="text-center p-2 rounded-md bg-muted/50">
-                                            <p><span className="text-green-600 font-bold">{newMemberAndRenewalStats.new}</span> {t('New')} / <span className="text-blue-600 font-bold">{newMemberAndRenewalStats.renewals}</span> {t('Renew')}</p>
+                                            <p><span className="text-[#3B82F6] font-bold tabular-nums">{newMemberAndRenewalStats.new}</span> {t('New')} · <span className="text-[#F59E0B] font-bold tabular-nums">{newMemberAndRenewalStats.renewals}</span> {t('Renew')}</p>
                                         </div>
                                     </div>
                                     <div className="space-y-2 border-t pt-2">
@@ -1005,12 +1005,12 @@ export default function ManagementPage() {
                     </Card>
                     <PercentageCalculator />
                 </div>
-                 <Card>
+                 <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
                     <CardHeader>
                         <div className="flex justify-between items-center">
                             <div>
                                 <CardTitle className="flex items-center gap-2"><AlertCircle className="h-5 w-5 text-destructive" />{t('Debt Tracking')}</CardTitle>
-                                <CardDescription>{`${debtSummary.studentsInDebt.length} ${t('students with')} £${debtSummary.totalDebt.toFixed(2)} ${t('in total debt.')}`}</CardDescription>
+                                <CardDescription className="tabular-nums">{`${debtSummary.studentsInDebt.length} ${t('students with')} £${debtSummary.totalDebt.toFixed(2)} ${t('in total debt.')}`}</CardDescription>
                             </div>
                             <div className="w-48">
                                 <Select value={debtPlanFilter} onValueChange={setDebtPlanFilter}>
@@ -1034,9 +1034,9 @@ export default function ManagementPage() {
                                         debtSummary.studentsInDebt.map(student => (
                                             <TableRow key={student.id}>
                                                 <TableCell className="font-medium">{student.name}</TableCell>
-                                                <TableCell>{student.phoneNumber}</TableCell>
+                                                <TableCell className="tabular-nums">{student.phoneNumber}</TableCell>
                                                 <TableCell>{t(student.centerName || '')}</TableCell>
-                                                <TableCell className="text-right"><Badge variant="destructive">£{getTotalDebt(student.activeSubscriptions).toFixed(2)}</Badge></TableCell>
+                                                <TableCell className="text-right"><Badge variant="destructive" className="tabular-nums">£{getTotalDebt(student.activeSubscriptions).toFixed(2)}</Badge></TableCell>
                                             </TableRow>
                                         ))
                                     ) : (

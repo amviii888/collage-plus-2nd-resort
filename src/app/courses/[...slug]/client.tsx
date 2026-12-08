@@ -474,6 +474,46 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [duration, setDuration] = useState(0);
     const [isMuted, setIsMuted] = useState(false);
     const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+    const pendingSpeedRef = useRef<number>(1);
+    const [showControls, setShowControls] = useState(true);
+    const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
+    const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const scheduleControlsHide = useCallback(() => {
+        setShowControls(true);
+        if (hideControlsTimerRef.current) {
+            clearTimeout(hideControlsTimerRef.current);
+            hideControlsTimerRef.current = null;
+        }
+        if (isPlaying && !isSpeedMenuOpen) {
+            hideControlsTimerRef.current = setTimeout(() => {
+                setShowControls(false);
+            }, 3000);
+        }
+    }, [isPlaying, isSpeedMenuOpen]);
+
+    useEffect(() => {
+        if (!isPlaying || isSpeedMenuOpen) {
+            if (hideControlsTimerRef.current) {
+                clearTimeout(hideControlsTimerRef.current);
+                hideControlsTimerRef.current = null;
+            }
+            setShowControls(true);
+            return;
+        }
+        scheduleControlsHide();
+        return () => {
+            if (hideControlsTimerRef.current) {
+                clearTimeout(hideControlsTimerRef.current);
+                hideControlsTimerRef.current = null;
+            }
+        };
+    }, [isPlaying, isSpeedMenuOpen, scheduleControlsHide]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        window.dispatchEvent(new CustomEvent('mol5saty_video_play_state', { detail: { isPlaying } }));
+    }, [isPlaying]);
 
     const formatFormattedTime = (totalSeconds: number) => {
         if (!totalSeconds || isNaN(totalSeconds) || totalSeconds < 0) return '00:00';
@@ -481,25 +521,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         const s = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
         return `${m}:${s}`;
     };
-
-    const handleSpeedChange = (speed: number) => {
-        setPlaybackSpeed(speed);
-        sendPlayerCommand('setPlaybackRate', speed);
-        if (iframeRef.current?.contentWindow) {
-            try {
-                iframeRef.current.contentWindow.postMessage(JSON.stringify({ context: 'player.js', method: 'setPlaybackRate', value: speed }), '*');
-                iframeRef.current.contentWindow.postMessage(JSON.stringify({ method: 'playbackRate', value: speed }), '*');
-                iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [speed] }), '*');
-            } catch (e) {}
-        }
-    };
-
-    useEffect(() => {
-        setIsPlaying(false);
-        setHasStarted(false);
-        setCurrentTime(0);
-        setDuration(0);
-    }, [currentVideoId]);
 
     const sendPlayerCommand = useCallback((method: string, value: any = null) => {
         if (!iframeRef.current?.contentWindow) return;
@@ -525,36 +546,75 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 cw.postMessage(JSON.stringify({ method: method }), '*');
             } else if (method === 'mute' || method === 'unmute') {
                 cw.postMessage(JSON.stringify({ method: method }), '*');
+            } else if (method === 'setPlaybackRate' || method === 'playbackRate') {
+                const rate = Number(value) || 1;
+                cw.postMessage(JSON.stringify({ context: 'player.js', method: 'setPlaybackRate', value: rate }), '*');
+                cw.postMessage(JSON.stringify({ method: 'setPlaybackRate', value: rate }), '*');
+                cw.postMessage(JSON.stringify({ method: 'playbackRate', value: rate }), '*');
+                cw.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [rate] }), '*');
             }
         } catch (err) {}
     }, []);
 
-    const togglePlayPause = () => {
+    const applyPlaybackSpeed = useCallback((speed: number) => {
+        sendPlayerCommand('setPlaybackRate', speed);
+        sendPlayerCommand('playbackRate', speed);
+        const videoEl = playerContainerRef.current?.querySelector('video');
+        if (videoEl) {
+            try {
+                videoEl.playbackRate = speed;
+            } catch {}
+        }
+    }, [sendPlayerCommand]);
+
+    const handleSpeedChange = useCallback((speed: number) => {
+        pendingSpeedRef.current = speed;
+        setPlaybackSpeed(speed);
+        applyPlaybackSpeed(speed);
+        scheduleControlsHide();
+    }, [applyPlaybackSpeed, scheduleControlsHide]);
+
+    useEffect(() => {
+        setIsPlaying(false);
+        setHasStarted(false);
+        setCurrentTime(0);
+        setDuration(0);
+        setShowControls(true);
+    }, [currentVideoId]);
+
+    const togglePlayPause = useCallback(() => {
         const next = !isPlaying;
         setIsPlaying(next);
         setHasStarted(true);
         sendPlayerCommand(next ? 'play' : 'pause');
-    };
+        if (next && pendingSpeedRef.current !== 1) {
+            applyPlaybackSpeed(pendingSpeedRef.current);
+        }
+        scheduleControlsHide();
+    }, [isPlaying, sendPlayerCommand, applyPlaybackSpeed, scheduleControlsHide]);
 
-    const handleSkipBackward = () => {
+    const handleSkipBackward = useCallback(() => {
         const target = Math.max(0, currentTime - 10);
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
         sendPlayerCommand('seek', target);
-    };
+        scheduleControlsHide();
+    }, [currentTime, sendPlayerCommand, scheduleControlsHide]);
 
-    const handleSkipForward = () => {
+    const handleSkipForward = useCallback(() => {
         const target = duration > 0 ? Math.min(duration, currentTime + 10) : currentTime + 10;
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
         sendPlayerCommand('seek', target);
-    };
+        scheduleControlsHide();
+    }, [currentTime, duration, sendPlayerCommand, scheduleControlsHide]);
 
-    const toggleMute = () => {
+    const toggleMute = useCallback(() => {
         const next = !isMuted;
         setIsMuted(next);
         sendPlayerCommand(next ? 'mute' : 'unmute');
-    };
+        scheduleControlsHide();
+    }, [isMuted, sendPlayerCommand, scheduleControlsHide]);
 
     useEffect(() => {
         const handlePlayerMessage = (e: MessageEvent) => {
@@ -571,12 +631,24 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     sendPlayerCommand('addEventListener', 'pause');
                     sendPlayerCommand('addEventListener', 'timeupdate');
                     sendPlayerCommand('addEventListener', 'ended');
+                    if (pendingSpeedRef.current !== 1) {
+                        applyPlaybackSpeed(pendingSpeedRef.current);
+                    }
                 }
                 if (evtName === 'play' || evtName === 'playing') {
                     setIsPlaying(true);
                     setHasStarted(true);
+                    if (pendingSpeedRef.current !== 1) {
+                        applyPlaybackSpeed(pendingSpeedRef.current);
+                    }
                 } else if (evtName === 'pause' || evtName === 'ended') {
-                    setIsPlaying(evtName === 'play');
+                    setIsPlaying(false);
+                } else if (evtName === 'ratechange' || evtName === 'playbackRate') {
+                    const reportedRate = Number(data.value?.playbackRate ?? data.value ?? data.playbackRate);
+                    if (reportedRate && [0.75, 1, 1.25, 1.5, 1.75, 2].includes(reportedRate)) {
+                        pendingSpeedRef.current = reportedRate;
+                        setPlaybackSpeed(reportedRate);
+                    }
                 } else if (evtName === 'timeupdate' || evtName === 'progress') {
                     const sec = typeof data.value?.seconds === 'number' ? data.value.seconds 
                         : (typeof data.value?.currentTime === 'number' ? data.value.currentTime
@@ -595,7 +667,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
         window.addEventListener('message', handlePlayerMessage);
         return () => window.removeEventListener('message', handlePlayerMessage);
-    }, [sendPlayerCommand]);
+    }, [sendPlayerCommand, applyPlaybackSpeed]);
 
     useEffect(() => {
         if (!isPlaying) return;
@@ -676,7 +748,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
     };
     
-    // Check if user has full access to the entire course
+    const clampCourseViewLimit = (val?: number | null) => Math.min(3, Math.max(1, Number(val) || 3));
+
+    // Check if user has full access to the entire course (strict 1..3 view cap)
     const hasFullAccess = useMemo(() => {
         const currentCourse = course;
         if (!currentCourse) return false;
@@ -684,19 +758,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         
         if (effectiveCourseAccess) {
             if (effectiveCourseAccess.fullAccess || effectiveCourseAccess.granted) {
-                const limit = effectiveCourseAccess.viewLimit ?? currentCourse?.viewLimit ?? 3;
-                if (limit === 0) return true;
+                const limit = clampCourseViewLimit(effectiveCourseAccess.viewLimit ?? currentCourse?.viewLimit);
                 return (effectiveCourseAccess.viewCount ?? 0) < limit;
             }
         }
         return false;
     }, [course, isOwner, effectiveCourseAccess]);
 
-    // Check if views are exhausted
+    // Check if views are exhausted (strict 1..3 view cap)
     const isViewsExhausted = useMemo(() => {
         if (!effectiveCourseAccess || isOwner || !course?.locked) return false;
-        const limit = effectiveCourseAccess.viewLimit ?? course?.viewLimit ?? 3;
-        if (limit <= 0) return false;
+        const limit = clampCourseViewLimit(effectiveCourseAccess.viewLimit ?? course?.viewLimit);
         return (effectiveCourseAccess.viewCount ?? 0) >= limit;
     }, [effectiveCourseAccess, isOwner, course]);
 
@@ -1003,11 +1075,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const progress = flatVideos.length > 0 ? (watchedVideoIds.size / flatVideos.length) * 100 : 0;
     
     return (
-        <div className="flex flex-col min-h-screen">
-            <header className="flex-shrink-0 h-16 flex items-center px-4 border-b bg-background z-20">
-                <Button variant="ghost" asChild>
-                    <Link href={`/teacher?id=${teacherId}`}>
-                        <ArrowLeft className="mr-2"/> Back to Teacher Profile
+        <div className="flex flex-col min-h-screen bg-[#090D16] text-slate-100">
+            <header className="flex-shrink-0 h-16 flex items-center px-4 border-b border-[#1E293B] bg-[#0F172A]/95 backdrop-blur-md z-20">
+                <Button variant="ghost" asChild className="text-slate-200 hover:text-white hover:bg-[#131C2E]">
+                    <Link href={`/teacher?id=${teacherId}`} className="flex items-center">
+                        <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
+                        <span>العودة إلى ملف المعلم</span>
                     </Link>
                 </Button>
              </header>
@@ -1058,20 +1131,20 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     ) : (
                         <div className="flex flex-col">
                             {/* Watch Now Bar */}
-                            <div className="flex items-center justify-between px-4 py-2.5 bg-zinc-950 border-b border-zinc-800 text-xs text-zinc-300">
+                            <div className="flex items-center justify-between px-4 py-2.5 bg-[#0F172A] border-b border-[#1E293B] text-xs text-slate-300">
                                 <div className="flex items-center gap-2">
-                                    <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                                    <span className="font-bold text-emerald-400">مشاهدة المحاضرة الآن (Watch Now)</span>
-                                    <span className="text-zinc-600">|</span>
+                                    <span className="flex h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
+                                    <span className="font-bold text-amber-400">مشاهدة المحاضرة الآن</span>
+                                    <span className="text-slate-600">|</span>
                                     <span className="font-medium text-white truncate max-w-[200px] sm:max-w-md">{currentVideo?.title}</span>
                                 </div>
                                 {displayCourse.price && displayCourse.price > 0 ? (
-                                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-[10px]">
-                                        {hasFullAccess ? 'مفتوح بالكامل (Full Access)' : `وحدة مفعلة (${activeVideoUnit?.title || 'Unit'})`}
+                                    <Badge variant="outline" className="border-blue-500/40 text-blue-300 bg-blue-500/10 font-mono text-[10px]">
+                                        {hasFullAccess ? 'مفتوح بالكامل' : `وحدة مفعلة (${activeVideoUnit?.title || 'الوحدة'})`}
                                     </Badge>
                                 ) : (
-                                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-[10px]">
-                                        مجاني Free
+                                    <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 font-mono text-[10px]">
+                                        مجاني
                                     </Badge>
                                 )}
                             </div>
@@ -1081,6 +1154,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                     "relative w-full aspect-video bg-black flex-shrink-0 overflow-hidden select-none protected-media no-capture group",
                                     isPlayerFullscreen && "fixed inset-0 z-[2147483646] w-screen h-screen aspect-auto"
                                 )}
+                                onMouseMove={scheduleControlsHide}
+                                onMouseEnter={scheduleControlsHide}
+                                onTouchStart={scheduleControlsHide}
                                 onContextMenu={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
@@ -1120,9 +1196,16 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             }}
                                         />
 
-                                        {/* Quick-Action Controls Bar: Progress Bar + Play/Pause, -10s, +10s, Speed, Volume, Fullscreen (z-50) */}
+                                        {/* Quick-Action Controls Bar: auto-hides after 3s idle while playing, softer resting opacity */}
                                         <div 
-                                            className="absolute bottom-3 left-3 right-3 z-50 flex flex-col gap-2 pointer-events-auto select-none opacity-95 transition-opacity"
+                                            className={cn(
+                                                "absolute bottom-3 left-3 right-3 z-50 flex flex-col gap-2 select-none transition-all duration-300",
+                                                (showControls || !isPlaying || isSpeedMenuOpen)
+                                                    ? "opacity-100 translate-y-0 pointer-events-auto"
+                                                    : "opacity-0 translate-y-2 pointer-events-none"
+                                            )}
+                                            onMouseMove={scheduleControlsHide}
+                                            onTouchStart={scheduleControlsHide}
                                             onContextMenu={(e) => {
                                                 e.preventDefault();
                                                 e.stopPropagation();
@@ -1131,10 +1214,10 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         >
                                             {/* Scrubbable Timeline Progress Bar */}
                                             <div 
-                                                className="flex items-center gap-2.5 bg-black/90 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-zinc-800 shadow-2xl"
+                                                className="flex items-center gap-2.5 bg-[#0F172A]/65 hover:bg-[#0F172A]/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-[#1E293B]/80 shadow-xl transition-colors"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
-                                                <span className="text-[11px] font-mono text-emerald-400 font-bold min-w-[40px]">
+                                                <span className="text-[11px] font-mono text-amber-400 font-bold min-w-[40px] tabular-nums">
                                                     {formatFormattedTime(currentTime)}
                                                 </span>
                                                 <input
@@ -1147,21 +1230,22 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                         setCurrentTime(newTime);
                                                         sendPlayerCommand('setCurrentTime', newTime);
                                                         sendPlayerCommand('seek', newTime);
+                                                        scheduleControlsHide();
                                                     }}
                                                     onMouseDown={(e) => e.stopPropagation()}
                                                     onTouchStart={(e) => e.stopPropagation()}
                                                     onClick={(e) => e.stopPropagation()}
-                                                    className="flex-1 h-1.5 accent-emerald-500 bg-zinc-800 rounded-lg cursor-pointer transition-all hover:h-2"
-                                                    title="سحب أو ضغط للتنقل والتخطي داخل الفيديو (Seek Bar)"
+                                                    className="flex-1 h-1.5 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2"
+                                                    title="شريط تقدم الفيديو"
                                                 />
-                                                <span className="text-[11px] font-mono text-zinc-400 font-medium min-w-[40px] text-right">
+                                                <span className="text-[11px] font-mono text-slate-300 font-medium min-w-[40px] text-end tabular-nums">
                                                     {duration > 0 ? formatFormattedTime(duration) : '--:--'}
                                                 </span>
                                             </div>
 
                                             {/* Buttons & Speed Controls Row */}
                                             <div className="flex items-center justify-between gap-2">
-                                                <div className="flex items-center gap-1 sm:gap-2 bg-black/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-zinc-800 text-xs text-zinc-300 shadow-2xl">
+                                                <div className="flex items-center gap-1 sm:gap-2 bg-[#0F172A]/65 hover:bg-[#0F172A]/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#1E293B]/80 text-xs text-slate-200 shadow-xl transition-colors">
                                                     {/* Play / Pause button */}
                                                     <button
                                                         type="button"
@@ -1169,18 +1253,18 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             e.stopPropagation();
                                                             togglePlayPause();
                                                         }}
-                                                        className="flex items-center gap-1 font-bold text-white hover:text-emerald-400 transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5"
+                                                        className="flex items-center gap-1 font-bold text-white hover:text-blue-400 transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5"
                                                         title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
                                                     >
                                                         {isPlaying ? (
-                                                            <Pause className="w-4 h-4 text-emerald-400" />
+                                                            <Pause className="w-4 h-4 text-blue-400" />
                                                         ) : (
-                                                            <Play className="w-4 h-4 text-emerald-400 fill-emerald-400" />
+                                                            <Play className="w-4 h-4 text-blue-400 fill-blue-400" />
                                                         )}
                                                         <span className="hidden sm:inline text-xs">{isPlaying ? "إيقاف" : "تشغيل"}</span>
                                                     </button>
 
-                                                    <span className="text-zinc-700">|</span>
+                                                    <span className="text-slate-700">|</span>
 
                                                     {/* -10s Skip Backward */}
                                                     <button
@@ -1189,11 +1273,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             e.stopPropagation();
                                                             handleSkipBackward();
                                                         }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-zinc-300"
+                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
                                                         title="رجوع 10 ثواني للخلف"
                                                     >
                                                         <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                                                        <span className="text-[11px] font-mono font-bold">-10s</span>
+                                                        <span className="text-[11px] font-mono font-bold tabular-nums">-10s</span>
                                                     </button>
 
                                                     {/* +10s Skip Forward */}
@@ -1203,14 +1287,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             e.stopPropagation();
                                                             handleSkipForward();
                                                         }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-zinc-300"
+                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
                                                         title="تقديم 10 ثواني للأمام"
                                                     >
-                                                        <RotateCw className="w-3.5 h-3.5 text-emerald-400" />
-                                                        <span className="text-[11px] font-mono font-bold">+10s</span>
+                                                        <RotateCw className="w-3.5 h-3.5 text-blue-400" />
+                                                        <span className="text-[11px] font-mono font-bold tabular-nums">+10s</span>
                                                     </button>
 
-                                                    <span className="text-zinc-700">|</span>
+                                                    <span className="text-slate-700">|</span>
 
                                                     {/* Volume Mute Toggle */}
                                                     <button
@@ -1219,32 +1303,32 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             e.stopPropagation();
                                                             toggleMute();
                                                         }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-zinc-300"
+                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
                                                         title={isMuted ? "تشغيل الصوت" : "كتم الصوت"}
                                                     >
                                                         {isMuted ? (
                                                             <VolumeX className="w-3.5 h-3.5 text-red-400" />
                                                         ) : (
-                                                            <Volume2 className="w-3.5 h-3.5 text-zinc-300" />
+                                                            <Volume2 className="w-3.5 h-3.5 text-slate-300" />
                                                         )}
                                                     </button>
 
-                                                    <span className="text-zinc-700">|</span>
+                                                    <span className="text-slate-700">|</span>
 
                                                     {/* Playback Speed Dropdown Selector */}
-                                                    <DropdownMenu>
+                                                    <DropdownMenu open={isSpeedMenuOpen} onOpenChange={(open) => { setIsSpeedMenuOpen(open); if (open) setShowControls(true); }}>
                                                         <DropdownMenuTrigger asChild>
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => e.stopPropagation()}
-                                                                className="flex items-center gap-1.5 font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-white/5 text-xs font-mono"
+                                                                className="flex items-center gap-1.5 font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-white/5 text-xs font-mono tabular-nums"
                                                                 title="تغيير سرعة عرض الفيديو"
                                                             >
                                                                 <Gauge className="w-3.5 h-3.5 text-amber-400" />
                                                                 <span>{playbackSpeed}x</span>
                                                             </button>
                                                         </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="center" className="bg-zinc-950 border-zinc-800 text-zinc-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-[2147483647]">
+                                                        <DropdownMenuContent align="center" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-[2147483647]">
                                                             {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
                                                                 <DropdownMenuItem
                                                                     key={spd}
@@ -1253,36 +1337,36 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                                         handleSpeedChange(spd);
                                                                     }}
                                                                     className={cn(
-                                                                        "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg",
-                                                                        playbackSpeed === spd ? "bg-emerald-500/20 text-emerald-400" : "hover:bg-zinc-900 text-zinc-300"
+                                                                        "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
+                                                                        playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
                                                                     )}
                                                                 >
                                                                     <span>{spd}x</span>
-                                                                    {playbackSpeed === spd && <span className="text-[10px] text-emerald-400 font-sans">نشط</span>}
+                                                                    {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">نشط</span>}
                                                                 </DropdownMenuItem>
                                                             ))}
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
                                                 </div>
 
-                                                {/* High-Visibility Protected Fullscreen Toggle Button */}
+                                                {/* Protected Fullscreen Toggle Button (soft resting opacity) */}
                                                 <button
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         togglePlayerFullscreen();
                                                     }}
-                                                    className="bg-black/90 hover:bg-black text-emerald-400 hover:text-emerald-300 border border-emerald-500/50 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xl transition-all active:scale-95 cursor-pointer"
+                                                    className="bg-[#0F172A]/65 hover:bg-[#0F172A]/95 text-blue-300 hover:text-white border border-blue-500/40 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xl transition-all active:scale-95 cursor-pointer"
                                                     title="تفعيل العرض بالشاشة الكاملة مع العلامة المائية للحماية"
                                                 >
                                                     {isPlayerFullscreen ? (
                                                         <>
-                                                            <Minimize2 className="w-3.5 h-3.5 text-emerald-400" />
+                                                            <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
                                                             <span>خروج</span>
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+                                                            <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
                                                             <span>شاشة كاملة محمية</span>
                                                         </>
                                                     )}
@@ -1290,25 +1374,26 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             </div>
                                         </div>
 
-                                        {/* Dynamic Ultra Watermark: Z-Index 40, floating permanently on top */}
+                                        {/* Dynamic Ultra Watermark: Always visible outside auto-hidden controls wrapper */}
                                         <DynamicWatermark 
                                             studentId={activeStudentId || user?.uid || 'viewer'} 
                                             teacherId={teacherId}
                                             config={teacher?.watermarkConfig}
+                                            isVideoPlaying={isPlaying}
                                             enableQrStamp={currentVideo?.enableQrStamp ?? displayCourse?.enableQrStamp ?? true}
                                             enableAudioTts={currentVideo?.enableAudioTts ?? displayCourse?.enableAudioTts ?? true}
                                             enableVisualWatermark={currentVideo?.enableVisualWatermark ?? displayCourse?.enableVisualWatermark ?? true}
                                         />
                                     </>
                                 ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-destructive-foreground bg-destructive">Invalid Video URL</div>
+                                    <div className="w-full h-full flex items-center justify-center text-destructive-foreground bg-destructive">رابط الفيديو غير صالح</div>
                                 )}
                             </div>
 
                             {/* Dedicated External Progress & Seek Bar Controller Bar (Always accessible right below player) */}
-                            <div className="p-3 bg-zinc-950 border-b border-zinc-800 flex flex-col gap-2">
+                            <div className="p-3 bg-[#0F172A] border-b border-[#1E293B] flex flex-col gap-2">
                                 <div className="flex items-center gap-3">
-                                    <span className="text-xs font-mono font-bold text-emerald-400 min-w-[45px]">
+                                    <span className="text-xs font-mono font-bold text-amber-400 min-w-[45px] tabular-nums">
                                         {formatFormattedTime(currentTime)}
                                     </span>
                                     <input
@@ -1322,10 +1407,10 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             sendPlayerCommand('setCurrentTime', newTime);
                                             sendPlayerCommand('seek', newTime);
                                         }}
-                                        className="flex-1 h-2 accent-emerald-500 bg-zinc-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
-                                        title="شريط تقدم الفيديو: يمكنك السحب والضغط للتقديم والتأخير بسهولة"
+                                        className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
+                                        title="شريط تقدم الفيديو"
                                     />
-                                    <span className="text-xs font-mono font-medium text-zinc-400 min-w-[45px] text-right">
+                                    <span className="text-xs font-mono font-medium text-slate-400 min-w-[45px] text-end tabular-nums">
                                         {duration > 0 ? formatFormattedTime(duration) : '--:--'}
                                     </span>
                                 </div>
@@ -1334,16 +1419,16 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         <button
                                             type="button"
                                             onClick={togglePlayPause}
-                                            className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold hover:bg-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
+                                            className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                                         >
-                                            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-emerald-400" />}
+                                            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
                                             <span>{isPlaying ? 'إيقاف' : 'تشغيل'}</span>
                                         </button>
 
                                         <button
                                             type="button"
                                             onClick={handleSkipBackward}
-                                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer"
+                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
                                         >
                                             <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
                                             <span>-10s</span>
@@ -1352,9 +1437,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         <button
                                             type="button"
                                             onClick={handleSkipForward}
-                                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer"
+                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
                                         >
-                                            <RotateCw className="w-3.5 h-3.5 text-emerald-400" />
+                                            <RotateCw className="w-3.5 h-3.5 text-blue-400" />
                                             <span>+10s</span>
                                         </button>
                                     </div>
@@ -1364,24 +1449,24 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             <DropdownMenuTrigger asChild>
                                                 <button
                                                     type="button"
-                                                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-amber-400 font-mono font-bold hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                                                    className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 flex items-center gap-1 cursor-pointer tabular-nums"
                                                 >
                                                     <Gauge className="w-3.5 h-3.5" />
                                                     <span>{playbackSpeed}x</span>
                                                 </button>
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end" className="bg-zinc-950 border-zinc-800 text-zinc-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-50">
+                                            <DropdownMenuContent align="end" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-50">
                                                 {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
                                                     <DropdownMenuItem
                                                         key={spd}
                                                         onClick={() => handleSpeedChange(spd)}
                                                         className={cn(
-                                                            "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg",
-                                                            playbackSpeed === spd ? "bg-emerald-500/20 text-emerald-400" : "hover:bg-zinc-900 text-zinc-300"
+                                                            "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
+                                                            playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
                                                         )}
                                                     >
                                                         <span>{spd}x</span>
-                                                        {playbackSpeed === spd && <span className="text-[10px] text-emerald-400 font-sans">نشط</span>}
+                                                        {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">نشط</span>}
                                                     </DropdownMenuItem>
                                                 ))}
                                             </DropdownMenuContent>
@@ -1390,9 +1475,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         <button
                                             type="button"
                                             onClick={togglePlayerFullscreen}
-                                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-bold hover:text-white flex items-center gap-1 cursor-pointer"
+                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-bold hover:text-white flex items-center gap-1 cursor-pointer"
                                         >
-                                            <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+                                            <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
                                             <span className="hidden sm:inline">شاشة كاملة</span>
                                         </button>
                                     </div>
@@ -1401,19 +1486,23 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         </div>
                     )}
 
-                    {hasAccess && displayCourse.locked && effectiveCourseAccess && (effectiveCourseAccess.viewLimit ?? 0) > 0 && (
-                        <Alert className="m-4 md:m-6 bg-primary/10 border-primary/30">
-                            <Info className="h-4 w-4 !text-primary" />
-                            <AlertTitle>
-                                {effectiveCourseAccess.fullAccess 
-                                    ? `مشاهدات محددة للكورس كامل (${effectiveCourseAccess.viewLimit || 3} مشاهدات)` 
-                                    : `وصول مخصص للوحدة (${effectiveCourseAccess.viewLimit || 3} مشاهدات مسموحة)`}
-                            </AlertTitle>
-                            <AlertDescription>
-                                متبقي لديك {Math.max(0, (effectiveCourseAccess.viewLimit || 3) - (effectiveCourseAccess.viewCount || 0))} مشاهدات من أصل {effectiveCourseAccess.viewLimit || 3} المحددة من أستاذ المادة.
-                            </AlertDescription>
-                        </Alert>
-                    )}
+                    {hasAccess && displayCourse.locked && effectiveCourseAccess && (() => {
+                        const effectiveLimit = clampCourseViewLimit(effectiveCourseAccess.viewLimit ?? displayCourse.viewLimit);
+                        const remainingViews = Math.max(0, effectiveLimit - (effectiveCourseAccess.viewCount || 0));
+                        return (
+                            <Alert className="m-4 md:m-6 bg-[#131C2E] border-[#1E293B] text-slate-100">
+                                <Info className="h-4 w-4 !text-amber-400" />
+                                <AlertTitle className="font-bold text-white tabular-nums">
+                                    {effectiveCourseAccess.fullAccess 
+                                        ? `مشاهدات محددة للكورس كامل (${effectiveLimit} مشاهدات كحد أقصى)` 
+                                        : `وصول مخصص للوحدة (${effectiveLimit} مشاهدات مسموحة)`}
+                                </AlertTitle>
+                                <AlertDescription className="text-slate-300 tabular-nums">
+                                    متبقي لديك {remainingViews} مشاهدات من أصل {effectiveLimit} المحددة من أستاذ المادة.
+                                </AlertDescription>
+                            </Alert>
+                        );
+                    })()}
 
                      <div className="flex-grow">
                         <div className="p-6 space-y-6 text-text-primary">

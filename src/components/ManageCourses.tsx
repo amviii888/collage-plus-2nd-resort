@@ -120,7 +120,7 @@ const courseSchema = z.object({
   locked: z.boolean(),
   lockMode: z.enum(['requests_only', 'codes_only', 'both']).default('codes_only').optional(),
   price: z.coerce.number().min(0).optional(),
-  viewLimit: z.coerce.number().int().min(0).optional(),
+  viewLimit: z.coerce.number().int().min(1, 'الحد الأدنى للمشاهدات هو 1').max(3, 'الحد الأقصى للمشاهدات هو 3').default(3),
   testId: z.string().optional(),
   enableQrStamp: z.boolean().optional(),
   enableAudioTts: z.boolean().optional(),
@@ -594,7 +594,7 @@ function CourseForm({
         locked: courseToEdit.locked || false,
         lockMode: courseToEdit.lockMode || 'both',
         price: courseToEdit.price ?? 0,
-        viewLimit: courseToEdit.viewLimit ?? 3,
+        viewLimit: Math.min(3, Math.max(1, Number(courseToEdit.viewLimit) || 3)),
         units:
           courseToEdit.units ||
           (courseToEdit.videos ? [{ id: uuidv4(), title: 'Unit 1', videos: courseToEdit.videos }] : []),
@@ -648,7 +648,7 @@ function CourseForm({
         locked: courseToEdit.locked || false,
         lockMode: courseToEdit.lockMode || 'codes_only',
         price: courseToEdit.price ?? 0,
-        viewLimit: courseToEdit.viewLimit ?? 3,
+        viewLimit: Math.min(3, Math.max(1, Number(courseToEdit.viewLimit) || 3)),
         units:
           courseToEdit.units ||
           (courseToEdit.videos ? [{ id: uuidv4(), title: 'Unit 1', videos: courseToEdit.videos }] : []),
@@ -887,7 +887,7 @@ function CourseForm({
         locked: Boolean(data.locked),
         lockMode: 'codes_only',
         price: Number(data.price ?? 0),
-        viewLimit: Number(data.viewLimit ?? 3),
+        viewLimit: Math.min(3, Math.max(1, Math.round(Number(data.viewLimit) || 3))),
         enableQrStamp: data.enableQrStamp ?? true,
         enableAudioTts: data.enableAudioTts ?? true,
         enableVisualWatermark: data.enableVisualWatermark ?? true,
@@ -1731,17 +1731,18 @@ function CourseForm({
 
                     <div className="space-y-1">
                       <Label htmlFor="viewLimit" className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
-                        Maximum Allowed Student Opens (View Limit)
+                        الحد الأقصى لمرات فتح الكورس (1 إلى 3 مشاهدات)
                       </Label>
                       <Input
                         id="viewLimit"
                         type="number"
-                        min="0"
+                        min="1"
+                        max="3"
                         {...register('viewLimit')}
-                        className="bg-white dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white h-9 text-xs"
+                        className="bg-white dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white h-9 text-xs tabular-nums"
                       />
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        0 means unlimited views after unlock.
+                        مسموح للطالب بـ 1 إلى 3 مشاهدات كحد أقصى لكل تفعيل (الافتراضي: 3 مشاهدات).
                       </p>
                     </div>
                   </div>

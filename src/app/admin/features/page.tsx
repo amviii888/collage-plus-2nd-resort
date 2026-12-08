@@ -83,15 +83,15 @@ export default function AdminFeatureManagementPage() {
     <div className="p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
       
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1E293B] pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB]/20 text-[#3B82F6] flex items-center justify-center">
               <SlidersHorizontal className="w-4 h-4" />
             </div>
             <h1 className="text-2xl font-black text-white tracking-tight">Feature Management</h1>
           </div>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-slate-400 mt-1">
             Toggle specific auxiliary features on or off as requested.
           </p>
         </div>
@@ -101,25 +101,25 @@ export default function AdminFeatureManagementPage() {
             variant="outline" 
             size="sm" 
             onClick={resetToDefaults}
-            className="border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+            className="border-[#1E293B] bg-[#131C2E] text-slate-300 hover:bg-[#1E293B]"
           >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            <RotateCcw className="w-3.5 h-3.5 me-1.5" />
             Reset Defaults
           </Button>
 
           <Button 
             onClick={saveFlags} 
             disabled={!hasChanges || isSaving}
-            className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
+            className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold"
           >
-            <Save className="w-3.5 h-3.5 mr-1.5" />
+            <Save className="w-3.5 h-3.5 me-1.5" />
             {isSaving ? 'Saving...' : 'Save Configuration'}
           </Button>
         </div>
       </div>
 
       {hasChanges && (
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[#F59E0B] text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>You have unsaved feature flag modifications. Click &quot;Save Configuration&quot; to apply them.</span>
         </div>
@@ -129,15 +129,15 @@ export default function AdminFeatureManagementPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         
         {/* Toggle 1: Seasons & Gamification */}
-        <Card className="bg-zinc-900/80 border-zinc-800">
+        <Card className="bg-[#0F172A] border-[#1E293B]">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-amber-400" />
+                  <Trophy className="w-4 h-4 text-[#F59E0B]" />
                   Seasons & Gamification System
                 </CardTitle>
-                <CardDescription className="text-xs text-zinc-400">
+                <CardDescription className="text-xs text-slate-400">
                   Global student leaderboards, rank XP, and seasonal awards.
                 </CardDescription>
               </div>
@@ -150,8 +150,8 @@ export default function AdminFeatureManagementPage() {
           <CardContent className="pt-0 text-xs">
             <span className={`font-mono font-bold px-2 py-0.5 rounded ${
               toggles.seasonsGamification 
-                ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' 
-                : 'bg-zinc-800 text-zinc-500 border border-zinc-700'
+                ? 'bg-amber-500/10 text-[#F59E0B] border border-amber-500/20' 
+                : 'bg-[#131C2E] text-slate-400 border border-[#1E293B]'
             }`}>
               {toggles.seasonsGamification ? 'ACTIVE' : 'DISABLED (OFF)'}
             </span>
@@ -159,15 +159,15 @@ export default function AdminFeatureManagementPage() {
         </Card>
 
         {/* Toggle 2: Parent Role & Portal */}
-        <Card className="bg-zinc-900/80 border-zinc-800">
+        <Card className="bg-[#0F172A] border-[#1E293B]">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                  <Users className="w-4 h-4 text-blue-400" />
+                  <Users className="w-4 h-4 text-[#3B82F6]" />
                   Parent Role & Login Portal
                 </CardTitle>
-                <CardDescription className="text-xs text-zinc-400">
+                <CardDescription className="text-xs text-slate-400">
                   Allow parent authentication and student monitoring access.
                 </CardDescription>
               </div>
@@ -180,8 +180,8 @@ export default function AdminFeatureManagementPage() {
           <CardContent className="pt-0 text-xs">
             <span className={`font-mono font-bold px-2 py-0.5 rounded ${
               toggles.parentRoleEnabled 
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                : 'bg-zinc-800 text-zinc-500 border border-zinc-700'
+                ? 'bg-[#2563EB]/15 text-[#3B82F6] border border-[#3B82F6]/30' 
+                : 'bg-[#131C2E] text-slate-400 border border-[#1E293B]'
             }`}>
               {toggles.parentRoleEnabled ? 'ACTIVE' : 'DISABLED (OFF)'}
             </span>

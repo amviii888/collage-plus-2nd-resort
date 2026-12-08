@@ -536,18 +536,18 @@ export default function TeacherProfilePage() {
     }
     
     return (
-        <div className="w-full min-h-screen bg-slate-50/60 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 transition-colors duration-200 pb-28">
+        <div className="w-full min-h-screen bg-slate-50/60 dark:bg-[#090D16] text-slate-900 dark:text-slate-100 transition-colors duration-200 pb-28">
             {showApprovalWall && <ApprovalWall isExpired={isExpired} isOwner={isOwner} />}
             
             <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 sm:space-y-8">
                 {/* Top Quick Bar */}
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
                     <Link 
                         href="/discover" 
-                        className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-2.5 px-4 rounded-2xl bg-white dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800 shadow-xs hover:border-blue-400"
+                        className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-2.5 px-4 rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] shadow-xs hover:border-blue-400"
                     >
                         <ArrowLeft className="w-4 h-4 rtl:rotate-180"/> 
-                        <span>العودة لدليل الأساتذة (Discover)</span>
+                        <span>العودة لدليل الأساتذة</span>
                     </Link>
 
                     <div className="flex items-center gap-2 flex-wrap">
@@ -572,7 +572,7 @@ export default function TeacherProfilePage() {
                             <button
                                 type="button"
                                 onClick={handleCopyDoctorCode}
-                                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 text-blue-700 dark:text-blue-300 font-mono text-xs font-bold hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer"
+                                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-blue-50 dark:bg-[#131C2E] border border-blue-200 dark:border-blue-500/40 text-blue-700 dark:text-amber-400 font-mono text-xs font-bold hover:scale-105 active:scale-95 transition-all shadow-xs cursor-pointer tabular-nums"
                                 title="نسخ كود الدكتور"
                             >
                                 {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -583,7 +583,7 @@ export default function TeacherProfilePage() {
                 </div>
                 
                 {/* Clean Modern Academic Profile Header */}
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-right">
+                <div className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-right">
                     <div className="flex flex-col md:flex-row items-center gap-4 sm:gap-5">
                         <div className="relative shrink-0">
                             <img 
@@ -649,15 +649,15 @@ export default function TeacherProfilePage() {
                 {/* Profile Tabs Navigation (Full Screen Style, Homework tab removed!) */}
                 <div className="w-full">
                     <Tabs defaultValue="courses" className="w-full space-y-6">
-                        <div className="sticky top-20 z-30 bg-slate-50/90 dark:bg-[#070b14]/90 backdrop-blur-md pb-2 pt-1">
+                        <div className="sticky top-20 z-30 bg-slate-50/90 dark:bg-[#090D16]/90 backdrop-blur-md pb-2 pt-1">
                             <ScrollArea className="w-full whitespace-nowrap">
-                                <TabsList className="p-1.5 h-auto rounded-2xl bg-white dark:bg-[#0b1329] border border-slate-200 dark:border-slate-800 shadow-xs flex gap-1.5">
+                                <TabsList className="p-1.5 h-auto rounded-2xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] shadow-xs flex gap-1.5">
                                     <TabsTrigger 
                                         value="courses" 
                                         className="rounded-xl px-4 py-2.5 text-xs font-bold data-[state=active]:bg-[#2563eb] data-[state=active]:text-white data-[state=active]:shadow-md transition-all gap-2"
                                     >
                                         <BookOpen className="w-4 h-4"/> 
-                                        <span>المقررات والمحاضرات (Courses)</span>
+                                        <span>المقررات والمحاضرات</span>
                                     </TabsTrigger>
 
                                     <TabsTrigger 
@@ -665,7 +665,7 @@ export default function TeacherProfilePage() {
                                         className="rounded-xl px-4 py-2.5 text-xs font-bold data-[state=active]:bg-[#2563eb] data-[state=active]:text-white data-[state=active]:shadow-md transition-all gap-2"
                                     >
                                         <Library className="w-4 h-4"/> 
-                                        <span>السلاسل والمجموعات (Collections)</span>
+                                        <span>السلاسل والمجموعات</span>
                                     </TabsTrigger>
 
                                     <TabsTrigger 
@@ -706,35 +706,35 @@ export default function TeacherProfilePage() {
                         
                         {/* 1. Courses Tab Content */}
                         <TabsContent value="courses" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-xs">
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <TeacherCoursesList teacher={teacher} />
                             </div>
                         </TabsContent>
                         
                         {/* 2. Collections Tab Content */}
                         <TabsContent value="collections" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-xs">
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <TeacherCollectionsList teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 3. Questions Bank Content */}
                         <TabsContent value="questions-bank" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-xs">
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <StudentQuestionsBankView teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 4. Tests Content */}
                         <TabsContent value="tests" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-xs">
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <StudentTestView teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 5. Calendar Content */}
                         <TabsContent value="calendar" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-xs">
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 {isOwner ? (
                                     <ManageCalendar teacherId={teacher.id} />
                                 ) : (
@@ -745,7 +745,7 @@ export default function TeacherProfilePage() {
 
                         {/* 6. About Tab Content */}
                         <TabsContent value="about" className="mt-0 focus-visible:outline-none">
-                            <div className="p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1329] shadow-sm space-y-6">
+                            <div className="p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-sm space-y-6">
                                 <span className="text-xs uppercase font-mono font-bold tracking-wider text-slate-500 dark:text-slate-400">
                                     {t('Academic Profile')}
                                 </span>

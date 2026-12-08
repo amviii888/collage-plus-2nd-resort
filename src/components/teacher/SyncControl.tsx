@@ -85,12 +85,12 @@ export function TeacherDashboardSyncButton({ teacherId }: { teacherId: string })
             <div className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold backdrop-blur-md transition-all duration-300 select-none",
                 isDirty 
-                    ? "bg-amber-500/10 border-amber-500/30 text-amber-400" 
-                    : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                    ? "bg-amber-500/10 border-amber-500/30 text-[#F59E0B]" 
+                    : "bg-blue-500/10 border-blue-500/30 text-[#3B82F6]"
             )}>
                 <span className={cn(
                     "w-2 h-2 rounded-full",
-                    isDirty ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+                    isDirty ? "bg-[#F59E0B]" : "bg-[#3B82F6]"
                 )} />
                 <span>{isDirty ? "Sync Available" : "Up to Date"}</span>
             </div>
@@ -102,11 +102,11 @@ export function TeacherDashboardSyncButton({ teacherId }: { teacherId: string })
                 variant="outline"
                 size="sm"
                 className={cn(
-                    "h-9 gap-2 px-4 text-xs font-bold border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-200 hover:text-white rounded-xl transition-all shadow-md",
-                    isDirty && "border-amber-500/50 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                    "h-9 gap-2 px-4 text-xs font-bold border-[#1E293B] bg-[#0F172A] hover:bg-[#131C2E] text-slate-200 hover:text-white rounded-xl transition-all shadow-md",
+                    isDirty && "border-amber-500/50 bg-amber-500/10 text-[#F59E0B] hover:bg-amber-500/20"
                 )}
             >
-                <RefreshCw className={cn("w-3.5 h-3.5 text-primary", isSyncing && "animate-spin")} />
+                <RefreshCw className={cn("w-3.5 h-3.5 text-[#3B82F6]", isSyncing && "animate-spin")} />
                 <span>{isSyncing ? "Syncing..." : "Sync All"}</span>
             </Button>
         </div>
@@ -172,13 +172,13 @@ export function SyncControl() {
     const remainingBackups = getManualSyncRemaining();
 
     return (
-        <div className="flex items-center gap-3 bg-zinc-950/40 border border-zinc-800/80 rounded-xl px-4 py-2 backdrop-blur-md">
+        <div className="flex items-center gap-3 bg-[#0F172A] border border-[#1E293B] rounded-xl px-4 py-2 backdrop-blur-md">
             <div className="flex items-center gap-2">
                 <div className={cn(
                     "w-2 h-2 rounded-full transition-all duration-300",
-                    online ? (isDirty ? "bg-amber-500 animate-pulse" : "bg-emerald-500") : "bg-red-500 animate-pulse"
+                    online ? (isDirty ? "bg-[#F59E0B]" : "bg-[#3B82F6]") : "bg-red-500"
                 )} />
-                <span className="text-xs font-semibold text-zinc-300 select-none">
+                <span className="text-xs font-semibold text-slate-300 select-none">
                     {online ? (isDirty ? "Unsynced" : "Synced") : "Offline"}
                 </span>
             </div>
@@ -189,8 +189,8 @@ export function SyncControl() {
                 variant="outline"
                 size="sm"
                 className={cn(
-                    "h-8 gap-1.5 px-3 text-xs font-bold border-zinc-800 hover:bg-zinc-800 transition-all",
-                    isDirty && online && "border-amber-500/50 hover:bg-amber-500/10 text-amber-500 hover:text-amber-400"
+                    "h-8 gap-1.5 px-3 text-xs font-bold border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B] transition-all",
+                    isDirty && online && "border-amber-500/50 hover:bg-amber-500/10 text-[#F59E0B] hover:text-amber-300"
                 )}
             >
                 <RefreshCw className={cn("w-3.5 h-3.5", isSyncing && "animate-spin")} />
@@ -198,7 +198,7 @@ export function SyncControl() {
             </Button>
 
             {online && (
-                <span className="text-[10px] text-zinc-500 font-semibold select-none hidden sm:inline border-l border-zinc-800 pl-3">
+                <span className="text-[10px] text-slate-400 font-semibold select-none hidden sm:inline border-l border-[#1E293B] pl-3">
                     {remainingBackups} left today
                 </span>
             )}

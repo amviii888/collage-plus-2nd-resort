@@ -238,7 +238,7 @@ function QuestionBankFormModal({ teacherId, itemToEdit, onFinished }: QuestionBa
               size="sm"
               variant="outline"
               onClick={handleOpenGoogleDrive}
-              className="text-xs h-7 border-emerald-600/40 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 font-medium"
+              className="text-xs h-7 border-[#2563EB]/40 dark:border-[#3B82F6]/40 text-[#2563EB] dark:text-[#3B82F6] hover:bg-[#2563EB]/10 font-medium"
             >
               <ExternalLink className="w-3 h-3 mr-1" />
               {t('Open Google Drive')}
@@ -545,7 +545,7 @@ export function ManageQuestionsBank({ teacherId }: { teacherId: string }) {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 px-2.5 text-xs text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                      className="h-7 px-2.5 text-xs text-[#3B82F6] border-[#2563EB]/30 hover:bg-[#2563EB]/10"
                       onClick={() => window.open(item.fileUrl, '_blank', 'noopener,noreferrer')}
                     >
                       <ExternalLink className="w-3 h-3 mr-1" />

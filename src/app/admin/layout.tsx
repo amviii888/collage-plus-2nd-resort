@@ -15,14 +15,14 @@ import { buildAuthHeaders, clearInMemoryAdminToken, setHiddenStaffIdentifiers } 
 function AdminUnauthorizedAccess() {
     const router = useRouter();
     return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-zinc-950 p-8">
-            <div className="w-full max-w-md text-center bg-zinc-900 border border-zinc-800 p-8 rounded-2xl shadow-2xl">
-                <ShieldAlert className="mx-auto h-16 w-16 text-amber-500" />
+        <div className="flex min-h-screen w-full items-center justify-center bg-[#090D16] p-8">
+            <div className="w-full max-w-md text-center bg-[#0F172A] border border-[#1E293B] p-8 rounded-2xl shadow-2xl">
+                <ShieldAlert className="mx-auto h-16 w-16 text-[#F59E0B]" />
                 <h1 className="mt-4 text-2xl font-bold text-white">Admin Access Required</h1>
-                <p className="mt-2 text-xs text-zinc-400">
+                <p className="mt-2 text-xs text-slate-400">
                     You must be logged in as an administrator to view this control panel. Please verify your S-Admin passkey in your profile settings.
                 </p>
-                <Button onClick={() => router.push('/profile')} size="lg" className="mt-6 w-full bg-amber-500 hover:bg-amber-600 text-black font-bold">
+                <Button onClick={() => router.push('/profile')} size="lg" className="mt-6 w-full bg-[#D97706] hover:bg-[#B45309] text-white font-bold">
                     Go to Admin Verification
                 </Button>
             </div>
@@ -166,13 +166,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return (
         <TooltipProvider delayDuration={0}>
         <div className="flex min-h-screen">
-            <aside className={cn("flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300", isCollapsed ? "w-20" : "w-64")}>
-                <div className={cn("border-b h-20 flex items-center", isCollapsed ? "justify-center" : "px-4 justify-between")}>
+            <aside className={cn("flex-shrink-0 border-e border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] flex flex-col transition-all duration-300", isCollapsed ? "w-20" : "w-64")}>
+                <div className={cn("border-b border-slate-200 dark:border-[#1E293B] h-20 flex items-center", isCollapsed ? "justify-center" : "px-4 justify-between")}>
                     {isCollapsed ? (
                         <Tooltip>
                             <TooltipTrigger onClick={toggleNav}>
                                 <div className="flex flex-col items-center gap-1 cursor-pointer group">
-                                    <span className="flex items-center justify-center h-9 w-9 rounded-full bg-primary text-primary-foreground font-bold text-lg group-hover:scale-105 transition-transform">
+                                    <span className="flex items-center justify-center h-9 w-9 rounded-full bg-[#2563EB] text-white font-bold text-lg group-hover:scale-105 transition-transform">
                                         <ChevronRight className="h-5 w-5" />
                                     </span>
                                 </div>
@@ -183,7 +183,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </Tooltip>
                     ) : (
                         <div className="flex items-center justify-between w-full">
-                            <div className="min-w-0 pr-1">
+                            <div className="min-w-0 pe-1">
                                 <h2 className="text-sm font-bold truncate">{sessionUser?.name || 'Super Admin'}</h2>
                                 <p className="text-[11px] text-muted-foreground truncate">{sessionUser?.role || 'Admin Role'}</p>
                             </div>
@@ -200,8 +200,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                 <Link
                                     href={item.href}
                                     className={cn(
-                                        "flex items-center gap-3 rounded-lg py-2 text-muted-foreground transition-all hover:text-primary hover:bg-muted",
-                                        pathname.startsWith(item.href) && "bg-muted text-primary",
+                                        "flex items-center gap-3 rounded-lg py-2 text-muted-foreground transition-all hover:text-[#3B82F6] hover:bg-[#131C2E]/60",
+                                        pathname.startsWith(item.href) && "bg-[#131C2E] text-[#3B82F6]",
                                         isCollapsed ? "justify-center h-10" : "px-3"
                                     )}
                                     >
@@ -217,15 +217,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </Tooltip>
                     ))}
                 </nav>
-                 <div className="p-2 mt-auto border-t space-y-1">
+                 <div className="p-2 mt-auto border-t border-slate-200 dark:border-[#1E293B] space-y-1">
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button 
                                 variant="outline" 
                                 onClick={toggleLanguage}
-                                className={cn("w-full gap-2 border-slate-700 bg-slate-900/80 text-xs font-bold text-blue-400 hover:bg-slate-800", isCollapsed ? "justify-center" : "justify-start")}
+                                className={cn("w-full gap-2 border-[#1E293B] bg-[#131C2E] text-xs font-bold text-[#3B82F6] hover:bg-[#1E293B]", isCollapsed ? "justify-center" : "justify-start")}
                             >
-                                <Globe className="h-4 w-4 shrink-0 text-blue-400" />
+                                <Globe className="h-4 w-4 shrink-0 text-[#3B82F6]" />
                                 <span className={cn(isCollapsed && "hidden")}>
                                     {i18n.language === 'en' ? '🇬🇧 English (Active)' : '🇸🇦 العربية (مفعل)'}
                                 </span>
@@ -237,7 +237,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button variant="outline" className={cn("w-full", isCollapsed ? "justify-center" : "justify-start")} asChild>
-                                <Link href="/"><Home className="h-5 w-5" /><span className={cn(isCollapsed && "hidden", "ml-2")}>Go to Main Site</span></Link>
+                                <Link href="/"><Home className="h-5 w-5" /><span className={cn(isCollapsed && "hidden", "ms-2")}>Go to Main Site</span></Link>
                             </Button>
                         </TooltipTrigger>
                         {isCollapsed && <TooltipContent side="right"><p>Go to Main Site</p></TooltipContent>}
@@ -247,14 +247,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <TooltipTrigger asChild>
                             <Button variant="ghost" className={cn("w-full", isCollapsed ? "justify-center" : "justify-start")} onClick={handleLogout}>
                                 <LogOut className="h-5 w-5" />
-                                <span className={cn(isCollapsed && "hidden", "ml-2")}>{t('Logout')}</span>
+                                <span className={cn(isCollapsed && "hidden", "ms-2")}>{t('Logout')}</span>
                             </Button>
                         </TooltipTrigger>
                          {isCollapsed && <TooltipContent side="right"><p>Logout</p></TooltipContent>}
                     </Tooltip>
                  </div>
             </aside>
-            <main className="flex-1 overflow-y-auto bg-muted/40">
+            <main className="flex-1 overflow-y-auto bg-slate-50/50 dark:bg-[#090D16]">
                 {children}
             </main>
         </div>

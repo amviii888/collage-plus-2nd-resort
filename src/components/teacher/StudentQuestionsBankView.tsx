@@ -289,7 +289,7 @@ export function StudentQuestionsBankView({ teacherId }: { teacherId: string }) {
               </CardContent>
 
               <CardFooter className="pt-3 pb-4 border-t border-border/40 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 text-xs text-emerald-400 font-medium">
+                <div className="flex items-center gap-1 text-xs text-[#3B82F6] font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{t('Available for download')}</span>
                 </div>

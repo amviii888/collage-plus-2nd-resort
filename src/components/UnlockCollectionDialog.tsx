@@ -465,39 +465,39 @@ export function UnlockCollectionDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="max-w-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white p-6 rounded-3xl shadow-2xl">
+      <DialogContent className="max-w-lg bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white p-6 rounded-3xl shadow-2xl">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-              <Sparkles className="w-5 h-5 text-emerald-500 dark:text-emerald-400" /> Unlock & Access Collection
+              <Sparkles className="w-5 h-5 text-amber-500" /> فتح والوصول للمجموعة
             </DialogTitle>
             {collectionData?.price ? (
-              <span className="bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 px-3 py-1 rounded-xl font-mono font-bold text-xs">
-                {collectionData.price} EGP
+              <span className="bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30 px-3 py-1 rounded-xl font-mono font-bold text-xs tabular-nums">
+                {collectionData.price} ج.م
               </span>
             ) : null}
           </div>
-          <DialogDescription className="text-slate-500 dark:text-zinc-400 text-xs">
-            {collectionData?.title} — {courses.length} Courses {customItems.length > 0 ? `+ ${customItems.length} Handpicked Resources` : ''}
+          <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs tabular-nums">
+            {collectionData?.title} — {courses.length} كورس {customItems.length > 0 ? `+ ${customItems.length} محتوى مختار` : ''}
           </DialogDescription>
         </DialogHeader>
 
         {isRequestSent ? (
           <div className="py-6 space-y-4 text-center">
-            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+            <div className="w-16 h-16 bg-blue-500/10 border border-blue-500/30 text-blue-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white">Request Dispatched!</h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                Your professor has received your request for <span className="font-semibold text-slate-800 dark:text-zinc-200">{collectionData?.title}</span>. Access will be unlocked automatically as soon as it is approved.
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white">تم إرسال الطلب بنجاح!</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+                استلم الأستاذ طلبك للوصول إلى <span className="font-semibold text-slate-800 dark:text-slate-200">{collectionData?.title}</span>. سيتم تفعيل المحتوى تلقائياً فور الموافقة.
               </p>
             </div>
 
             {teacher?.phoneNumber && (
-              <div className="p-3 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl text-xs space-y-1 max-w-xs mx-auto">
-                <span className="text-slate-400 dark:text-zinc-500 block text-[11px]">Direct Professor Contact:</span>
-                <a href={`tel:${teacher.phoneNumber}`} className="font-mono text-emerald-600 dark:text-emerald-400 font-bold hover:underline flex items-center justify-center gap-1.5">
+              <div className="p-3 bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] rounded-2xl text-xs space-y-1 max-w-xs mx-auto">
+                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">التواصل المباشر مع الأستاذ:</span>
+                <a href={`tel:${teacher.phoneNumber}`} className="font-mono text-amber-600 dark:text-amber-400 font-bold hover:underline flex items-center justify-center gap-1.5 tabular-nums">
                   <Phone className="w-3.5 h-3.5" />
                   <span>{teacher.phoneNumber}</span>
                 </a>
@@ -506,26 +506,26 @@ export function UnlockCollectionDialog({
 
             <Button 
               onClick={() => { setIsOpen(false); setIsRequestSent(false); }} 
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl px-6"
+              className="bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs rounded-xl px-6 cursor-pointer"
             >
-              Done
+              تم
             </Button>
           </div>
         ) : (
           <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full mt-2">
             {lockMode === 'both' && (
-              <TabsList className="grid grid-cols-2 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-1 rounded-2xl mb-4">
+              <TabsList className="grid grid-cols-2 bg-slate-100 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] p-1 rounded-2xl mb-4">
                 <TabsTrigger 
                   value="request" 
-                  className="rounded-xl data-[state=active]:bg-emerald-500 data-[state=active]:text-black text-xs font-bold flex items-center gap-1.5 py-2"
+                  className="rounded-xl data-[state=active]:bg-[#2563EB] data-[state=active]:text-white text-xs font-bold flex items-center gap-1.5 py-2 cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" /> Request Access
+                  <Send className="w-3.5 h-3.5" /> طلب وصول
                 </TabsTrigger>
                 <TabsTrigger 
                   value="code" 
-                  className="rounded-xl data-[state=active]:bg-emerald-500 data-[state=active]:text-black text-xs font-bold flex items-center gap-1.5 py-2"
+                  className="rounded-xl data-[state=active]:bg-[#2563EB] data-[state=active]:text-white text-xs font-bold flex items-center gap-1.5 py-2 cursor-pointer"
                 >
-                  <KeyRound className="w-3.5 h-3.5" /> Redeem Code
+                  <KeyRound className="w-3.5 h-3.5" /> تفعيل بكود
                 </TabsTrigger>
               </TabsList>
             )}
@@ -651,16 +651,16 @@ export function UnlockCollectionDialog({
                   <Button 
                     type="submit" 
                     disabled={isSubmitting} 
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 !text-white font-bold text-xs h-10 rounded-xl shadow-md shadow-emerald-600/20"
+                    className="w-full bg-[#2563EB] hover:bg-blue-700 !text-white font-bold text-xs h-10 rounded-xl shadow-md shadow-blue-600/20 cursor-pointer"
                   >
                     {isSubmitting ? (
                       <span className="flex items-center gap-2">
                         <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Submitting Request...
+                        جاري إرسال الطلب...
                       </span>
                     ) : (
                       <span className="flex items-center justify-center gap-1.5">
-                        <Send className="w-3.5 h-3.5" /> Send Access Request to Professor
+                        <Send className="w-3.5 h-3.5" /> إرسال طلب الوصول للأستاذ
                       </span>
                     )}
                   </Button>
@@ -672,20 +672,20 @@ export function UnlockCollectionDialog({
             <TabsContent value="code" className="space-y-4">
               <form onSubmit={handleRedeemCode} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="code-input" className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                    Collection Share Code
+                  <Label htmlFor="code-input" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    كود تفعيل المجموعة
                   </Label>
                   <Input
                     id="code-input"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    placeholder="e.g. COL-8924 OR UNIQUE-CODE"
+                    placeholder="مثال: COL-8924"
                     required
                     autoComplete="off"
-                    className="font-mono text-center tracking-widest text-base uppercase font-bold bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-xl h-11"
+                    className="font-mono text-center tracking-widest text-base uppercase font-bold bg-slate-50 dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] rounded-xl h-11"
                   />
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-500 text-center">
-                    Share codes are generated and provided directly by your course instructor.
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                    أكواد التفعيل تصدر مباشرة من أستاذ المادة.
                   </p>
                 </div>
 
@@ -693,18 +693,18 @@ export function UnlockCollectionDialog({
 
                 <DialogFooter className="pt-2 sm:justify-between items-center gap-2">
                   {teacher?.phoneNumber ? (
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Inquiries: {teacher.phoneNumber}</span>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 tabular-nums">
+                      <Phone className="w-3.5 h-3.5 text-amber-500" />
+                      <span>للاستفسار: {teacher.phoneNumber}</span>
                     </div>
                   ) : <div />}
 
                   <Button 
                     type="submit" 
                     disabled={isSubmitting} 
-                    className="bg-emerald-600 hover:bg-emerald-700 !text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-emerald-600/20"
+                    className="bg-[#2563EB] hover:bg-blue-700 !text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-blue-600/20 cursor-pointer"
                   >
-                    {isSubmitting ? 'Verifying...' : 'Unlock Collection'}
+                    {isSubmitting ? 'جاري التحقق...' : 'تفعيل المجموعة'}
                   </Button>
                 </DialogFooter>
               </form>
