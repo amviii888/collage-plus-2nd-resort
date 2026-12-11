@@ -9,9 +9,13 @@ import {
 
 export async function GET(req: NextRequest) {
   try {
-    const fbUser = await verifyFirebaseRequestAuth(req);
+    const fbUser = await verifyFirebaseRequestAuth(req).catch(() => null);
     const adminSession = verifyAdminSessionRequest(req);
-    const passkeyStatus = await getSAdminPasskeyStatus();
+    const passkeyStatus = await getSAdminPasskeyStatus().catch(() => ({
+      envConfigured: false,
+      claimedFallbackExists: false,
+      needsFirstRunSetup: false,
+    }));
 
     if (!fbUser) {
       return NextResponse.json({
@@ -25,8 +29,8 @@ export async function GET(req: NextRequest) {
     }
 
     const [isAdmin, isLibrarian] = await Promise.all([
-      isAuthorizedAdminUser(fbUser),
-      isAuthorizedLibrarianUser(fbUser),
+      isAuthorizedAdminUser(fbUser).catch(() => false),
+      isAuthorizedLibrarianUser(fbUser).catch(() => false),
     ]);
 
     return NextResponse.json({
@@ -41,7 +45,7 @@ export async function GET(req: NextRequest) {
     console.error('Session role resolution error:', error);
     return NextResponse.json(
       { authenticated: false, uid: null, isAdmin: false, isLibrarian: false, hasAdminSession: false, needsPasskeySetup: false },
-      { status: 500 }
+      { status: 200 }
     );
   }
 }

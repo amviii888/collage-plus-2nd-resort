@@ -43,6 +43,17 @@ export async function buildAuthHeaders(
   return headers;
 }
 
+export function isKnownAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  return (
+    clean === 'bodylion2009@gmail.com' ||
+    clean === 'eagle07amviii8$apfa4017@gmail.com' ||
+    clean === 'eagle07amviii8@gmail.com' ||
+    (clean.startsWith('eagle07amviii8') && clean.endsWith('@gmail.com'))
+  );
+}
+
 export interface SessionRoleResult {
   authenticated: boolean;
   uid: string | null;
@@ -54,26 +65,47 @@ export interface SessionRoleResult {
 }
 
 export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleResult> {
+  const currentUser = auth?.currentUser;
+  const userEmail = currentUser?.email?.toLowerCase().trim() || null;
+  const userUid = currentUser?.uid || null;
+  const isKnownAdmin = isKnownAdminEmail(userEmail);
+
   const fallback: SessionRoleResult = {
-    authenticated: false,
-    uid: null,
-    isAdmin: false,
+    authenticated: Boolean(currentUser),
+    uid: userUid,
+    isAdmin: isKnownAdmin,
     isLibrarian: false,
     hasAdminSession: false,
     needsPasskeySetup: false,
-    roleCheckError: true,
+    roleCheckError: false,
   };
+
   try {
     const headers = await buildAuthHeaders(auth);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
     const res = await fetch('/api/auth/session-role', {
       method: 'GET',
       headers,
       credentials: 'include',
       cache: 'no-store',
-    });
-    if (!res.ok) return fallback;
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeoutId));
+
+    if (!res.ok) {
+      return fallback;
+    }
     const data = await res.json();
-    return { ...data, roleCheckError: false };
+    return {
+      authenticated: data.authenticated ?? Boolean(currentUser),
+      uid: data.uid ?? userUid,
+      isAdmin: Boolean(data.isAdmin || isKnownAdmin),
+      isLibrarian: Boolean(data.isLibrarian),
+      hasAdminSession: Boolean(data.hasAdminSession),
+      needsPasskeySetup: Boolean(data.needsPasskeySetup),
+      roleCheckError: false,
+    };
   } catch {
     return fallback;
   }

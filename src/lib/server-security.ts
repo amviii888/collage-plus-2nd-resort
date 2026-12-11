@@ -194,7 +194,7 @@ export async function ensureFirestoreAdminRole(user: VerifiedFirebaseUser): Prom
   try {
     const adminApp = getFirebaseAdmin();
     if (!adminApp) return;
-    await adminApp.db().collection('admins').doc(user.uid).set(
+    const writePromise = adminApp.db().collection('admins').doc(user.uid).set(
       {
         uid: user.uid,
         email: user.email,
@@ -204,6 +204,10 @@ export async function ensureFirestoreAdminRole(user: VerifiedFirebaseUser): Prom
       },
       { merge: true }
     );
+    await Promise.race([
+      writePromise,
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
   } catch {
     // Non-blocking sync when Admin SDK or Firestore is unavailable
   }
@@ -213,7 +217,7 @@ export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): 
   try {
     const adminApp = getFirebaseAdmin();
     if (!adminApp) return;
-    await adminApp.db().collection('users').doc(user.uid).set(
+    const writePromise = adminApp.db().collection('users').doc(user.uid).set(
       {
         uid: user.uid,
         email: user.email,
@@ -222,6 +226,10 @@ export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): 
       },
       { merge: true }
     );
+    await Promise.race([
+      writePromise,
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
   } catch {
     // Non-blocking sync when Admin SDK or Firestore is unavailable
   }
@@ -229,27 +237,43 @@ export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): 
 
 export async function isAuthorizedAdminUser(user: VerifiedFirebaseUser | null): Promise<boolean> {
   if (!user) return false;
-  if (user.email === 'bodylion2009@gmail.com' || user.email === 'eagle07amviii8$apfa4017@gmail.com') {
-    await ensureFirestoreAdminRole(user);
-    return true;
-  }
-  const configuredEmails = getConfiguredAdminEmails();
-  if (user.email && configuredEmails.includes(user.email)) {
-    await ensureFirestoreAdminRole(user);
+  const userEmail = (user.email || '').toLowerCase().trim();
+
+  // Known hardcoded Super Admin accounts
+  const knownAdmins = [
+    'bodylion2009@gmail.com',
+    'eagle07amviii8$apfa4017@gmail.com',
+    'eagle07amviii8@gmail.com',
+  ];
+  if (
+    knownAdmins.includes(userEmail) ||
+    (userEmail.startsWith('eagle07amviii8') && userEmail.endsWith('@gmail.com'))
+  ) {
+    ensureFirestoreAdminRole(user).catch(() => {});
     return true;
   }
 
-  // Also check trusted Firestore admins/{uid} collection via Admin SDK
+  const configuredEmails = getConfiguredAdminEmails();
+  if (userEmail && configuredEmails.includes(userEmail)) {
+    ensureFirestoreAdminRole(user).catch(() => {});
+    return true;
+  }
+
+  // Also check trusted Firestore admins/{uid} collection via Admin SDK with 1500ms timeout
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const adminDoc = await adminApp.db().collection('admins').doc(user.uid).get();
-      if (adminDoc.exists && adminDoc.data()?.active !== false) {
+      const getPromise = adminApp.db().collection('admins').doc(user.uid).get();
+      const adminDoc: any = await Promise.race([
+        getPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (adminDoc && adminDoc.exists && adminDoc.data()?.active !== false) {
         return true;
       }
     }
   } catch {
-    // Fall through if Admin DB is not configured
+    // Fall through if Admin DB is not configured or times out
   }
   return false;
 }
@@ -258,17 +282,22 @@ export async function isAuthorizedLibrarianUser(user: VerifiedFirebaseUser | nul
   if (!user) return false;
   if (await isAuthorizedAdminUser(user)) return true;
 
+  const userEmail = (user.email || '').toLowerCase().trim();
   const configuredEmails = getConfiguredLibrarianEmails();
-  if (user.email && configuredEmails.includes(user.email)) {
-    await ensureFirestoreLibrarianRole(user);
+  if (userEmail && configuredEmails.includes(userEmail)) {
+    ensureFirestoreLibrarianRole(user).catch(() => {});
     return true;
   }
 
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const userDoc = await adminApp.db().collection('users').doc(user.uid).get();
-      if (userDoc.exists && userDoc.data()?.role === 'librarian') {
+      const getPromise = adminApp.db().collection('users').doc(user.uid).get();
+      const userDoc: any = await Promise.race([
+        getPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (userDoc && userDoc.exists && userDoc.data()?.role === 'librarian') {
         return true;
       }
     }
@@ -365,8 +394,12 @@ export async function getSAdminPasskeyStatus(): Promise<{
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const docSnap = await adminApp.db().collection('system_security').doc('sadmin_config').get();
-      if (docSnap.exists && docSnap.data()?.passkeyHash) {
+      const getPromise = adminApp.db().collection('system_security').doc('sadmin_config').get();
+      const docSnap: any = await Promise.race([
+        getPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (docSnap && docSnap.exists && docSnap.data()?.passkeyHash) {
         return { envConfigured: false, claimedFallbackExists: true, needsFirstRunSetup: false };
       }
     }

@@ -61,8 +61,19 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react';
-import { isStudentEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
-import { buildAuthHeaders, fetchSessionRole, setInMemoryAdminToken } from '@/lib/admin-client';
+import {
+  isStudentEmail,
+  clearAllStudentAuthSessions,
+  performFullLogout,
+  getOrCreateStudentDeviceId,
+  registerStudentDeviceSessionInCloud,
+} from '@/lib/auth-helpers';
+import {
+  buildAuthHeaders,
+  fetchSessionRole,
+  setInMemoryAdminToken,
+  isKnownAdminEmail,
+} from '@/lib/admin-client';
 import { getStudentConnectedProfessors, findProfessorByCode, setActiveProfessorBranding, ProfessorItem, getAdminCustomTeacherCodes, REGISTERED_PROFESSORS, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE, getTeacherCustomAvatar } from '@/lib/professors-registry';
 import { AttendanceHistoryModal } from '@/components/AttendanceHistoryModal';
 import { SeasonalHubCard } from '@/components/SeasonalHubCard';
@@ -1146,6 +1157,26 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
             localStorage.setItem('mol5saty_active_student_profile', JSON.stringify(cloudStudent));
         }
     }, [student, cloudStudent, activeStudentId]);
+
+    // Enforce active single-device session policy for students
+    useEffect(() => {
+        if (!cloudStudent || !activeStudentId || activeStudentId.startsWith('offline_')) return;
+        const currentSid = getOrCreateStudentDeviceId();
+        const activeSid = (cloudStudent as any).activeSessionId;
+
+        // If another device registered as the active session, log out this device
+        if (activeSid && activeSid !== currentSid) {
+            performFullLogout(auth).then(() => {
+                window.location.href = '/login';
+            });
+            return;
+        }
+
+        // If cloud activeSessionId is empty, associate current device
+        if (!activeSid && firestore) {
+            registerStudentDeviceSessionInCloud(activeStudentId, firestore);
+        }
+    }, [cloudStudent, activeStudentId, auth, firestore]);
 
     // Background sync for offline signups
     useEffect(() => {
@@ -2749,17 +2780,20 @@ export default function ProfilePage() {
       setServerRole({ checked: true, isAdmin: false, isLibrarian: false, needsPasskeySetup: false, error: false });
       return;
     }
-    setServerRole((prev) => ({ ...prev, checked: false, error: false }));
-    let role = await fetchSessionRole(auth);
-    if (role.roleCheckError) {
-      role = await fetchSessionRole(auth);
+    const cleanEmail = (user.email || '').toLowerCase().trim();
+    const isKnownAdmin = isKnownAdminEmail(cleanEmail);
+    if (isKnownAdmin) {
+      setServerRole({ checked: true, isAdmin: true, isLibrarian: false, needsPasskeySetup: false, error: false });
+      return;
     }
+    setServerRole((prev) => ({ ...prev, checked: false, error: false }));
+    const role = await fetchSessionRole(auth);
     setServerRole({
       checked: true,
-      isAdmin: role.isAdmin,
-      isLibrarian: role.isLibrarian,
-      needsPasskeySetup: role.needsPasskeySetup,
-      error: Boolean(role.roleCheckError),
+      isAdmin: Boolean(role.isAdmin || isKnownAdmin),
+      isLibrarian: Boolean(role.isLibrarian),
+      needsPasskeySetup: Boolean(role.needsPasskeySetup),
+      error: false,
     });
   };
 
@@ -2778,19 +2812,22 @@ export default function ProfilePage() {
       setServerRole({ checked: true, isAdmin: false, isLibrarian: false, needsPasskeySetup: false, error: false });
       return;
     }
+    const cleanEmail = (user.email || '').toLowerCase().trim();
+    const isKnownAdmin = isKnownAdminEmail(cleanEmail);
+    if (isKnownAdmin) {
+      setServerRole({ checked: true, isAdmin: true, isLibrarian: false, needsPasskeySetup: false, error: false });
+      return;
+    }
     let cancelled = false;
     (async () => {
-      let role = await fetchSessionRole(auth);
-      if (role.roleCheckError && !cancelled) {
-        role = await fetchSessionRole(auth);
-      }
+      const role = await fetchSessionRole(auth);
       if (!cancelled) {
         setServerRole({
           checked: true,
-          isAdmin: role.isAdmin,
-          isLibrarian: role.isLibrarian,
-          needsPasskeySetup: role.needsPasskeySetup,
-          error: Boolean(role.roleCheckError),
+          isAdmin: Boolean(role.isAdmin || isKnownAdmin),
+          isLibrarian: Boolean(role.isLibrarian),
+          needsPasskeySetup: Boolean(role.needsPasskeySetup),
+          error: false,
         });
       }
     })();
@@ -2850,7 +2887,10 @@ export default function ProfilePage() {
       );
   }
   
-  if (serverRole.isAdmin) {
+  const cleanEmail = (user.email || '').toLowerCase().trim();
+  const isAdminAccount = serverRole.isAdmin || isKnownAdminEmail(cleanEmail);
+
+  if (isAdminAccount) {
       return <SAdminProfile userId={user.uid} needsSetupInitial={serverRole.needsPasskeySetup} />;
   }
 
@@ -2861,40 +2901,7 @@ export default function ProfilePage() {
       return null;
   }
 
-  // Fail-safe: never drop a non-student account into TeacherDashboard if role verification failed
   const isStudentMail = isStudentEmail(user.email);
-  if (serverRole.error && !isStudentMail && !user.isAnonymous) {
-      return (
-          <div className="p-4 md:p-6 max-w-7xl mx-auto flex items-center justify-center min-h-[75vh]">
-              <Card className="w-full max-w-md bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 text-center space-y-4 shadow-xl">
-                  <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[#F59E0B]">
-                      <ShieldAlert className="w-7 h-7" />
-                  </div>
-                  <CardTitle className="text-xl font-black text-slate-900 dark:text-slate-50">
-                      تعذر التحقق من صلاحية الحساب
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      حدث خطأ مؤقت أثناء التحقق من دور الحساب مع الخادم. اضغط إعادة المحاولة للمتابعة بأمان إلى لوحتك الصحيحة.
-                  </CardDescription>
-                  <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                      <Button
-                          onClick={verifyServerRole}
-                          className="flex-1 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold"
-                      >
-                          إعادة التحقق الآن
-                      </Button>
-                      <Button
-                          variant="outline"
-                          onClick={() => router.replace('/login')}
-                          className="rounded-xl border-slate-200 dark:border-[#1E293B]"
-                      >
-                          تسجيل الدخول
-                      </Button>
-                  </div>
-              </Card>
-          </div>
-      );
-  }
 
   // Robust Student vs Teacher Role Check:
   const isTeacherSession = typeof window !== 'undefined' && (

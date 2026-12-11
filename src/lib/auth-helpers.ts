@@ -122,10 +122,167 @@ export const clearAllStudentAuthSessions = (studentCodeForLockout?: string, mark
 };
 
 /**
+ * Single-device Session Management for Students
+ */
+export function getOrCreateStudentDeviceId(): string {
+  if (typeof window === 'undefined') return 'sid_server';
+  try {
+    let sid = localStorage.getItem('mol5saty_student_device_sid');
+    if (!sid) {
+      sid = 'sid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+      localStorage.setItem('mol5saty_student_device_sid', sid);
+    }
+    return sid;
+  } catch {
+    return 'sid_' + Date.now().toString(36);
+  }
+}
+
+export function getDeviceDescriptor(): string {
+  if (typeof window === 'undefined') return 'جهاز غير معروف';
+  try {
+    const ua = navigator.userAgent || '';
+    if (/android/i.test(ua)) return 'هاتف Android';
+    if (/iphone/i.test(ua)) return 'هاتف iPhone';
+    if (/ipad/i.test(ua)) return 'جهاز iPad';
+    if (/windows/i.test(ua)) return 'كمبيوتر Windows';
+    if (/macintosh|mac os x/i.test(ua)) return 'كمبيوتر Mac';
+    if (/linux/i.test(ua)) return 'كمبيوتر Linux';
+    return 'متصفح ويب';
+  } catch {
+    return 'هاتف / جهاز آخر';
+  }
+}
+
+export interface StudentSessionCheckResult {
+  allowed: boolean;
+  activeDevice?: string;
+  message?: string;
+}
+
+export function checkStudentDeviceSession(
+  _studentUid: string,
+  studentData: any
+): StudentSessionCheckResult {
+  if (!studentData || typeof studentData !== 'object') {
+    return { allowed: true };
+  }
+
+  const activeSid = studentData.activeSessionId;
+  if (!activeSid || typeof activeSid !== 'string' || activeSid.trim() === '') {
+    return { allowed: true };
+  }
+
+  const currentDeviceId = getOrCreateStudentDeviceId();
+  if (activeSid === currentDeviceId) {
+    return { allowed: true };
+  }
+
+  // Check if session has expired due to prolonged inactivity (e.g. older than 30 days)
+  if (studentData.activeSessionTime) {
+    try {
+      const sessionDate = new Date(studentData.activeSessionTime).getTime();
+      const now = Date.now();
+      const ageDays = (now - sessionDate) / (1000 * 60 * 60 * 24);
+      if (ageDays > 30) {
+        // Stale session, permit login
+        return { allowed: true };
+      }
+    } catch {}
+  }
+
+  const deviceName = studentData.activeSessionDevice || 'جهاز آخر';
+  return {
+    allowed: false,
+    activeDevice: deviceName,
+    message: `هذا الحساب مسجل دخول حالياً على جهاز آخر (${deviceName}). تنفيذاً لسياسة الأمان (جلسة واحدة فقط للطلاب)، يرجى تسجيل الخروج من الجهاز الأول أولاً لتتمكن من تسجيل الدخول هنا.`,
+  };
+}
+
+export async function registerStudentDeviceSessionInCloud(
+  studentUid: string,
+  firestoreInstance?: any
+): Promise<void> {
+  if (!studentUid) return;
+  try {
+    let fs = firestoreInstance;
+    if (!fs) {
+      const { getFirebaseServices } = await import('@/lib/firebase');
+      fs = getFirebaseServices().firestore;
+    }
+    if (!fs) return;
+
+    const { doc, setDoc } = await import('firebase/firestore');
+    const deviceId = getOrCreateStudentDeviceId();
+    const deviceName = getDeviceDescriptor();
+    const nowIso = new Date().toISOString();
+
+    const payload = {
+      activeSessionId: deviceId,
+      activeSessionDevice: deviceName,
+      activeSessionTime: nowIso,
+    };
+
+    const studentRef = doc(fs, 'students', studentUid);
+    await Promise.race([
+      setDoc(studentRef, payload, { merge: true }),
+      new Promise((res) => setTimeout(res, 2000)),
+    ]).catch(() => {});
+  } catch (err) {
+    console.warn('[Session] Notice registering student session in cloud:', err);
+  }
+}
+
+export async function clearStudentDeviceSessionInCloud(
+  studentUid?: string | null,
+  firestoreInstance?: any
+): Promise<void> {
+  const uid = studentUid || (typeof window !== 'undefined' ? localStorage.getItem('viewingStudentId') : null);
+  if (!uid) return;
+  try {
+    let fs = firestoreInstance;
+    if (!fs) {
+      const { getFirebaseServices } = await import('@/lib/firebase');
+      fs = getFirebaseServices().firestore;
+    }
+    if (!fs) return;
+
+    const { doc, setDoc } = await import('firebase/firestore');
+    const studentRef = doc(fs, 'students', uid);
+    await Promise.race([
+      setDoc(
+        studentRef,
+        {
+          activeSessionId: null,
+          activeSessionDevice: null,
+          activeSessionTime: null,
+        },
+        { merge: true }
+      ),
+      new Promise((res) => setTimeout(res, 1800)),
+    ]).catch(() => {});
+  } catch (err) {
+    console.warn('[Session] Notice clearing student session in cloud:', err);
+  }
+}
+
+/**
  * Executes a complete, reliable sign-out from Firebase Auth and purges local storage.
  * Works across both web and mobile environments.
  */
 export async function performFullLogout(authInstance?: any, studentCodeForLockout?: string) {
+  // Clear cloud session record before sign out so the student can log in on another device
+  try {
+    const studentUid =
+      authInstance?.currentUser?.uid ||
+      (typeof window !== 'undefined' ? localStorage.getItem('viewingStudentId') : null);
+    if (studentUid) {
+      await clearStudentDeviceSessionInCloud(studentUid);
+    }
+  } catch (cloudErr) {
+    console.warn('[Auth] Pre-logout session clearance notice:', cloudErr);
+  }
+
   try {
     if (authInstance) {
       const { signOut } = await import('firebase/auth');

@@ -62,14 +62,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (!url.protocol.startsWith('http')) return;
 
-  // Bypass Google Firebase API endpoints and Dev Server HMR
+  // Bypass ALL server API endpoints, Google Firebase API endpoints, and Dev Server HMR
   if (
+    url.pathname.startsWith('/api/') ||
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||
     url.hostname.includes('securetoken.googleapis.com') ||
     url.hostname.includes('googleapis.com') ||
-    url.pathname.includes('/_next/webpack-hmr') ||
-    url.pathname.includes('/api/gemini')
+    url.pathname.includes('/_next/webpack-hmr')
   ) {
     return;
   }

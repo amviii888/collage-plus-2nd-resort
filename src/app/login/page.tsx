@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, useFirestore, useUser } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
@@ -29,8 +29,13 @@ import {
   Moon,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { isStudentEmail, clearAllStudentAuthSessions } from '@/lib/auth-helpers';
-import { fetchSessionRole } from '@/lib/admin-client';
+import {
+  isStudentEmail,
+  clearAllStudentAuthSessions,
+  checkStudentDeviceSession,
+  registerStudentDeviceSessionInCloud,
+} from '@/lib/auth-helpers';
+import { fetchSessionRole, isKnownAdminEmail } from '@/lib/admin-client';
 
 const AuthHeader = () => {
     const { i18n } = useTranslation();
@@ -269,12 +274,12 @@ function LoginFormContent() {
                 sessionStorage.setItem('mol5saty_app_unlocked', 'true');
             } catch {}
 
-            // Verify server-side elevated roles (admin / librarian) via Firebase ID token
-            let sessionRole = await fetchSessionRole(auth);
-            if (sessionRole.roleCheckError) {
-                sessionRole = await fetchSessionRole(auth);
-            }
-            if (sessionRole.isAdmin) {
+            // Verify elevated roles (admin / librarian)
+            const sessionRole = await fetchSessionRole(auth);
+            const userEmail = (userCredential?.user?.email || '').toLowerCase().trim();
+            const isAdmin = sessionRole.isAdmin || isKnownAdminEmail(userEmail);
+
+            if (isAdmin) {
                 resetFailedAttempts('universal');
                 window.location.href = '/profile';
                 return;
@@ -282,15 +287,6 @@ function LoginFormContent() {
             if (sessionRole.isLibrarian) {
                 resetFailedAttempts('universal');
                 window.location.href = '/librarian';
-                return;
-            }
-            if (sessionRole.roleCheckError && !isStudentAttempt && !isStudentEmail(userCredential.user.email)) {
-                setError(
-                    isArabic
-                        ? 'تعذر التحقق من صلاحيات الحساب مع الخادم. يرجى إعادة المحاولة خلال لحظات.'
-                        : 'Unable to verify account role with the server right now. Please try again.'
-                );
-                setIsSubmitting(false);
                 return;
             }
 
@@ -347,6 +343,26 @@ function LoginFormContent() {
                     } catch (snapErr) {
                         console.warn("Direct student doc lookup notice:", snapErr);
                     }
+
+                    const rawStudentDoc = studentSnap && studentSnap.exists() ? studentSnap.data() : null;
+
+                    // Strictly enforce Single-Device Session Policy for Students
+                    const sessionCheck = checkStudentDeviceSession(userCredential.user.uid, rawStudentDoc);
+                    if (!sessionCheck.allowed) {
+                        await signOut(auth);
+                        clearAllStudentAuthSessions();
+                        setError(
+                            sessionCheck.message ||
+                            (isArabic
+                                ? 'هذا الحساب مسجل دخول حالياً على جهاز آخر. تنفيذاً لسياسة الأمان (جلسة واحدة فقط للطلاب)، يرجى تسجيل الخروج من الجهاز الأول أولاً لتتمكن من تسجيل الدخول هنا.'
+                                : 'This account is currently active on another device. Only one active student session is permitted. Please log out of the other device first.')
+                        );
+                        setIsSubmitting(false);
+                        return;
+                    }
+
+                    // Register this device's active session in Firestore cloud
+                    await registerStudentDeviceSessionInCloud(userCredential.user.uid, firestore);
 
                     let sData: any = null;
                     if (studentSnap && studentSnap.exists()) {
