@@ -162,7 +162,7 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
         return {
           provider: 'youtube',
           videoId,
-          embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&enablejsapi=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&enablejsapi=1&playsinline=1`,
           rawUrl: trimmed,
           isSecured: false,
         };

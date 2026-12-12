@@ -52,19 +52,19 @@ export default function TeacherCollectionsList({ teacherId }: { teacherId: strin
 
   if (areCollectionsLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        <Skeleton className="h-80 w-full rounded-3xl" />
-        <Skeleton className="h-80 w-full rounded-3xl" />
-        <Skeleton className="h-80 w-full rounded-3xl" />
-        <Skeleton className="h-80 w-full rounded-3xl" />
+      <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-5">
+        <Skeleton className="h-72 sm:h-80 w-full rounded-2xl" />
+        <Skeleton className="h-72 sm:h-80 w-full rounded-2xl" />
+        <Skeleton className="h-72 sm:h-80 w-full rounded-2xl" />
+        <Skeleton className="h-72 sm:h-80 w-full rounded-2xl" />
       </div>
     );
   }
   
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Filtering and Sorting Bar */}
-      <div className="p-4 rounded-2xl bg-[#131C2E] border border-[#1E293B] flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-[#0F172A]/80 border border-slate-200 dark:border-[#1E293B] flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         {/* Search */}
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -72,19 +72,19 @@ export default function TeacherCollectionsList({ teacherId }: { teacherId: strin
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="بحث في سلاسل ومجموعات الدكتور..."
-            className="h-10 ps-9 rounded-xl bg-[#0F172A] border-[#1E293B] text-white text-xs"
+            className="h-10 ps-9 rounded-xl bg-white dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs"
           />
         </div>
 
         {/* Sorting & Counter */}
         <div className="flex items-center gap-2 flex-wrap justify-between md:justify-end">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB]/15 text-[#3B82F6] text-xs font-bold border border-[#2563EB]/30 tabular-nums">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB]/10 dark:bg-[#2563EB]/15 text-[#2563EB] dark:text-[#3B82F6] text-xs font-bold border border-[#2563EB]/25 tabular-nums">
             <Layers className="w-3.5 h-3.5" />
             <span>{filteredAndSortedCollections.length} مجموعة</span>
           </div>
 
           <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-            <SelectTrigger className="h-10 w-[160px] text-xs rounded-xl bg-[#0F172A] border-[#1E293B] text-white">
+            <SelectTrigger className="h-10 w-[160px] text-xs rounded-xl bg-white dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white">
               <ArrowUpDown className="w-3.5 h-3.5 me-1 text-[#F59E0B]" />
               <SelectValue placeholder="الترتيب حسب" />
             </SelectTrigger>
@@ -99,16 +99,16 @@ export default function TeacherCollectionsList({ teacherId }: { teacherId: strin
 
       {/* Grid of collections */}
       {filteredAndSortedCollections.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-5">
           {filteredAndSortedCollections.map(collection => (
             <CollectionCard key={collection.id} collection={collection} />
           ))}
         </div>
       ) : (
-        <div className="col-span-full min-h-[350px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-[#1E293B] bg-[#131C2E]/60 rounded-3xl text-center">
-          <Library className="w-16 h-16 text-slate-600 mb-3" />
-          <h3 className="text-base font-bold text-white">لا توجد مجموعات مطابقة</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm">
+        <div className="col-span-full min-h-[300px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-300 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#0F172A]/60 rounded-3xl text-center">
+          <Library className="w-16 h-16 text-slate-400 dark:text-slate-600 mb-3" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">لا توجد مجموعات مطابقة</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
             {searchQuery ? 'لم يتم العثور على سلاسل تناسب البحث المحدد.' : 'لم يقم الدكتور بنشر أي مجموعات أو سلاسل محاضرات بعد.'}
           </p>
         </div>

@@ -510,13 +510,13 @@ export default function TeacherProfilePage() {
 
     if (isLoading) {
         return (
-            <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-                <Skeleton className="h-64 sm:h-80 w-full rounded-3xl" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    <Skeleton className="h-80 w-full rounded-3xl" />
-                    <Skeleton className="h-80 w-full rounded-3xl" />
-                    <Skeleton className="h-80 w-full rounded-3xl" />
-                    <Skeleton className="h-80 w-full rounded-3xl" />
+            <div className="w-full max-w-[1720px] mx-auto px-2 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-5">
+                <Skeleton className="h-56 sm:h-64 w-full rounded-3xl" />
+                <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-5">
+                    <Skeleton className="h-80 w-full rounded-2xl" />
+                    <Skeleton className="h-80 w-full rounded-2xl" />
+                    <Skeleton className="h-80 w-full rounded-2xl" />
+                    <Skeleton className="h-80 w-full rounded-2xl" />
                 </div>
             </div>
         );
@@ -539,7 +539,7 @@ export default function TeacherProfilePage() {
         <div className="w-full min-h-screen bg-slate-50/60 dark:bg-[#090D16] text-slate-900 dark:text-slate-100 transition-colors duration-200 pb-28">
             {showApprovalWall && <ApprovalWall isExpired={isExpired} isOwner={isOwner} />}
             
-            <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 sm:space-y-8">
+            <div className="w-full max-w-[1720px] mx-auto px-2 sm:px-4 lg:px-6 py-3 sm:py-5 space-y-4 sm:space-y-6">
                 {/* Top Quick Bar */}
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                     <Link 
@@ -706,35 +706,35 @@ export default function TeacherProfilePage() {
                         
                         {/* 1. Courses Tab Content */}
                         <TabsContent value="courses" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
+                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <TeacherCoursesList teacher={teacher} />
                             </div>
                         </TabsContent>
                         
                         {/* 2. Collections Tab Content */}
                         <TabsContent value="collections" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
+                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <TeacherCollectionsList teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 3. Questions Bank Content */}
                         <TabsContent value="questions-bank" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
+                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <StudentQuestionsBankView teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 4. Tests Content */}
                         <TabsContent value="tests" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
+                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <StudentTestView teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
                         {/* 5. Calendar Content */}
                         <TabsContent value="calendar" className="mt-0 focus-visible:outline-none">
-                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
+                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 {isOwner ? (
                                     <ManageCalendar teacherId={teacher.id} />
                                 ) : (

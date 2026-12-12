@@ -6,7 +6,6 @@ import type { Course, CourseRating, Teacher, WatchHistory, Video, CourseAccess, 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Star, Download, FileText, Info, User, BookOpen, Clock, CheckCircle, ArrowLeft, Lock, ClipboardList, ShoppingCart, KeyRound, Play, Pause, ShieldCheck, Layers, Maximize2, Minimize2, RotateCcw, RotateCw, Volume2, VolumeX, Gauge } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn, toJsDate } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -127,32 +126,75 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
     )
 }
 
+const PLAYBACK_SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+
+let bunnyPlayerJsPromise: Promise<any> | null = null;
+function loadBunnyPlayerJs(): Promise<any> {
+    if (typeof window === 'undefined') return Promise.resolve(null);
+    if ((window as any).playerjs?.Player) return Promise.resolve((window as any).playerjs);
+    if (bunnyPlayerJsPromise) return bunnyPlayerJsPromise;
+
+    bunnyPlayerJsPromise = new Promise((resolve) => {
+        const existing = document.querySelector('script[data-bunny-playerjs="true"]') as HTMLScriptElement | null;
+        if (existing) {
+            if ((window as any).playerjs?.Player) {
+                resolve((window as any).playerjs);
+                return;
+            }
+            existing.addEventListener('load', () => resolve((window as any).playerjs || null), { once: true });
+            existing.addEventListener('error', () => resolve(null), { once: true });
+            return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js';
+        script.async = true;
+        script.dataset.bunnyPlayerjs = 'true';
+        script.onload = () => resolve((window as any).playerjs || null);
+        script.onerror = () => resolve(null);
+        document.head.appendChild(script);
+    });
+    return bunnyPlayerJsPromise;
+}
+
 function getVideoEmbedUrl(url: string): string | null {
     if (!url || typeof url !== 'string') {
         return null;
     }
     const parsed = parseVideoSource(url);
-    if (parsed?.embedUrl) {
-        return parsed.embedUrl;
-    }
-    try {
-        const urlObj = new URL(url);
-        if (urlObj.hostname.includes('youtube.com') || urlObj.hostname === 'youtu.be') {
-            const videoId = urlObj.hostname === 'youtu.be'
-                ? urlObj.pathname.slice(1)
-                : urlObj.searchParams.get('v');
-            if (videoId) return `https://www.youtube-nocookie.com/embed/${videoId}?fs=0&modestbranding=1&rel=0&iv_load_policy=3&controls=1`;
-        }
-        if (urlObj.hostname.includes('drive.google.com')) {
-            const match = url.match(/file\/d\/([^/]+)/);
-            if (match && match[1]) {
-                return `https://drive.google.com/file/d/${match[1]}/preview`;
+    let resultUrl: string | null = parsed?.embedUrl || null;
+
+    if (!resultUrl) {
+        try {
+            const urlObj = new URL(url);
+            if (urlObj.hostname.includes('youtube.com') || urlObj.hostname === 'youtu.be') {
+                const videoId = urlObj.hostname === 'youtu.be'
+                    ? urlObj.pathname.slice(1)
+                    : urlObj.searchParams.get('v');
+                if (videoId) resultUrl = `https://www.youtube-nocookie.com/embed/${videoId}?fs=0&modestbranding=1&rel=0&iv_load_policy=3&controls=1&enablejsapi=1&playsinline=1`;
+            } else if (urlObj.hostname.includes('drive.google.com')) {
+                const match = url.match(/file\/d\/([^/]+)/);
+                if (match && match[1]) {
+                    resultUrl = `https://drive.google.com/file/d/${match[1]}/preview`;
+                }
             }
+        } catch(e) {
+            console.warn("Could not construct URL:", url, e);
         }
-    } catch(e) {
-        console.warn("Could not construct URL:", url, e);
     }
-    return null;
+
+    if (resultUrl && (resultUrl.includes('youtube.com/embed') || resultUrl.includes('youtube-nocookie.com/embed'))) {
+        try {
+            const u = new URL(resultUrl);
+            u.searchParams.set('enablejsapi', '1');
+            u.searchParams.set('playsinline', '1');
+            if (typeof window !== 'undefined' && window.location?.origin) {
+                u.searchParams.set('origin', window.location.origin);
+            }
+            return u.toString();
+        } catch {}
+    }
+
+    return resultUrl;
 }
 
 const CourseContentList = ({ 
@@ -482,6 +524,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     // Fullscreen state & container ref for forcing watermark on top in video fullscreen mode
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const iframeRef = useRef<HTMLIFrameElement>(null);
+    const nativeVideoRef = useRef<HTMLVideoElement>(null);
+    const bunnyPlayerRef = useRef<any>(null);
+    const speedMenuRef = useRef<HTMLDivElement>(null);
     const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
@@ -490,11 +535,46 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [isMuted, setIsMuted] = useState(false);
     const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
     const pendingSpeedRef = useRef<number>(1);
+    const lastSpeedSetAtRef = useRef<number>(0);
     const playerReadyRef = useRef<boolean>(false);
     const speedRetryTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
     const [showControls, setShowControls] = useState(true);
     const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
     const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const currentVideo = useMemo(() => flatVideos.find(v => v.id === currentVideoId) || flatVideos[0] || null, [flatVideos, currentVideoId]);
+    const parsedVideo = useMemo<ParsedVideoSource | null>(() => parseVideoSource(currentVideo?.url || ''), [currentVideo?.url]);
+    const embedUrl = useMemo(() => getVideoEmbedUrl(currentVideo?.url || ''), [currentVideo?.url]);
+    const isDirectVideo = parsedVideo?.provider === 'direct';
+    const isYouTubeVideo = Boolean(parsedVideo?.provider === 'youtube' || embedUrl?.includes('youtube.com/embed') || embedUrl?.includes('youtube-nocookie.com/embed'));
+    const isBunnyVideo = Boolean(parsedVideo?.provider === 'bunny' || embedUrl?.includes('mediadelivery.net'));
+    const iframeOrigin = useMemo(() => {
+        if (!embedUrl) return '*';
+        try {
+            return new URL(embedUrl).origin;
+        } catch {
+            return '*';
+        }
+    }, [embedUrl]);
+
+    // Close inline speed popover on outside click or Escape
+    useEffect(() => {
+        if (!isSpeedMenuOpen) return;
+        const onPointerDown = (e: PointerEvent) => {
+            if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+                setIsSpeedMenuOpen(false);
+            }
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsSpeedMenuOpen(false);
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [isSpeedMenuOpen]);
 
     const scheduleControlsHide = useCallback(() => {
         setShowControls(true);
@@ -540,40 +620,109 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     };
 
     const sendPlayerCommand = useCallback((method: string, value: any = null) => {
+        // 1. Direct HTML5 <video> element control
+        const nativeVid = nativeVideoRef.current || (playerContainerRef.current?.querySelector('video') as HTMLVideoElement | null);
+        if (isDirectVideo && nativeVid) {
+            try {
+                if (method === 'play') {
+                    nativeVid.play().catch(() => {});
+                } else if (method === 'pause') {
+                    nativeVid.pause();
+                } else if (method === 'mute') {
+                    nativeVid.muted = true;
+                } else if (method === 'unmute') {
+                    nativeVid.muted = false;
+                } else if (method === 'setCurrentTime' || method === 'seek') {
+                    const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
+                    nativeVid.currentTime = Math.max(0, Number(targetSec) || 0);
+                } else if (method === 'setPlaybackRate') {
+                    const rate = Number(value) || 1;
+                    nativeVid.playbackRate = rate;
+                    nativeVid.defaultPlaybackRate = rate;
+                }
+            } catch {}
+            return;
+        }
+
+        // 2. Bunny Stream official Player.js SDK instance
+        const bunnyPlayer = bunnyPlayerRef.current;
+        if (isBunnyVideo && bunnyPlayer) {
+            try {
+                if (method === 'play') {
+                    bunnyPlayer.play?.();
+                } else if (method === 'pause') {
+                    bunnyPlayer.pause?.();
+                } else if (method === 'mute') {
+                    bunnyPlayer.mute?.();
+                } else if (method === 'unmute') {
+                    bunnyPlayer.unmute?.();
+                } else if (method === 'setCurrentTime' || method === 'seek') {
+                    const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
+                    bunnyPlayer.setCurrentTime?.(targetSec);
+                } else if (method === 'setPlaybackRate') {
+                    const rate = Number(value) || 1;
+                    if (typeof bunnyPlayer.setPlaybackRate === 'function') {
+                        bunnyPlayer.setPlaybackRate(rate);
+                    }
+                    if (typeof bunnyPlayer.send === 'function') {
+                        bunnyPlayer.send({ method: 'setPlaybackRate', value: rate });
+                    }
+                }
+            } catch {}
+        }
+
+        // 3. Iframe postMessage protocol (YouTube JS API or clean Player.js spec)
         if (!iframeRef.current?.contentWindow) return;
         try {
             const cw = iframeRef.current.contentWindow;
-            // 1. Standard Player.js spec with explicit version for Bunny Stream / Plyr compatibility
-            cw.postMessage(JSON.stringify({
-                context: 'player.js',
-                version: '0.0.11',
-                method: method,
-                value: value
-            }), '*');
+            const target = iframeOrigin || '*';
 
-            // 2. Multi-protocol fallbacks for Bunny Stream, Plyr, YouTube, and HTML5 containers
-            if (method === 'setCurrentTime' || method === 'seek') {
-                const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
-                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'setCurrentTime', value: targetSec }), '*');
-                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'seek', value: targetSec }), '*');
-                cw.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [targetSec, true] }), '*');
-                cw.postMessage(JSON.stringify({ method: 'setCurrentTime', value: targetSec }), '*');
-                cw.postMessage(JSON.stringify({ method: 'seek', value: targetSec }), '*');
-            } else if (method === 'play' || method === 'pause') {
-                cw.postMessage(JSON.stringify({ event: 'command', func: method }), '*');
-                cw.postMessage(JSON.stringify({ method: method }), '*');
-            } else if (method === 'mute' || method === 'unmute') {
-                cw.postMessage(JSON.stringify({ method: method }), '*');
-            } else if (method === 'setPlaybackRate' || method === 'playbackRate') {
+            if (isYouTubeVideo) {
+                if (method === 'play') {
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), target);
+                } else if (method === 'pause') {
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), target);
+                } else if (method === 'mute') {
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'mute', args: [] }), target);
+                } else if (method === 'unmute') {
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'unMute', args: [] }), target);
+                } else if (method === 'setCurrentTime' || method === 'seek') {
+                    const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [targetSec, true] }), target);
+                } else if (method === 'setPlaybackRate') {
+                    const rate = Number(value) || 1;
+                    cw.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [rate] }), target);
+                }
+                return;
+            }
+
+            // Standard Player.js spec (strictly valid methods — never send invalid 'playbackRate')
+            if (method === 'setPlaybackRate') {
                 const rate = Number(value) || 1;
-                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'setPlaybackRate', value: rate }), '*');
-                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'playbackRate', value: rate }), '*');
-                cw.postMessage(JSON.stringify({ method: 'setPlaybackRate', value: rate }), '*');
-                cw.postMessage(JSON.stringify({ method: 'playbackRate', value: rate }), '*');
-                cw.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [rate] }), '*');
+                cw.postMessage(JSON.stringify({
+                    context: 'player.js',
+                    version: '0.0.11',
+                    method: 'setPlaybackRate',
+                    value: rate,
+                }), target);
+            } else if (method === 'setCurrentTime' || method === 'seek') {
+                const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
+                cw.postMessage(JSON.stringify({
+                    context: 'player.js',
+                    version: '0.0.11',
+                    method: 'setCurrentTime',
+                    value: targetSec,
+                }), target);
+            } else {
+                cw.postMessage(JSON.stringify({
+                    context: 'player.js',
+                    version: '0.0.11',
+                    method,
+                    value,
+                }), target);
             }
         } catch (err) {}
-    }, []);
+    }, [isDirectVideo, isBunnyVideo, isYouTubeVideo, iframeOrigin]);
 
     const clearSpeedRetryTimers = useCallback(() => {
         speedRetryTimersRef.current.forEach(t => clearTimeout(t));
@@ -582,10 +731,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
     const dispatchSpeedOnce = useCallback((speed: number) => {
         sendPlayerCommand('setPlaybackRate', speed);
-        const videoEl = playerContainerRef.current?.querySelector('video');
+        const videoEl = nativeVideoRef.current || (playerContainerRef.current?.querySelector('video') as HTMLVideoElement | null);
         if (videoEl) {
             try {
                 videoEl.playbackRate = speed;
+                videoEl.defaultPlaybackRate = speed;
             } catch {}
         }
     }, [sendPlayerCommand]);
@@ -593,10 +743,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const applyPlaybackSpeed = useCallback((speed: number) => {
         clearSpeedRetryTimers();
         dispatchSpeedOnce(speed);
-        // Short retry sync ensures Bunny Stream Player.js / Plyr locks speed after buffering/ready handshake
+        // Short retry sync ensures Bunny Stream Player.js / YouTube locks speed after buffering/ready handshake
         const t1 = setTimeout(() => dispatchSpeedOnce(speed), 150);
-        const t2 = setTimeout(() => dispatchSpeedOnce(speed), 450);
-        speedRetryTimersRef.current = [t1, t2];
+        const t2 = setTimeout(() => dispatchSpeedOnce(speed), 500);
+        const t3 = setTimeout(() => dispatchSpeedOnce(speed), 1100);
+        speedRetryTimersRef.current = [t1, t2, t3];
     }, [clearSpeedRetryTimers, dispatchSpeedOnce]);
 
     useEffect(() => {
@@ -605,33 +756,131 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
     const handleSpeedChange = useCallback((speed: number) => {
         pendingSpeedRef.current = speed;
+        lastSpeedSetAtRef.current = Date.now();
         setPlaybackSpeed(speed);
+        setIsSpeedMenuOpen(false);
         applyPlaybackSpeed(speed);
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
+    // Attach official Bunny Player.js SDK to Bunny iframes so setPlaybackRate works reliably
+    const initBunnyPlayer = useCallback(async () => {
+        if (!isBunnyVideo || !iframeRef.current) return;
+        const playerjs = await loadBunnyPlayerJs();
+        if (!playerjs?.Player || !iframeRef.current) return;
+
+        // Avoid re-initializing on the exact same iframe element
+        if (bunnyPlayerRef.current && bunnyPlayerRef.current.__iframeEl === iframeRef.current) {
+            if (pendingSpeedRef.current !== 1) {
+                applyPlaybackSpeed(pendingSpeedRef.current);
+            }
+            return;
+        }
+
+        try {
+            const player = new playerjs.Player(iframeRef.current);
+            player.__iframeEl = iframeRef.current;
+            bunnyPlayerRef.current = player;
+
+            player.on('ready', () => {
+                playerReadyRef.current = true;
+                try {
+                    player.getDuration?.((d: number) => {
+                        if (typeof d === 'number' && d > 0) setDuration(d);
+                    });
+                } catch {}
+
+                player.on('play', () => {
+                    setIsPlaying(true);
+                    setHasStarted(true);
+                    if (pendingSpeedRef.current !== 1) {
+                        applyPlaybackSpeed(pendingSpeedRef.current);
+                    }
+                });
+
+                player.on('pause', () => {
+                    setIsPlaying(false);
+                });
+
+                player.on('ended', () => {
+                    setIsPlaying(false);
+                });
+
+                player.on('seeked', () => {
+                    if (pendingSpeedRef.current !== 1) {
+                        applyPlaybackSpeed(pendingSpeedRef.current);
+                    }
+                });
+
+                player.on('timeupdate', (val: any) => {
+                    if (typeof val?.seconds === 'number') setCurrentTime(val.seconds);
+                    if (typeof val?.duration === 'number' && val.duration > 0) setDuration(val.duration);
+                });
+
+                player.on('playbackratechange', (val: any) => {
+                    if (Date.now() - lastSpeedSetAtRef.current < 1200) return;
+                    const reportedRate = Number(val?.playbackRate ?? val?.value ?? val);
+                    if (reportedRate && (PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(reportedRate)) {
+                        pendingSpeedRef.current = reportedRate;
+                        setPlaybackSpeed(reportedRate);
+                    }
+                });
+
+                if (pendingSpeedRef.current !== 1) {
+                    applyPlaybackSpeed(pendingSpeedRef.current);
+                }
+            });
+        } catch {}
+    }, [isBunnyVideo, applyPlaybackSpeed]);
+
+    // Preload Bunny Player.js script as soon as a Bunny video is detected
+    useEffect(() => {
+        if (isBunnyVideo) {
+            loadBunnyPlayerJs().then(() => {
+                if (iframeRef.current) {
+                    initBunnyPlayer();
+                }
+            });
+        }
+    }, [isBunnyVideo, embedUrl, initBunnyPlayer]);
+
     const handleIframeLoad = useCallback(() => {
         playerReadyRef.current = true;
-        sendPlayerCommand('addEventListener', 'ready');
-        sendPlayerCommand('addEventListener', 'play');
-        sendPlayerCommand('addEventListener', 'pause');
-        sendPlayerCommand('addEventListener', 'timeupdate');
-        sendPlayerCommand('addEventListener', 'seeked');
-        sendPlayerCommand('addEventListener', 'ended');
-        sendPlayerCommand('addEventListener', 'ratechange');
+        if (isBunnyVideo) {
+            initBunnyPlayer();
+        }
+        if (isYouTubeVideo && iframeRef.current?.contentWindow) {
+            try {
+                const cw = iframeRef.current.contentWindow;
+                const target = iframeOrigin || '*';
+                cw.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), target);
+                cw.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), target);
+                cw.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onPlaybackRateChange'] }), target);
+            } catch {}
+        } else if (!isBunnyVideo) {
+            sendPlayerCommand('addEventListener', 'ready');
+            sendPlayerCommand('addEventListener', 'play');
+            sendPlayerCommand('addEventListener', 'pause');
+            sendPlayerCommand('addEventListener', 'timeupdate');
+            sendPlayerCommand('addEventListener', 'seeked');
+            sendPlayerCommand('addEventListener', 'ended');
+            sendPlayerCommand('addEventListener', 'playbackratechange');
+        }
         if (pendingSpeedRef.current !== 1) {
             applyPlaybackSpeed(pendingSpeedRef.current);
         }
-    }, [sendPlayerCommand, applyPlaybackSpeed]);
+    }, [isBunnyVideo, isYouTubeVideo, iframeOrigin, initBunnyPlayer, sendPlayerCommand, applyPlaybackSpeed]);
 
     useEffect(() => {
         playerReadyRef.current = false;
+        bunnyPlayerRef.current = null;
         clearSpeedRetryTimers();
         setIsPlaying(false);
         setHasStarted(false);
         setCurrentTime(0);
         setDuration(0);
         setShowControls(true);
+        setIsSpeedMenuOpen(false);
     }, [currentVideoId, clearSpeedRetryTimers]);
 
     const togglePlayPause = useCallback(() => {
@@ -658,7 +907,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         const target = Math.max(0, currentTime - 10);
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
-        sendPlayerCommand('seek', target);
         scheduleControlsHide();
     }, [currentTime, sendPlayerCommand, scheduleControlsHide]);
 
@@ -666,7 +914,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         const target = duration > 0 ? Math.min(duration, currentTime + 10) : currentTime + 10;
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
-        sendPlayerCommand('seek', target);
         scheduleControlsHide();
     }, [currentTime, duration, sendPlayerCommand, scheduleControlsHide]);
 
@@ -686,15 +933,52 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 }
                 if (!data || typeof data !== 'object') return;
 
+                // Handle YouTube iframe JS API messages
+                if (data.event === 'infoDelivery' && data.info && typeof data.info === 'object') {
+                    if (typeof data.info.currentTime === 'number') setCurrentTime(data.info.currentTime);
+                    if (typeof data.info.duration === 'number' && data.info.duration > 0) setDuration(data.info.duration);
+                    if (typeof data.info.playerState === 'number') {
+                        if (data.info.playerState === 1) {
+                            setIsPlaying(true);
+                            setHasStarted(true);
+                            if (pendingSpeedRef.current !== 1 && Date.now() - lastSpeedSetAtRef.current > 1500 && data.info.playbackRate !== pendingSpeedRef.current) {
+                                applyPlaybackSpeed(pendingSpeedRef.current);
+                            }
+                        } else if (data.info.playerState === 2 || data.info.playerState === 0) {
+                            setIsPlaying(false);
+                        }
+                    }
+                    if (typeof data.info.playbackRate === 'number' && Date.now() - lastSpeedSetAtRef.current > 1200) {
+                        const r = Number(data.info.playbackRate);
+                        if ((PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(r)) {
+                            pendingSpeedRef.current = r;
+                            setPlaybackSpeed(r);
+                        }
+                    }
+                    return;
+                }
+                if (data.event === 'onPlaybackRateChange' && typeof data.info === 'number') {
+                    if (Date.now() - lastSpeedSetAtRef.current > 1200) {
+                        const r = Number(data.info);
+                        if ((PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(r)) {
+                            pendingSpeedRef.current = r;
+                            setPlaybackSpeed(r);
+                        }
+                    }
+                    return;
+                }
+
                 const evtName = data.event || data.method || data.type;
                 if (evtName === 'ready' || (data.context === 'player.js' && !playerReadyRef.current)) {
                     playerReadyRef.current = true;
-                    sendPlayerCommand('addEventListener', 'play');
-                    sendPlayerCommand('addEventListener', 'pause');
-                    sendPlayerCommand('addEventListener', 'timeupdate');
-                    sendPlayerCommand('addEventListener', 'seeked');
-                    sendPlayerCommand('addEventListener', 'ended');
-                    sendPlayerCommand('addEventListener', 'ratechange');
+                    if (!bunnyPlayerRef.current) {
+                        sendPlayerCommand('addEventListener', 'play');
+                        sendPlayerCommand('addEventListener', 'pause');
+                        sendPlayerCommand('addEventListener', 'timeupdate');
+                        sendPlayerCommand('addEventListener', 'seeked');
+                        sendPlayerCommand('addEventListener', 'ended');
+                        sendPlayerCommand('addEventListener', 'playbackratechange');
+                    }
                     if (pendingSpeedRef.current !== 1) {
                         applyPlaybackSpeed(pendingSpeedRef.current);
                     }
@@ -711,9 +995,10 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     }
                 } else if (evtName === 'pause' || evtName === 'ended') {
                     setIsPlaying(false);
-                } else if (evtName === 'ratechange' || evtName === 'playbackRate') {
+                } else if (evtName === 'playbackratechange' || evtName === 'ratechange' || evtName === 'playbackRate') {
+                    if (Date.now() - lastSpeedSetAtRef.current < 1200) return;
                     const reportedRate = Number(data.value?.playbackRate ?? data.value ?? data.playbackRate);
-                    if (reportedRate && [0.75, 1, 1.25, 1.5, 1.75, 2].includes(reportedRate)) {
+                    if (reportedRate && (PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(reportedRate)) {
                         pendingSpeedRef.current = reportedRate;
                         setPlaybackSpeed(reportedRate);
                     }
@@ -882,8 +1167,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
     }, [flatVideos, currentVideoId, units, hasFullAccess, unlockedUnitIdsSet]);
 
-    const currentVideo = useMemo(() => flatVideos.find(v => v.id === currentVideoId) || flatVideos[0] || null, [flatVideos, currentVideoId]);
-    const embedUrl = getVideoEmbedUrl(currentVideo?.url || '');
+    // currentVideo and embedUrl are computed above with video provider state
 
     const { data: history, isLoading: isHistoryLoading } = useDoc<WatchHistory>(useMemoFirebase(() => {
         const targetId = activeStudentId || user?.uid;
@@ -1250,23 +1534,55 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 >
                                     {embedUrl ? (
                                         <>
-                                            {/* Native Video Player */}
-                                            <iframe
-                                                ref={iframeRef}
-                                                onLoad={handleIframeLoad}
-                                                className="relative z-10 w-full h-full pointer-events-auto"
-                                                width="100%"
-                                                height="100%"
-                                                src={embedUrl}
-                                                title={title}
-                                                frameBorder="0"
-                                                referrerPolicy="strict-origin-when-cross-origin"
-                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; fullscreen"
-                                                allowFullScreen
-                                                disablepictureinpicture="true"
-                                                data-disable-pip="true"
-                                                tabIndex={0}
-                                            ></iframe>
+                                            {/* Native Video Player (Direct MP4/Video or Protected Iframe Embed) */}
+                                            {isDirectVideo ? (
+                                                <video
+                                                    ref={nativeVideoRef}
+                                                    src={embedUrl}
+                                                    className="relative z-10 w-full h-full object-contain bg-black"
+                                                    playsInline
+                                                    controls={false}
+                                                    controlsList="nodownload noplaybackrate"
+                                                    disablePictureInPicture
+                                                    onLoadedMetadata={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        if (vid.duration && !isNaN(vid.duration)) setDuration(vid.duration);
+                                                        vid.playbackRate = pendingSpeedRef.current || 1;
+                                                    }}
+                                                    onTimeUpdate={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        setCurrentTime(vid.currentTime || 0);
+                                                        if (vid.duration && !isNaN(vid.duration)) setDuration(vid.duration);
+                                                    }}
+                                                    onPlay={() => {
+                                                        setIsPlaying(true);
+                                                        setHasStarted(true);
+                                                        if (nativeVideoRef.current) {
+                                                            nativeVideoRef.current.playbackRate = pendingSpeedRef.current || 1;
+                                                        }
+                                                    }}
+                                                    onPause={() => setIsPlaying(false)}
+                                                    onEnded={() => setIsPlaying(false)}
+                                                />
+                                            ) : (
+                                                <iframe
+                                                    ref={iframeRef}
+                                                    key={embedUrl}
+                                                    onLoad={handleIframeLoad}
+                                                    className="relative z-10 w-full h-full pointer-events-auto"
+                                                    width="100%"
+                                                    height="100%"
+                                                    src={embedUrl}
+                                                    title={title}
+                                                    frameBorder="0"
+                                                    referrerPolicy="strict-origin-when-cross-origin"
+                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; fullscreen"
+                                                    allowFullScreen
+                                                    disablepictureinpicture="true"
+                                                    data-disable-pip="true"
+                                                    tabIndex={0}
+                                                ></iframe>
+                                            )}
 
                                             {/* Full-Frame Security & Anti-PiP Shield (Blocks right-click & iframe hijacking, click to Play/Pause) */}
                                             <div 
@@ -1319,7 +1635,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                 const newTime = Number(e.target.value);
                                                 setCurrentTime(newTime);
                                                 sendPlayerCommand('setCurrentTime', newTime);
-                                                sendPlayerCommand('seek', newTime);
                                             }}
                                             className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
                                             title={isArabic ? 'شريط تقدم الفيديو' : 'Video timeline'}
@@ -1374,33 +1689,51 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <DropdownMenu open={isSpeedMenuOpen} onOpenChange={setIsSpeedMenuOpen}>
-                                                <DropdownMenuTrigger asChild>
-                                                    <button
-                                                        type="button"
-                                                        className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 flex items-center gap-1 cursor-pointer tabular-nums"
-                                                        title={isArabic ? 'تغيير سرعة عرض الفيديو' : 'Playback speed'}
+                                            <div ref={speedMenuRef} className="relative">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsSpeedMenuOpen(prev => !prev)}
+                                                    aria-expanded={isSpeedMenuOpen}
+                                                    aria-haspopup="menu"
+                                                    className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 hover:border-amber-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"
+                                                    title={isArabic ? 'تغيير سرعة عرض الفيديو' : 'Playback speed'}
+                                                >
+                                                    <Gauge className="w-3.5 h-3.5" />
+                                                    <span>{playbackSpeed}x</span>
+                                                </button>
+
+                                                {isSpeedMenuOpen && (
+                                                    <div
+                                                        role="menu"
+                                                        className="absolute bottom-full end-0 mb-2 min-w-[128px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
                                                     >
-                                                        <Gauge className="w-3.5 h-3.5" />
-                                                        <span>{playbackSpeed}x</span>
-                                                    </button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-[2147483647]">
-                                                    {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
-                                                        <DropdownMenuItem
-                                                            key={spd}
-                                                            onClick={() => handleSpeedChange(spd)}
-                                                            className={cn(
-                                                                "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
-                                                                playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
-                                                            )}
-                                                        >
-                                                            <span>{spd}x</span>
-                                                            {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">{isArabic ? 'نشط' : 'Active'}</span>}
-                                                        </DropdownMenuItem>
-                                                    ))}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                                        {PLAYBACK_SPEED_OPTIONS.map((spd) => (
+                                                            <button
+                                                                key={spd}
+                                                                type="button"
+                                                                role="menuitem"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleSpeedChange(spd);
+                                                                }}
+                                                                className={cn(
+                                                                    "w-full cursor-pointer text-xs font-mono font-bold flex items-center justify-between px-2.5 py-2 rounded-lg tabular-nums transition-colors text-start",
+                                                                    playbackSpeed === spd
+                                                                        ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                                                        : "hover:bg-[#0F172A] text-slate-300"
+                                                                )}
+                                                            >
+                                                                <span>{spd}x</span>
+                                                                {playbackSpeed === spd && (
+                                                                    <span className="text-[10px] text-amber-400 font-sans">
+                                                                        {isArabic ? 'نشط' : 'Active'}
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
 
                                             <button
                                                 type="button"
