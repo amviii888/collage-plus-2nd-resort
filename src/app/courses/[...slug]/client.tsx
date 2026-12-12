@@ -609,10 +609,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         return m?.[1] || null;
     }, [parsedVideo, embedUrl]);
     const isBunnyVideo = Boolean(parsedVideo?.provider === 'bunny' || embedUrl?.includes('mediadelivery.net'));
+    const bunnyHlsProxyUrl = useMemo(() => {
+        if (!isBunnyVideo || !parsedVideo?.videoId) return null;
+        return `/api/stream/hls?videoId=${encodeURIComponent(parsedVideo.videoId)}&path=playlist.m3u8`;
+    }, [isBunnyVideo, parsedVideo?.videoId]);
     const useNativeVideo = Boolean(
-        isDirectVideo || (isBunnyVideo && parsedVideo?.hlsUrl && !useBunnyIframeFallback)
+        isDirectVideo || (isBunnyVideo && (bunnyHlsProxyUrl || parsedVideo?.hlsUrl) && !useBunnyIframeFallback)
     );
-    const nativeMediaUrl = parsedVideo?.hlsUrl || embedUrl || '';
+    const nativeMediaUrl = bunnyHlsProxyUrl || parsedVideo?.hlsUrl || embedUrl || '';
     const iframeOrigin = useMemo(() => {
         if (!embedUrl) return '*';
         try {
@@ -1834,6 +1838,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             nativeVideoRef.current.playbackRate = pendingSpeedRef.current || 1;
                                                         }
                                                     }}
+                                                    onPlaying={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        const targetRate = pendingSpeedRef.current || 1;
+                                                        if (vid.playbackRate !== targetRate) {
+                                                            vid.defaultPlaybackRate = targetRate;
+                                                            vid.playbackRate = targetRate;
+                                                        }
+                                                    }}
                                                     onPause={() => setIsPlaying(false)}
                                                     onEnded={() => setIsPlaying(false)}
                                                     onError={() => {
@@ -1862,7 +1874,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     referrerPolicy="strict-origin-when-cross-origin"
                                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; fullscreen"
                                                     allowFullScreen
-                                                    disablepictureinpicture="true"
                                                     data-disable-pip="true"
                                                     tabIndex={0}
                                                 ></iframe>
