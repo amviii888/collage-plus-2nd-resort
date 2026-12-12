@@ -891,20 +891,6 @@ export default function TeacherThemeEditorPage() {
                     </span>
                   </div>
                 </div>
-
-                {/* Rating & Metric badge */}
-                <div 
-                  className="hidden sm:flex flex-col items-center justify-center p-2 rounded-xl border shrink-0 text-center"
-                  style={{ 
-                    backgroundColor: previewMode === 'dark' ? 'rgba(255,255,255,0.04)' : '#f8fafc',
-                    borderColor: previewMode === 'dark' ? themeBorderColor : '#e2e8f0' 
-                  }}
-                >
-                  <span className="text-sm font-black flex items-center gap-0.5" style={{ color: themeAccent }}>
-                    <Star className="w-3.5 h-3.5 fill-current" /> 4.9
-                  </span>
-                  <span className="text-[9px] opacity-70">120 طالب</span>
-                </div>
               </div>
 
               {/* 3. Interactive Profile Navigation Tabs Bar */}
@@ -918,9 +904,8 @@ export default function TeacherThemeEditorPage() {
                 {[
                   { id: 'courses', label: 'المقررات (Courses)', icon: BookOpen },
                   { id: 'collections', label: 'السلاسل (Collections)', icon: Library },
-                  { id: 'questions', label: 'بنك الأسئلة', icon: HelpCircle },
                   { id: 'calendar', label: 'الجدول', icon: Calendar },
-                  { id: 'about', label: 'نبذة والتقييم', icon: Info },
+                  { id: 'about', label: 'نبذة الأستاذ', icon: Info },
                 ].map((tab) => {
                   const Icon = tab.icon;
                   const isActive = previewTab === tab.id;
@@ -1063,7 +1048,7 @@ export default function TeacherThemeEditorPage() {
                       سلسلة التفوق الأكاديمي الشاملة (Calculus & Physics)
                     </h4>
                     <p className="text-[11px] opacity-70">
-                      تتضمن 2 كورس كامل + 4 ملفات ملخصات PDF + بنك أسئلة شامل
+                      تتضمن 2 كورس كامل + 4 ملفات ملخصات PDF + اختبارات تفاعلية
                     </p>
 
                     <div className="pt-2 flex items-center justify-between border-t border-white/10 dark:border-white/10 text-xs">
@@ -1076,46 +1061,6 @@ export default function TeacherThemeEditorPage() {
                         عرض محتويات السلسلة
                       </button>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {previewTab === 'questions' && (
-                <div className="space-y-3 animate-in fade-in duration-200">
-                  <div 
-                    className="rounded-2xl border p-3.5 transition-all space-y-2 relative overflow-hidden shadow-sm flex items-center justify-between gap-3"
-                    style={{ 
-                      backgroundColor: previewMode === 'dark' ? themeCardBgColor : '#ffffff', 
-                      borderColor: previewMode === 'dark' ? themeBorderColor : '#e2e8f0' 
-                    }}
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <span 
-                        className="text-[9px] font-bold px-2 py-0.5 rounded-md border inline-block"
-                        style={{ 
-                          backgroundColor: `${themeAccent}15`, 
-                          borderColor: `${themeAccent}30`,
-                          color: themeAccent 
-                        }}
-                      >
-                        PDF • الفرقة الثالثة
-                      </span>
-                      <h4 className="font-bold text-xs truncate">
-                        بنك أسئلة منتصف الفصل الدراسي مع نموذج الإجابة
-                      </h4>
-                      <p className="text-[10px] opacity-65 truncate">
-                        مرجع رسمي معتمد لامتحانات السنوات السابقة
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="px-3 py-1.5 rounded-xl font-bold text-xs text-white shadow-sm shrink-0 flex items-center gap-1"
-                      style={{ backgroundColor: themeAccent }}
-                    >
-                      <Download className="w-3 h-3" />
-                      <span>تحميل</span>
-                    </button>
                   </div>
                 </div>
               )}

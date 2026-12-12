@@ -468,7 +468,7 @@ export default function MyDoctorsPage() {
                       </div>
 
                       <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 pt-1">
-                        {professor?.descriptionAr || 'البوابة الرسمية للمحاضرات وبنوك الأسئلة.'}
+                        {professor?.descriptionAr || 'البوابة الرسمية للمحاضرات والاختبارات.'}
                       </p>
                     </div>
 
@@ -505,7 +505,7 @@ export default function MyDoctorsPage() {
                 لم تقم بربط أي دكتور حتى الآن
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
-                هذه المنظومة مخصصة لأساتذة كليتك. للوصول للمحاضرات وبنوك الأسئلة، أدخل كود أستاذ المادة المكوّن من 2 إلى 4 أحرف كبيرة (مثل <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">VV</span> أو <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">PHYS</span> أو <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">MATH</span>).
+                هذه المنظومة مخصصة لأساتذة كليتك. للوصول للمحاضرات والاختبارات، أدخل كود أستاذ المادة المكوّن من 2 إلى 4 أحرف كبيرة (مثل <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">VV</span> أو <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">PHYS</span> أو <span className="text-[#2563eb] dark:text-blue-400 font-mono font-bold">MATH</span>).
               </p>
             </div>
 
@@ -693,7 +693,7 @@ export default function MyDoctorsPage() {
                         2
                       </div>
                       <div className="text-right">
-                        <span className="text-xs font-bold text-[#0f172a] dark:text-white block">بنك الأسئلة والتدريبات</span>
+                        <span className="text-xs font-bold text-[#0f172a] dark:text-white block">الاختبارات والتدريبات</span>
                         <span className="text-[10px] text-slate-500">اختبارات دورية وتصحيح</span>
                       </div>
                     </div>

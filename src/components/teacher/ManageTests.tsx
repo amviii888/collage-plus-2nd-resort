@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useState, useMemo } from 'react';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, deleteDoc, doc, query, where } from 'firebase/firestore';
 import type { Test } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -13,10 +13,18 @@ import { TestFormModal } from './TestFormModal';
 import { TestResultsModal } from './TestResultsModal';
 import { toJsDate } from '@/lib/utils';
 
-export function ManageTests({ teacherId }: { teacherId: string }) {
+export function ManageTests({ teacherId: initialTeacherId }: { teacherId: string }) {
   const { t } = useTranslation();
   const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
+
+  const teacherId = useMemo(() => {
+    if (initialTeacherId && initialTeacherId !== 'default_teacher' && initialTeacherId !== 'guest_teacher') return initialTeacherId;
+    if (user && !user.isAnonymous) return user.uid;
+    if (typeof window !== 'undefined') return localStorage.getItem('teacherId') || initialTeacherId;
+    return initialTeacherId;
+  }, [initialTeacherId, user]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTest, setEditingTest] = useState<Test | null>(null);
@@ -27,7 +35,7 @@ export function ManageTests({ teacherId }: { teacherId: string }) {
   const [selectedTestForResults, setSelectedTestForResults] = useState<{id: string, title: string} | null>(null);
 
   const testsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !teacherId) return null;
     return query(collection(firestore, 'tests'), where('teacherId', '==', teacherId));
   }, [firestore, teacherId]);
   

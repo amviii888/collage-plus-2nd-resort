@@ -101,40 +101,59 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
         throw new Error("لم يتم العثور على بيانات المحتوى.");
       }
 
-      // Query Share Codes for this teacher
-      const shareCodesRef = collection(firestore, 'teachers', teacherId, 'share_codes');
-      const q = query(
-        shareCodesRef, 
-        where("code", "==", cleanCode), 
-        where("used", "==", false), 
-        limit(1)
-      );
-      
-      let querySnapshot = await getDocs(q);
+      const courseTeacherId = (courseSnap.data() as any)?.teacherId;
+      const candidateTeacherIds = Array.from(new Set([teacherId, courseTeacherId].filter((v): v is string => typeof v === 'string' && v.trim().length > 0)));
 
-      // If empty, fallback to root share_codes collection
-      if (querySnapshot.empty) {
-        const rootShareCodesRef = collection(firestore, 'share_codes');
-        const qRoot = query(
-          rootShareCodesRef,
-          where("code", "==", cleanCode),
-          where("used", "==", false),
-          limit(1)
-        );
-        const rootSnap = await getDocs(qRoot);
-        if (!rootSnap.empty) {
-          querySnapshot = rootSnap;
+      let matchedDoc: any = null;
+      for (const tid of candidateTeacherIds) {
+        for (const subcoll of ['share_codes', 'shareCodes']) {
+          try {
+            const shareCodesRef = collection(firestore, 'teachers', tid, subcoll);
+            const q = query(
+              shareCodesRef,
+              where("code", "==", cleanCode),
+              where("used", "==", false),
+              limit(1)
+            );
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+              matchedDoc = snap.docs[0];
+              break;
+            }
+          } catch (queryErr) {
+            console.warn(`Share code lookup skipped for teachers/${tid}/${subcoll}:`, queryErr);
+          }
+        }
+        if (matchedDoc) break;
+      }
+
+      if (!matchedDoc) {
+        try {
+          const rootShareCodesRef = collection(firestore, 'share_codes');
+          const qRoot = query(
+            rootShareCodesRef,
+            where("code", "==", cleanCode),
+            where("used", "==", false),
+            limit(1)
+          );
+          const rootSnap = await getDocs(qRoot);
+          if (!rootSnap.empty) {
+            matchedDoc = rootSnap.docs[0];
+          }
+        } catch (rootErr) {
+          console.warn('Root share_codes lookup skipped:', rootErr);
         }
       }
 
-      if (querySnapshot.empty) {
+      if (!matchedDoc) {
         setError("كود الوصول غير صحيح أو تم استخدامه مسبقاً.");
         setIsSubmitting(false);
         return;
       }
 
-      const shareCodeDoc = querySnapshot.docs[0];
+      const shareCodeDoc = matchedDoc;
       const codeData = shareCodeDoc.data() as ShareCode;
+      const effectiveTeacherId = codeData.teacherId || courseTeacherId || teacherId;
 
       // Verify the code matches either this course, unit, or a collection
       const targetCourseId = codeData.courseId || courseId;
@@ -163,7 +182,7 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
         // Specific unit redemption
         batch.set(accessRef, { 
           courseId: targetCourseId, 
-          teacherId: teacherId, 
+          teacherId: effectiveTeacherId, 
           unlockedUnitIds: arrayUnion(codeData.unitId),
           unlockedAt: serverTimestamp(),
           viewCount: 0,

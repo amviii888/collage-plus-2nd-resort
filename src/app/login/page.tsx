@@ -434,38 +434,57 @@ function LoginFormContent() {
                 if (firestore && userCredential?.user) {
                     try {
                         const { doc, getDoc, setDoc, serverTimestamp } = await import('firebase/firestore');
-                        const teacherRef = doc(firestore, 'teachers', userCredential.user.uid);
+                        const uid = userCredential.user.uid;
+                        const email = userCredential.user.email || '';
+                        const teacherRef = doc(firestore, 'teachers', uid);
                         const teacherSnap = await getDoc(teacherRef);
                         let tData: any = null;
 
                         if (teacherSnap.exists()) {
                             tData = teacherSnap.data();
+                            if (!tData?.uid || (email && !tData?.email)) {
+                                await setDoc(teacherRef, {
+                                    id: uid,
+                                    uid,
+                                    ...(email ? { email } : {}),
+                                    updatedAt: serverTimestamp(),
+                                }, { merge: true });
+                            }
                         } else {
                             // Auto-provision teacher profile if missing in Firestore
                             tData = {
-                                id: userCredential.user.uid,
-                                name: userCredential.user.displayName || userCredential.user.email?.split('@')[0] || 'المحاضر',
-                                email: userCredential.user.email || '',
+                                id: uid,
+                                uid,
+                                name: userCredential.user.displayName || email.split('@')[0] || 'المحاضر',
+                                email,
                                 createdAt: serverTimestamp(),
                                 updatedAt: serverTimestamp(),
                             };
                             await setDoc(teacherRef, tData, { merge: true });
                         }
 
+                        await setDoc(doc(firestore, 'users', uid), {
+                            uid,
+                            email,
+                            role: 'teacher',
+                            teacherId: uid,
+                            updatedAt: serverTimestamp(),
+                        }, { merge: true });
+
                         if (tData?.profilePictureUrl) {
-                            localStorage.setItem(`custom_teacher_avatar_${userCredential.user.uid}`, tData.profilePictureUrl);
+                            localStorage.setItem(`custom_teacher_avatar_${uid}`, tData.profilePictureUrl);
                         }
                         if (tData?.heroImageUrl) {
-                            localStorage.setItem(`custom_teacher_hero_${userCredential.user.uid}`, tData.heroImageUrl);
+                            localStorage.setItem(`custom_teacher_hero_${uid}`, tData.heroImageUrl);
                         }
                         // Store account in switcher
                         const stored = localStorage.getItem('teacher_accounts');
                         let accs = stored ? JSON.parse(stored) : [];
-                        accs = accs.filter((a: any) => a.id !== userCredential.user.uid);
+                        accs = accs.filter((a: any) => a.id !== uid);
                         accs.unshift({
-                            id: userCredential.user.uid,
+                            id: uid,
                             name: tData?.name || userCredential.user.displayName || 'الأستاذ',
-                            email: tData?.email || userCredential.user.email,
+                            email: tData?.email || email,
                             profilePictureUrl: tData?.profilePictureUrl || ''
                         });
                         localStorage.setItem('teacher_accounts', JSON.stringify(accs));

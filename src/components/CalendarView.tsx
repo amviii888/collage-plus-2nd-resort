@@ -59,10 +59,19 @@ const useEfficientEvents = (grade: Grade | undefined, teacherId?: string) => {
                 const allEvents: CalendarEvent[] = [];
                 const teachersToFetch = new Map<string, string>();
 
+                const pushUniqueEvent = (evt: CalendarEvent) => {
+                    if (!allEvents.some(existing => existing.id === evt.id)) {
+                        allEvents.push(evt);
+                    }
+                };
+
                 if (teacherId) {
-                    const q = query(collection(firestore, 'teachers', teacherId, 'events'));
-                    const snap = await getDocs(q);
-                    snap.forEach(d => allEvents.push({ id: d.id, ...d.data(), teacherId } as CalendarEvent));
+                    const [calSnap, legacySnap] = await Promise.all([
+                        getDocs(query(collection(firestore, 'teachers', teacherId, 'calendarEvents'))),
+                        getDocs(query(collection(firestore, 'teachers', teacherId, 'events'))),
+                    ]);
+                    calSnap.forEach(d => pushUniqueEvent({ id: d.id, ...d.data(), teacherId } as CalendarEvent));
+                    legacySnap.forEach(d => pushUniqueEvent({ id: d.id, ...d.data(), teacherId } as CalendarEvent));
                 } else if (grade) {
                     const teachersSnapshot = await getDocs(
                         query(collection(firestore, 'teachers'), where('gradesTaught', 'array-contains', grade))
@@ -71,12 +80,12 @@ const useEfficientEvents = (grade: Grade | undefined, teacherId?: string) => {
                     for (const teacherDoc of teachersSnapshot.docs) {
                         const tid = teacherDoc.id;
                         teachersToFetch.set(tid, teacherDoc.data().name);
-                        const eventsSnapshot = await getDocs(
-                            query(collection(firestore, `teachers/${tid}/events`), where('grade', '==', grade))
-                        );
-                        eventsSnapshot.forEach(doc => {
-                            allEvents.push({ id: doc.id, ...doc.data(), teacherId: tid } as CalendarEvent);
-                        });
+                        const [calSnap, legacySnap] = await Promise.all([
+                            getDocs(query(collection(firestore, `teachers/${tid}/calendarEvents`), where('grade', '==', grade))),
+                            getDocs(query(collection(firestore, `teachers/${tid}/events`), where('grade', '==', grade))),
+                        ]);
+                        calSnap.forEach(d => pushUniqueEvent({ id: d.id, ...d.data(), teacherId: tid } as CalendarEvent));
+                        legacySnap.forEach(d => pushUniqueEvent({ id: d.id, ...d.data(), teacherId: tid } as CalendarEvent));
                     }
                 }
 

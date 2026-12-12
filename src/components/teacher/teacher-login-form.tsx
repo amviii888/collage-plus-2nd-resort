@@ -12,7 +12,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import '@/lib/i18n';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import type { Teacher } from '@/lib/types';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -75,13 +75,23 @@ export function TeacherLoginForm() {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, formEmail, password);
       
-      const teacherRef = doc(firestore, 'teachers', userCredential.user.uid);
+      const uid = userCredential.user.uid;
+      const teacherEmail = userCredential.user.email || formEmail;
+      const teacherRef = doc(firestore, 'teachers', uid);
       const teacherSnap = await getDoc(teacherRef);
       
       if (teacherSnap.exists()) {
           const teacherData = teacherSnap.data() as Teacher;
+          if (!(teacherData as any).uid || !teacherData.email) {
+            await setDoc(teacherRef, {
+              id: uid,
+              uid,
+              email: teacherEmail,
+              updatedAt: serverTimestamp(),
+            }, { merge: true }).catch(() => {});
+          }
           const newAccount: StoredTeacherAccount = {
-              id: userCredential.user.uid,
+              id: uid,
               name: teacherData.name,
               email: teacherData.email,
               profilePictureUrl: teacherData.profilePictureUrl
@@ -98,13 +108,30 @@ export function TeacherLoginForm() {
           }
 
           if (teacherData.profilePictureUrl) {
-            localStorage.setItem(`custom_teacher_avatar_${userCredential.user.uid}`, teacherData.profilePictureUrl);
+            localStorage.setItem(`custom_teacher_avatar_${uid}`, teacherData.profilePictureUrl);
           }
           if (teacherData.heroImageUrl) {
-            localStorage.setItem(`custom_teacher_hero_${userCredential.user.uid}`, teacherData.heroImageUrl);
+            localStorage.setItem(`custom_teacher_hero_${uid}`, teacherData.heroImageUrl);
           }
           localStorage.setItem('teacher_accounts', JSON.stringify(accounts));
+      } else {
+          await setDoc(teacherRef, {
+            id: uid,
+            uid,
+            name: userCredential.user.displayName || teacherEmail.split('@')[0] || 'المحاضر',
+            email: teacherEmail,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }, { merge: true }).catch(() => {});
       }
+
+      await setDoc(doc(firestore, 'users', uid), {
+        uid,
+        email: teacherEmail,
+        role: 'teacher',
+        teacherId: uid,
+        updatedAt: serverTimestamp(),
+      }, { merge: true }).catch(() => {});
 
       // Purge student sessions & previous active branding overrides
       localStorage.removeItem('viewingStudentId');

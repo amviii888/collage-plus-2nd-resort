@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -59,7 +59,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { BadgeHelp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { generateShareCodesPdfVouchers } from '@/lib/pdfVouchers';
+import { generateShareCodesPdfVouchers, sanitizeExportFileSegment } from '@/lib/pdfVouchers';
 
 const generateCodeSchema = z.object({
   scopeType: z.enum(['course', 'collection']),
@@ -79,6 +79,7 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
   const { t } = useTranslation();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitFormatRef = useRef<'pdf' | 'excel' | 'both'>('excel');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Search & Filter state for generated codes grid & analytics timeframe
@@ -491,6 +492,10 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
 
         const newCodeRef = doc(shareCodeCollection);
         
+        const activeViewLimit = codeType === 'collection'
+          ? 3
+          : Math.min(3, Math.max(1, Number((selectedCourse as any)?.viewLimit) || 3));
+
         const codeData: ShareCode = {
           id: newCodeRef.id,
           code,
@@ -499,7 +504,7 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
           createdAt: serverTimestamp(),
           teacherId,
           price: priceToSet,
-          viewLimit: 3,
+          viewLimit: activeViewLimit,
           hidden: false,
         };
 
@@ -530,11 +535,18 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
 
       await batch.commit();
       
-      const sanitizedTitle = scopeNameLabel.replace(/[^a-z0-9_]/gi, '_').toLowerCase();
+      const exportScopeTitle = codeType === 'unit'
+        ? `${targetCourseTitle}_${targetUnitTitle}`
+        : codeType === 'collection'
+        ? targetCollectionTitle
+        : targetCourseTitle;
+      const sanitizedTitle = sanitizeExportFileSegment(exportScopeTitle, 'Share_Codes');
+      const todayFileDate = new Date().toISOString().split('T')[0];
 
       // 1. Export Excel if requested or both
-      if (submitFormat === 'excel' || submitFormat === 'both') {
-        const fileName = `${sanitizedTitle}_share_codes.xlsx`;
+      const activeFormat = submitFormatRef.current || submitFormat;
+      if (activeFormat === 'excel' || activeFormat === 'both') {
+        const fileName = `Mol5saty_${sanitizedTitle}_${todayFileDate}.xlsx`;
         const ws = XLSX.utils.json_to_sheet(codesToExport);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Share Codes");
@@ -544,16 +556,24 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
       }
 
       // 2. Export PDF Voucher Cards for cutting/printing if requested or both
-      if (submitFormat === 'pdf' || submitFormat === 'both') {
+      if (activeFormat === 'pdf' || activeFormat === 'both') {
         try {
+          const activeViewLimit = codeType === 'collection'
+            ? 3
+            : Math.min(3, Math.max(1, Number((selectedCourse as any)?.viewLimit) || 3));
           const voucherItems = codesToExport.map(item => ({
             code: item.code,
             scopeTitle: item.item,
+            courseTitle: targetCourseTitle || undefined,
+            unitTitle: targetUnitTitle || undefined,
+            collectionTitle: targetCollectionTitle || undefined,
             price: item.price,
-            allowedViews: 3,
+            allowedViews: activeViewLimit,
           }));
           await generateShareCodesPdfVouchers({
             teacherName: teacher.name || 'الأستاذ / المحاضر',
+            appName: 'Mol5saty',
+            courseTitle: exportScopeTitle,
             codes: voucherItems,
           });
         } catch (pdfErr) {
@@ -561,9 +581,9 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
         }
       }
       
-      const formatToastLabel = submitFormat === 'pdf' 
+      const formatToastLabel = activeFormat === 'pdf' 
         ? "وتصدير كروت PDF للقص والتوزيع!" 
-        : submitFormat === 'excel' 
+        : activeFormat === 'excel' 
         ? "وتصدير ملف Excel!" 
         : "وتصدير ملف Excel وكروت PDF للقص!";
 
@@ -606,13 +626,26 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
       };
     });
 
+    const uniqueScopes = Array.from(
+      new Set(
+        filteredCodes
+          .map(c => c.type === 'unit'
+            ? [c.courseTitle, c.unitTitle].filter(Boolean).join('_')
+            : c.type === 'collection'
+            ? c.collectionTitle
+            : c.courseTitle)
+          .filter((v): v is string => Boolean(v && v.trim()))
+      )
+    );
+    const resolvedScope = uniqueScopes.length === 1 ? uniqueScopes[0] : (uniqueScopes.length > 1 ? 'Multiple_Courses' : 'Share_Codes');
+
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Filtered Share Codes");
     const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8' });
     
-    saveAs(blob, `share_codes_export_${new Date().toISOString().split('T')[0]}.xlsx`);
+    saveAs(blob, `Mol5saty_${sanitizeExportFileSegment(resolvedScope, 'Share_Codes')}_${new Date().toISOString().split('T')[0]}.xlsx`);
     toast({ title: "📥 تم تصدير ملف Excel بنجاح!", description: `تم تصدير ${filteredCodes.length} كود.` });
   };
 
@@ -675,13 +708,31 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
         return {
           code: c.code,
           scopeTitle: itemScopeTitle,
+          courseTitle: c.courseTitle,
+          unitTitle: c.unitTitle,
+          collectionTitle: c.collectionTitle,
           price: c.price || 0,
           allowedViews: Math.min(3, Math.max(1, Number(c.viewLimit) || 3)),
         };
       });
 
+      const uniqueScopes = Array.from(
+        new Set(
+          filteredCodes
+            .map(c => c.type === 'unit'
+              ? [c.courseTitle, c.unitTitle].filter(Boolean).join('_')
+              : c.type === 'collection'
+              ? c.collectionTitle
+              : c.courseTitle)
+            .filter((v): v is string => Boolean(v && v.trim()))
+        )
+      );
+      const resolvedScope = uniqueScopes.length === 1 ? uniqueScopes[0] : (uniqueScopes.length > 1 ? 'Multiple_Courses' : 'Share_Codes');
+
       await generateShareCodesPdfVouchers({
         teacherName: teacher.name || 'الأستاذ / المحاضر',
+        appName: 'Mol5saty',
+        courseTitle: resolvedScope,
         codes: items,
       });
 
@@ -1169,42 +1220,50 @@ export function ManageShareCodes({ teacher }: { teacher: Teacher }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Button 
                       type="submit" 
-                      onClick={() => setSubmitFormat('pdf')}
+                      onClick={() => {
+                        submitFormatRef.current = 'excel';
+                        setSubmitFormat('excel');
+                      }}
                       disabled={isSubmitting} 
                       size="lg" 
-                      className="h-12 rounded-2xl bg-[#2563EB] hover:bg-[#3B82F6] text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      {isSubmitting && submitFormat === 'pdf' 
-                        ? 'جاري تجهيز PDF...' 
-                        : <><Printer className="h-5 w-5" /> إنشاء وتصدير كروت PDF للقص</>
+                      {isSubmitting && submitFormat === 'excel' 
+                        ? 'جاري إنشاء Excel...' 
+                        : <><Download className="h-5 w-5" /> إنشاء وتصدير Excel</>
                       }
                     </Button>
 
                     <Button 
                       type="submit" 
-                      onClick={() => setSubmitFormat('excel')}
+                      onClick={() => {
+                        submitFormatRef.current = 'pdf';
+                        setSubmitFormat('pdf');
+                      }}
                       disabled={isSubmitting} 
                       size="lg" 
-                      variant="outline"
-                      className="h-12 rounded-2xl border-[#1E293B] bg-[#0F172A] hover:bg-[#1E293B] text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-12 rounded-2xl bg-white hover:bg-slate-100 text-black border border-slate-300 font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      {isSubmitting && submitFormat === 'excel' 
-                        ? 'جاري إنشاء Excel...' 
-                        : <><Download className="h-5 w-5 text-[#F59E0B]" /> تصدير ملف Excel</>
+                      {isSubmitting && submitFormat === 'pdf' 
+                        ? 'جاري تجهيز PDF...' 
+                        : <><Printer className="h-5 w-5" /> إنشاء وتصدير PDF</>
                       }
                     </Button>
                   </div>
 
                   <Button 
                     type="submit" 
-                    onClick={() => setSubmitFormat('both')}
+                    onClick={() => {
+                      submitFormatRef.current = 'both';
+                      setSubmitFormat('both');
+                    }}
                     disabled={isSubmitting} 
                     size="lg" 
                     variant="ghost"
-                    className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] text-[#3B82F6] hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Sparkles className="h-4 w-4 text-[#F59E0B]" />
-                    <span>تنزيل الملفين معاً (كروت PDF للقص + ملف Excel)</span>
+                    <span>تنزيل الملفين معاً (Excel + PDF)</span>
                   </Button>
                 </div>
               )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Course, CourseViewer, CourseRating, Student } from '@/lib/types';
 import { useLocalData } from '@/context/LocalDataContext';
@@ -49,6 +49,7 @@ interface CourseAnalyticsProps {
 
 export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsProps) {
   const firestore = useFirestore();
+  const { user } = useUser();
   const { localStudents } = useLocalData();
   const { toast } = useToast();
 
@@ -56,11 +57,19 @@ export function CourseAnalytics({ teacherId, initialCourseId }: CourseAnalyticsP
   const [revokeTarget, setRevokeTarget] = useState<any>(null);
   const [isRevoking, setIsRevoking] = useState(false);
 
-  // Fetch all registered students in Firestore to enrich viewer records with their real profile names
+  const isAdminViewer = Boolean(
+    user?.email && (
+      user.email === 'bodylion2009@gmail.com' ||
+      user.email === 'eagle07amviii8$apfa4017@gmail.com' ||
+      user.email === 'eagle07amviii8@gmail.com'
+    )
+  );
+
+  // Only list all students when viewing as Admin (teachers enrich viewers from localStudents + viewer metadata)
   const allStudentsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdminViewer) return null;
     return collection(firestore, 'students');
-  }, [firestore]);
+  }, [firestore, isAdminViewer]);
   const { data: remoteStudents } = useCollection<Student>(allStudentsQuery);
 
   // Fetch all courses owned by this teacher

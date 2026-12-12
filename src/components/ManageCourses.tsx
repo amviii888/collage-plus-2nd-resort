@@ -19,7 +19,7 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { AppCache } from '@/lib/cache';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -92,39 +92,39 @@ const videoSchema = z.object({
   id: z.string(),
   title: z.string().min(1, 'Video title is required'),
   url: z.string().min(1, 'Video URL or Bunny Video ID is required'),
-  enableQrStamp: z.boolean().optional(),
-  enableAudioTts: z.boolean().optional(),
-  enableVisualWatermark: z.boolean().optional(),
+  enableQrStamp: z.boolean().optional().nullable(),
+  enableAudioTts: z.boolean().optional().nullable(),
+  enableVisualWatermark: z.boolean().optional().nullable(),
 });
 
 const unitSchema = z.object({
   id: z.string(),
   title: z.string().min(1, 'Unit title is required'),
   videos: z.array(videoSchema).min(1, 'Each unit must have at least one video/lesson.'),
-  attachmentUrl: z.string().optional().or(z.literal('')),
-  attachmentPages: z.array(z.string()).optional(),
-  attachmentType: z.enum(['images', 'pdf', 'link']).optional(),
+  attachmentUrl: z.string().optional().nullable().or(z.literal('')),
+  attachmentPages: z.array(z.string()).optional().nullable(),
+  attachmentType: z.enum(['images', 'pdf', 'link']).optional().nullable().or(z.literal('')),
 });
 
 const courseSchema = z.object({
   title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
+  description: z.string().optional().default(''),
   units: z.array(unitSchema).min(1, 'Course must have at least one unit.'),
-  thumbnailUrl: z.string().min(1, 'Thumbnail image is required'),
-  attachmentUrl: z.string().optional().or(z.literal('')),
-  attachmentPages: z.array(z.string()).optional(),
-  attachmentType: z.enum(['images', 'pdf', 'link']).optional(),
-  videoNote: z.string().max(1000, 'Note must be 1000 characters or less.').optional(),
-  grades: z.array(z.string()).min(1, 'At least one academic year/grade must be selected'),
-  subjects: z.array(z.string()).min(1, 'Please select or add at least one subject / module'),
-  locked: z.boolean(),
-  lockMode: z.enum(['requests_only', 'codes_only', 'both']).default('codes_only').optional(),
-  price: z.coerce.number().min(0).optional(),
-  viewLimit: z.coerce.number().int().min(1, 'الحد الأدنى للمشاهدات هو 1').max(3, 'الحد الأقصى للمشاهدات هو 3').default(3),
-  testId: z.string().optional(),
-  enableQrStamp: z.boolean().optional(),
-  enableAudioTts: z.boolean().optional(),
-  enableVisualWatermark: z.boolean().optional(),
+  thumbnailUrl: z.string().optional().default(''),
+  attachmentUrl: z.string().optional().nullable().or(z.literal('')),
+  attachmentPages: z.array(z.string()).optional().nullable(),
+  attachmentType: z.enum(['images', 'pdf', 'link']).optional().nullable().or(z.literal('')),
+  videoNote: z.string().max(1000, 'Note must be 1000 characters or less.').optional().nullable(),
+  grades: z.array(z.string()).optional().default([]),
+  subjects: z.array(z.string()).optional().default([]),
+  locked: z.boolean().default(false),
+  lockMode: z.enum(['requests_only', 'codes_only', 'both']).default('codes_only').optional().nullable(),
+  price: z.coerce.number().min(0).optional().nullable().catch(0),
+  viewLimit: z.coerce.number().int().min(1, 'الحد الأدنى للمشاهدات هو 1').max(3, 'الحد الأقصى للمشاهدات هو 3').catch(3),
+  testId: z.string().optional().nullable(),
+  enableQrStamp: z.boolean().optional().nullable(),
+  enableAudioTts: z.boolean().optional().nullable(),
+  enableVisualWatermark: z.boolean().optional().nullable(),
 });
 
 type CourseFormValues = z.infer<typeof courseSchema>;
@@ -672,31 +672,58 @@ function CourseForm({
 
     setRestoredDraftAt(null);
     if (courseToEdit) {
+      const normalizedSubjects = Array.isArray(courseToEdit.subjects) && courseToEdit.subjects.length > 0
+        ? courseToEdit.subjects
+        : ((courseToEdit as any).subject ? [String((courseToEdit as any).subject)] : []);
+      const normalizedGrades = Array.isArray(courseToEdit.grades) && courseToEdit.grades.length > 0
+        ? courseToEdit.grades
+        : ((courseToEdit as any).grade ? [String((courseToEdit as any).grade)] : []);
+      const rawUnits = courseToEdit.units && courseToEdit.units.length > 0
+        ? courseToEdit.units
+        : (courseToEdit.videos && courseToEdit.videos.length > 0
+          ? [{ id: uuidv4(), title: 'Unit 1', videos: courseToEdit.videos }]
+          : (courseToEdit.videoUrl
+            ? [{ id: uuidv4(), title: 'Unit 1', videos: [{ id: uuidv4(), title: courseToEdit.title || 'Lesson 1', url: courseToEdit.videoUrl }] }]
+            : [{ id: uuidv4(), title: 'Unit 1', videos: [{ id: uuidv4(), title: courseToEdit.title || 'Lesson 1', url: '' }] }]));
+      const normalizedUnits = rawUnits.map((u: any, uIdx: number) => ({
+        id: u?.id || uuidv4(),
+        title: u?.title || `Unit ${uIdx + 1}`,
+        videos: (Array.isArray(u?.videos) ? u.videos : []).map((v: any, vIdx: number) => ({
+          id: v?.id || uuidv4(),
+          title: v?.title || `Lesson ${vIdx + 1}`,
+          url: v?.url || '',
+          enableQrStamp: v?.enableQrStamp ?? true,
+          enableAudioTts: v?.enableAudioTts ?? true,
+          enableVisualWatermark: v?.enableVisualWatermark ?? true,
+        })),
+        attachmentUrl: u?.attachmentUrl || '',
+        attachmentPages: Array.isArray(u?.attachmentPages) ? u.attachmentPages : undefined,
+        attachmentType: (['images', 'pdf', 'link'].includes(u?.attachmentType) ? u.attachmentType : undefined),
+      }));
+
       reset({
         title: courseToEdit.title || '',
         description: courseToEdit.description || '',
         thumbnailUrl: courseToEdit.thumbnailUrl || '',
         attachmentUrl: courseToEdit.attachmentUrl || '',
         videoNote: courseToEdit.videoNote || '',
-        subjects: courseToEdit.subjects || [],
-        grades: courseToEdit.grades || [],
-        locked: courseToEdit.locked || false,
-        lockMode: courseToEdit.lockMode || 'codes_only',
+        subjects: normalizedSubjects,
+        grades: normalizedGrades,
+        locked: Boolean(courseToEdit.locked),
+        lockMode: (['requests_only', 'codes_only', 'both'].includes(courseToEdit.lockMode || '') ? courseToEdit.lockMode : 'codes_only') as any,
         price: courseToEdit.price ?? 0,
         viewLimit: Math.min(3, Math.max(1, Number(courseToEdit.viewLimit) || 3)),
-        units:
-          courseToEdit.units ||
-          (courseToEdit.videos ? [{ id: uuidv4(), title: 'Unit 1', videos: courseToEdit.videos }] : []),
+        units: normalizedUnits,
         testId: courseToEdit.testId || 'none',
         enableQrStamp: courseToEdit.enableQrStamp ?? true,
         enableAudioTts: courseToEdit.enableAudioTts ?? true,
         enableVisualWatermark: courseToEdit.enableVisualWatermark ?? true,
       });
-      if (courseToEdit.subjects) {
-        setAllSubjects((prev) => Array.from(new Set([...prev, ...courseToEdit.subjects])));
+      if (normalizedSubjects.length > 0) {
+        setAllSubjects((prev) => Array.from(new Set([...prev, ...normalizedSubjects])));
       }
-      if (courseToEdit.grades) {
-        setAllGrades((prev) => Array.from(new Set([...prev, ...courseToEdit.grades])));
+      if (normalizedGrades.length > 0) {
+        setAllGrades((prev) => Array.from(new Set([...prev, ...normalizedGrades])));
       }
       setAttachmentPages(courseToEdit.attachmentPages || []);
     } else {
@@ -973,7 +1000,7 @@ function CourseForm({
         grades: Array.isArray(data.grades) ? data.grades : [],
         subjects: Array.isArray(data.subjects) ? data.subjects : [],
         locked: Boolean(data.locked),
-        lockMode: 'codes_only',
+        lockMode: data.lockMode || 'codes_only',
         price: Number(data.price ?? 0),
         viewLimit: Math.min(3, Math.max(1, Math.round(Number(data.viewLimit) || 3))),
         enableQrStamp: data.enableQrStamp ?? true,
@@ -995,8 +1022,8 @@ function CourseForm({
           attachmentType: u.attachmentType || undefined,
         })),
         teacherId,
-        teacherName: teacher?.name || '',
-        teacherProfilePictureUrl: teacher?.profilePictureUrl || null,
+        teacherName: teacher?.name || courseToEdit?.teacherName || '',
+        teacherProfilePictureUrl: teacher?.profilePictureUrl ?? courseToEdit?.teacherProfilePictureUrl ?? null,
       };
 
       try {
@@ -1044,7 +1071,6 @@ function CourseForm({
       try {
         if (courseToEdit) {
           const courseRef = doc(firestore, 'teachers', teacherId, 'courses', courseToEdit.id);
-          const batch = writeBatch(firestore);
 
           const updatePayload: Record<string, any> = {
             ...courseData,
@@ -1055,25 +1081,28 @@ function CourseForm({
             updatePayload.testId = deleteField();
           }
 
-          batch.update(courseRef, updatePayload);
+          await setDoc(courseRef, updatePayload, { merge: true });
 
           if (courseToEdit.isFeatured) {
-            const featuredCourseRef = doc(firestore, 'featuredCourses', courseToEdit.id);
-            const featuredPayload: Record<string, any> = {
-              ...courseData,
-              id: courseToEdit.id,
-              isFeatured: true,
-              teacherName: teacher?.name || courseToEdit.teacherName || '',
-              teacherProfilePictureUrl: teacher?.profilePictureUrl || courseToEdit.teacherProfilePictureUrl || null,
-              updatedAt: serverTimestamp(),
-            };
-            if (!courseData.testId && courseToEdit.testId) {
-              featuredPayload.testId = deleteField();
+            try {
+              const featuredCourseRef = doc(firestore, 'featuredCourses', courseToEdit.id);
+              const featuredPayload: Record<string, any> = {
+                ...courseData,
+                id: courseToEdit.id,
+                isFeatured: true,
+                teacherName: teacher?.name || courseToEdit.teacherName || '',
+                teacherProfilePictureUrl: teacher?.profilePictureUrl ?? courseToEdit.teacherProfilePictureUrl ?? null,
+                updatedAt: serverTimestamp(),
+              };
+              if (!courseData.testId && courseToEdit.testId) {
+                featuredPayload.testId = deleteField();
+              }
+              await setDoc(featuredCourseRef, featuredPayload, { merge: true });
+            } catch (featErr) {
+              console.warn('Could not sync featuredCourses mirror:', featErr);
             }
-            batch.set(featuredCourseRef, featuredPayload, { merge: true });
           }
 
-          await batch.commit();
           saveLocally(courseToEdit.id, true);
           toast({ title: t('Course updated successfully') });
         } else {
@@ -1120,9 +1149,46 @@ function CourseForm({
     setIsSubmitting(false);
   };
 
+  const onInvalid = (formErrors: any) => {
+    const firstKey = Object.keys(formErrors || {})[0];
+    if (firstKey === 'grades' || firstKey === 'subjects') {
+      setActiveTab('audience');
+    } else if (firstKey === 'units') {
+      setActiveTab('content');
+    } else if (firstKey === 'price' || firstKey === 'viewLimit' || firstKey === 'locked' || firstKey === 'lockMode') {
+      setActiveTab('access');
+    } else if (firstKey) {
+      setActiveTab('info');
+    }
+
+    const extractMsg = (err: any): string | null => {
+      if (!err) return null;
+      if (typeof err.message === 'string' && err.message) return err.message;
+      if (Array.isArray(err)) {
+        for (const item of err) {
+          const m = extractMsg(item);
+          if (m) return m;
+        }
+      } else if (typeof err === 'object') {
+        for (const v of Object.values(err)) {
+          const m = extractMsg(v);
+          if (m) return m;
+        }
+      }
+      return null;
+    };
+
+    const msg = extractMsg(formErrors) || 'يرجى التحقق من جميع الحقول المطلوبة قبل الحفظ.';
+    toast({
+      variant: 'destructive',
+      title: courseToEdit ? 'تعذر تحديث الكورس' : 'تعذر نشر الكورس',
+      description: msg,
+    });
+  };
+
   return (
     <FormProvider {...form}>
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full space-y-6">
+      <form noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex flex-col h-full space-y-6">
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 p-1.5 bg-slate-100 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800/80 rounded-2xl overflow-x-auto shrink-0">
           <button
@@ -1323,7 +1389,7 @@ function CourseForm({
                       </Label>
                       <Input
                         id="thumbnailUrl"
-                        type="password"
+                        type="text"
                         {...register('thumbnailUrl')}
                         placeholder="https://..."
                         className="bg-white dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 text-slate-900 dark:text-white text-xs mt-1 h-8"
@@ -2013,8 +2079,15 @@ function CourseForm({
   );
 }
 
-export function ManageCourses({ teacherId, teacher }: { teacherId: string; teacher: Teacher }) {
+export function ManageCourses({ teacherId: initialTeacherId, teacher }: { teacherId: string; teacher: Teacher }) {
   const firestore = useFirestore();
+  const { user } = useUser();
+  const teacherId = useMemo(() => {
+    if (initialTeacherId && initialTeacherId !== 'default_teacher' && initialTeacherId !== 'guest_teacher') return initialTeacherId;
+    if (user && !user.isAnonymous) return user.uid;
+    if (typeof window !== 'undefined') return localStorage.getItem('teacherId') || initialTeacherId;
+    return initialTeacherId;
+  }, [initialTeacherId, user]);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<Course | undefined>(undefined);
   const [deletingCourseId, setDeletingCourseId] = useState<string | null>(null);
@@ -2130,9 +2203,15 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
         teacherPhotoURL: repostingCourse.teacherPhotoURL || '',
         stage: repostingCourse.stage || '',
         grade: repostingCourse.grade || '',
+        grades: Array.isArray(repostingCourse.grades) && repostingCourse.grades.length > 0
+          ? repostingCourse.grades
+          : (repostingCourse.grade ? [repostingCourse.grade] : []),
         term: repostingCourse.term || '',
         subjects: repostingCourse.subjects || [],
         tags: repostingCourse.tags || [],
+        locked: Boolean(repostingCourse.locked),
+        lockMode: repostingCourse.lockMode || 'codes_only',
+        viewLimit: Math.min(3, Math.max(1, Number(repostingCourse.viewLimit) || 3)),
         isFree: repostingCourse.isFree ?? (Number(repostPrice ?? 0) === 0),
         isPublished: true,
         isFeatured: repostingCourse.isFeatured || false,
@@ -2348,7 +2427,13 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
               >
                 <CardHeader className="p-0">
                   <div className="aspect-video w-full overflow-hidden relative bg-slate-100 dark:bg-zinc-900">
-                    <Image src={course.thumbnailUrl} alt={course.title} fill className="object-cover" />
+                    {course.thumbnailUrl ? (
+                      <Image src={course.thumbnailUrl} alt={course.title} fill className="object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-slate-200 dark:bg-zinc-900 text-slate-400 dark:text-zinc-600">
+                        <BookOpen className="w-10 h-10 opacity-40" />
+                      </div>
+                    )}
                     
                     {/* Top-Left: Price Badge */}
                     <div className="absolute top-3 left-3 z-10">

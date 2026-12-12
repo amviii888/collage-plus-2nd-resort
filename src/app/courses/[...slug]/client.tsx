@@ -598,8 +598,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
     const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
     const [selectedQuality, setSelectedQuality] = useState<'auto' | number>('auto');
-    const [availableQualities, setAvailableQualities] = useState<number[]>([1080, 720, 480, 360]);
+    const selectedQualityRef = useRef<'auto' | number>('auto');
+    const [availableQualities, setAvailableQualities] = useState<number[]>([]);
     const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isSeekingRef = useRef<boolean>(false);
+    const [isSeekingActive, setIsSeekingActive] = useState(false);
+    const [seekPreviewTime, setSeekPreviewTime] = useState<number | null>(null);
+    const seekPreviewTimeRef = useRef<number | null>(null);
+    const lastSeekAtRef = useRef<number>(0);
+    const lastRealTimeUpdateRef = useRef<number>(0);
+    const hasConfirmedIframePlayRef = useRef<boolean>(false);
+    const lastExternalSpeedFixRef = useRef<number>(0);
 
     const currentVideo = useMemo(() => flatVideos.find(v => v.id === currentVideoId) || flatVideos[0] || null, [flatVideos, currentVideoId]);
     const parsedVideo = useMemo<ParsedVideoSource | null>(() => parseVideoSource(currentVideo?.url || ''), [currentVideo?.url]);
@@ -615,8 +624,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const isBunnyVideo = Boolean(parsedVideo?.provider === 'bunny' || embedUrl?.includes('mediadelivery.net'));
     const bunnyHlsProxyUrl = useMemo(() => {
         if (!isBunnyVideo || !parsedVideo?.videoId) return null;
-        return `/api/stream/hls?videoId=${encodeURIComponent(parsedVideo.videoId)}&path=playlist.m3u8`;
-    }, [isBunnyVideo, parsedVideo?.videoId]);
+        let cdnParam = '';
+        if (parsedVideo.hlsUrl) {
+            try {
+                const host = new URL(parsedVideo.hlsUrl).hostname;
+                if (/^[a-z0-9-]+\.b-cdn\.net$/i.test(host)) {
+                    cdnParam = `&cdn=${encodeURIComponent(host)}`;
+                }
+            } catch {}
+        }
+        return `/api/stream/hls?videoId=${encodeURIComponent(parsedVideo.videoId)}&path=playlist.m3u8${cdnParam}`;
+    }, [isBunnyVideo, parsedVideo?.videoId, parsedVideo?.hlsUrl]);
     const useNativeVideo = Boolean(
         isDirectVideo || (isBunnyVideo && (bunnyHlsProxyUrl || parsedVideo?.hlsUrl) && !useBunnyIframeFallback)
     );
@@ -741,7 +759,19 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     ytPlayer.seekTo?.(Math.max(0, Number(targetSec) || 0), true);
                 } else if (method === 'setPlaybackRate') {
                     const rate = Number(value) || 1;
-                    ytPlayer.setPlaybackRate?.(rate);
+                    try {
+                        const avail = ytPlayer.getAvailablePlaybackRates?.();
+                        if (Array.isArray(avail) && avail.length > 0) {
+                            const closest = avail.reduce((prev: number, curr: number) =>
+                                Math.abs(curr - rate) < Math.abs(prev - rate) ? curr : prev
+                            );
+                            ytPlayer.setPlaybackRate?.(closest);
+                        } else {
+                            ytPlayer.setPlaybackRate?.(rate);
+                        }
+                    } catch {
+                        ytPlayer.setPlaybackRate?.(rate);
+                    }
                 }
                 return;
             } catch {}
@@ -845,11 +875,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const applyPlaybackSpeed = useCallback((speed: number) => {
         clearSpeedRetryTimers();
         dispatchSpeedOnce(speed);
-        const t1 = setTimeout(() => dispatchSpeedOnce(speed), 150);
-        const t2 = setTimeout(() => dispatchSpeedOnce(speed), 500);
-        const t3 = setTimeout(() => dispatchSpeedOnce(speed), 1100);
-        speedRetryTimersRef.current = [t1, t2, t3];
-    }, [clearSpeedRetryTimers, dispatchSpeedOnce]);
+        const t1 = setTimeout(() => dispatchSpeedOnce(pendingSpeedRef.current || speed), useNativeVideo ? 150 : 350);
+        speedRetryTimersRef.current = [t1];
+    }, [clearSpeedRetryTimers, dispatchSpeedOnce, useNativeVideo]);
 
     useEffect(() => {
         return () => clearSpeedRetryTimers();
@@ -858,68 +886,80 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const handleSpeedChange = useCallback((speed: number) => {
         pendingSpeedRef.current = speed;
         lastSpeedSetAtRef.current = Date.now();
+        lastExternalSpeedFixRef.current = Date.now();
         setPlaybackSpeed(speed);
         setIsSpeedMenuOpen(false);
         applyPlaybackSpeed(speed);
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
-    const handleQualityChange = useCallback((quality: 'auto' | number) => {
+    const applyHlsQuality = useCallback((hls: Hls | null, quality: 'auto' | number) => {
+        if (!hls || !Array.isArray(hls.levels) || hls.levels.length === 0) return;
         const cappedQuality = quality === 'auto' ? 'auto' : Math.min(1080, quality);
-        setSelectedQuality(cappedQuality);
-        setIsQualityMenuOpen(false);
 
-        const hls = hlsInstanceRef.current;
-        if (hls && Array.isArray(hls.levels) && hls.levels.length > 0) {
-            if (cappedQuality === 'auto') {
-                // Keep auto mode capped at <= 1080p
-                let maxAllowedIdx = -1;
-                hls.levels.forEach((lvl, idx) => {
-                    if ((lvl.height || 0) <= 1080) {
-                        maxAllowedIdx = idx;
-                    }
-                });
-                hls.autoLevelCapping = maxAllowedIdx >= 0 ? maxAllowedIdx : -1;
-                hls.currentLevel = -1;
-                hls.nextLevel = -1;
-            } else {
-                // Pick exact height match or closest level <= cappedQuality (never above 1080p)
-                let bestIdx = -1;
-                let bestDiff = Infinity;
-                hls.levels.forEach((lvl, idx) => {
-                    const h = lvl.height || 0;
-                    if (h > 1080) return;
-                    const diff = Math.abs(h - cappedQuality);
-                    if (h === cappedQuality) {
-                        bestIdx = idx;
-                        bestDiff = -1;
-                    } else if (diff < bestDiff) {
-                        bestDiff = diff;
-                        bestIdx = idx;
-                    }
-                });
-                if (bestIdx >= 0) {
-                    hls.currentLevel = bestIdx;
-                    hls.nextLevel = bestIdx;
+        let hasOver1080 = false;
+        let maxAllowedIdx = -1;
+        let maxAllowedBitrate = -1;
+        let maxAllowedHeight = -1;
+
+        hls.levels.forEach((lvl, idx) => {
+            const h = Number(lvl.height || 0);
+            const br = Number(lvl.bitrate || 0);
+            if (h > 1080) {
+                hasOver1080 = true;
+                return;
+            }
+            if (h > maxAllowedHeight || (h === maxAllowedHeight && br >= maxAllowedBitrate)) {
+                maxAllowedHeight = h;
+                maxAllowedBitrate = br;
+                maxAllowedIdx = idx;
+            }
+        });
+
+        if (cappedQuality === 'auto') {
+            hls.autoLevelCapping = hasOver1080 && maxAllowedIdx >= 0 ? maxAllowedIdx : -1;
+            hls.currentLevel = -1;
+        } else {
+            let bestIdx = -1;
+            let bestDiff = Infinity;
+            hls.levels.forEach((lvl, idx) => {
+                const h = Number(lvl.height || 0);
+                if (h > 1080) return;
+                const diff = Math.abs(h - cappedQuality);
+                if (h === cappedQuality) {
+                    bestIdx = idx;
+                    bestDiff = -1;
+                } else if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestIdx = idx;
                 }
+            });
+            if (bestIdx >= 0) {
+                hls.autoLevelCapping = -1;
+                // Set only currentLevel so hls.js cleanly switches without aborting/fighting loadLevel vs nextLevel
+                hls.currentLevel = bestIdx;
             }
         }
 
-        // YouTube IFrame API quality mapping (max hd1080)
-        if (isYouTubeVideo && ytPlayerRef.current) {
-            const ytMap: Record<string, string> = {
-                auto: 'default',
-                '1080': 'hd1080',
-                '720': 'hd720',
-                '480': 'large',
-                '360': 'medium',
-            };
-            const ytQuality = ytMap[String(cappedQuality)] || 'hd720';
+        const vid = nativeVideoRef.current;
+        if (vid) {
+            const targetRate = pendingSpeedRef.current || 1;
             try {
-                ytPlayerRef.current.setPlaybackQuality?.(ytQuality);
-                ytPlayerRef.current.setPlaybackQualityRange?.(ytQuality, 'hd1080');
+                vid.defaultPlaybackRate = targetRate;
+                if (Math.abs(vid.playbackRate - targetRate) > 0.01) {
+                    vid.playbackRate = targetRate;
+                }
             } catch {}
         }
+    }, []);
+
+    const handleQualityChange = useCallback((quality: 'auto' | number) => {
+        const cappedQuality = quality === 'auto' ? 'auto' : Math.min(1080, quality);
+        selectedQualityRef.current = cappedQuality;
+        setSelectedQuality(cappedQuality);
+        setIsQualityMenuOpen(false);
+
+        applyHlsQuality(hlsInstanceRef.current, cappedQuality);
 
         // Bunny iframe fallback postMessage
         if (isBunnyVideo && useBunnyIframeFallback) {
@@ -932,15 +972,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
 
         scheduleControlsHide();
-    }, [isYouTubeVideo, isBunnyVideo, useBunnyIframeFallback, iframeOrigin, scheduleControlsHide]);
+    }, [applyHlsQuality, isBunnyVideo, useBunnyIframeFallback, iframeOrigin, scheduleControlsHide]);
 
     // Attach HLS.js / native source for Bunny Stream & direct videos so playbackRate & quality work natively
     useEffect(() => {
         if (!useNativeVideo || !nativeMediaUrl || !videoElement) return;
         const videoEl = videoElement;
-
-        setSelectedQuality('auto');
-        setAvailableQualities([1080, 720, 480, 360]);
 
         if (hlsInstanceRef.current) {
             hlsInstanceRef.current.destroy();
@@ -978,12 +1015,16 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         if (heights.length > 0) {
                             setAvailableQualities(heights);
                         }
-                        let maxIdx = -1;
-                        (hls.levels || []).forEach((lvl, idx) => {
-                            if ((lvl.height || 0) <= 1080) maxIdx = idx;
-                        });
-                        if (maxIdx >= 0) {
-                            hls.autoLevelCapping = maxIdx;
+                        applyHlsQuality(hls, selectedQualityRef.current);
+                    } catch {}
+                });
+
+                hls.on(Hls.Events.LEVEL_SWITCHED, () => {
+                    try {
+                        const targetRate = pendingSpeedRef.current || 1;
+                        if (Math.abs(videoEl.playbackRate - targetRate) > 0.01) {
+                            videoEl.defaultPlaybackRate = targetRate;
+                            videoEl.playbackRate = targetRate;
                         }
                     } catch {}
                 });
@@ -995,6 +1036,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                             hlsInstanceRef.current = null;
                         }
                         if (isBunnyVideo) {
+                            setAvailableQualities([1080, 720, 480, 360]);
                             setUseBunnyIframeFallback(true);
                         }
                     }
@@ -1011,13 +1053,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
                 videoEl.playbackRate = pendingSpeedRef.current || 1;
                 const onErr = () => {
-                    if (isBunnyVideo) setUseBunnyIframeFallback(true);
+                    if (isBunnyVideo) {
+                        setAvailableQualities([1080, 720, 480, 360]);
+                        setUseBunnyIframeFallback(true);
+                    }
                 };
                 videoEl.addEventListener('error', onErr);
                 return () => {
                     videoEl.removeEventListener('error', onErr);
                 };
             } else if (isBunnyVideo) {
+                setAvailableQualities([1080, 720, 480, 360]);
                 setUseBunnyIframeFallback(true);
             }
         } else {
@@ -1025,7 +1071,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
             videoEl.playbackRate = pendingSpeedRef.current || 1;
         }
-    }, [videoElement, useNativeVideo, nativeMediaUrl, isBunnyVideo]);
+    }, [videoElement, useNativeVideo, nativeMediaUrl, isBunnyVideo, applyHlsQuality]);
 
     // Mount official YouTube IFrame Player API when playing YouTube videos
     useEffect(() => {
@@ -1070,9 +1116,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                             try {
                                 const dur = e.target.getDuration?.();
                                 if (typeof dur === 'number' && dur > 0) setDuration(dur);
-                                if (pendingSpeedRef.current !== 1) {
-                                    e.target.setPlaybackRate?.(pendingSpeedRef.current);
-                                }
+                                e.target.setPlaybackRate?.(pendingSpeedRef.current || 1);
                             } catch {}
                         },
                         onStateChange: (e: any) => {
@@ -1084,21 +1128,26 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 try {
                                     const dur = e.target.getDuration?.();
                                     if (typeof dur === 'number' && dur > 0) setDuration(dur);
-                                    if (pendingSpeedRef.current !== 1 && e.target.getPlaybackRate?.() !== pendingSpeedRef.current) {
-                                        e.target.setPlaybackRate?.(pendingSpeedRef.current);
+                                    const targetRate = pendingSpeedRef.current || 1;
+                                    if (Math.abs((e.target.getPlaybackRate?.() || 1) - targetRate) > 0.01) {
+                                        e.target.setPlaybackRate?.(targetRate);
                                     }
                                 } catch {}
-                            } else if (st === 2 || st === 0) {
+                            } else if (st === 2 || st === 0 || st === -1) {
                                 setIsPlaying(false);
                             }
                         },
                         onPlaybackRateChange: (e: any) => {
                             if (cancelled) return;
-                            if (Date.now() - lastSpeedSetAtRef.current < 1200) return;
                             const r = Number(e.data);
-                            if ((PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(r)) {
-                                pendingSpeedRef.current = r;
-                                setPlaybackSpeed(r);
+                            const targetRate = pendingSpeedRef.current || 1;
+                            if (Date.now() - lastSpeedSetAtRef.current < 600) return;
+                            // Never let YouTube reset user's chosen speed on its own; re-assert targetRate instead
+                            if (Math.abs(r - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
+                                lastExternalSpeedFixRef.current = Date.now();
+                                try {
+                                    e.target?.setPlaybackRate?.(targetRate);
+                                } catch {}
                             }
                         },
                     },
@@ -1117,19 +1166,21 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         };
     }, [ytHostElement, isYouTubeVideo, youtubeVideoId]);
 
-    // Poll YouTube player currentTime & duration accurately while playing
+    // Poll YouTube player currentTime & duration accurately ONLY while YouTube is truly playing (state === 1)
     useEffect(() => {
         if (!isYouTubeVideo || !isPlaying) return;
         const timer = setInterval(() => {
             const p = ytPlayerRef.current;
-            if (!p || !ytReadyRef.current) return;
+            if (!p || !ytReadyRef.current || isSeekingRef.current) return;
+            if (Date.now() - lastSeekAtRef.current < 700) return;
             try {
+                if (p.getPlayerState?.() !== 1) return;
                 const cur = p.getCurrentTime?.();
                 const dur = p.getDuration?.();
                 if (typeof cur === 'number' && !isNaN(cur)) setCurrentTime(cur);
                 if (typeof dur === 'number' && dur > 0) setDuration(dur);
             } catch {}
-        }, 300);
+        }, 250);
         return () => clearInterval(timer);
     }, [isYouTubeVideo, isPlaying]);
 
@@ -1173,6 +1224,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 } catch {}
 
                 player.on('play', () => {
+                    hasConfirmedIframePlayRef.current = true;
                     setIsPlaying(true);
                     setHasStarted(true);
                     if (pendingSpeedRef.current !== 1) {
@@ -1180,8 +1232,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     }
                 });
 
-                player.on('pause', () => setIsPlaying(false));
-                player.on('ended', () => setIsPlaying(false));
+                player.on('pause', () => {
+                    hasConfirmedIframePlayRef.current = false;
+                    setIsPlaying(false);
+                });
+                player.on('ended', () => {
+                    hasConfirmedIframePlayRef.current = false;
+                    setIsPlaying(false);
+                });
 
                 player.on('seeked', () => {
                     if (pendingSpeedRef.current !== 1) {
@@ -1190,16 +1248,20 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 });
 
                 player.on('timeupdate', (val: any) => {
-                    if (typeof val?.seconds === 'number') setCurrentTime(val.seconds);
+                    lastRealTimeUpdateRef.current = Date.now();
+                    if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof val?.seconds === 'number' && !isNaN(val.seconds)) {
+                        setCurrentTime(val.seconds);
+                    }
                     if (typeof val?.duration === 'number' && val.duration > 0) setDuration(val.duration);
                 });
 
                 player.on('playbackratechange', (val: any) => {
-                    if (Date.now() - lastSpeedSetAtRef.current < 1200) return;
+                    if (Date.now() - lastSpeedSetAtRef.current < 600) return;
                     const reportedRate = Number(val?.playbackRate ?? val?.value ?? val);
-                    if (reportedRate && (PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(reportedRate)) {
-                        pendingSpeedRef.current = reportedRate;
-                        setPlaybackSpeed(reportedRate);
+                    const targetRate = pendingSpeedRef.current || 1;
+                    if (reportedRate && Math.abs(reportedRate - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
+                        lastExternalSpeedFixRef.current = Date.now();
+                        applyPlaybackSpeed(targetRate);
                     }
                 });
 
@@ -1242,7 +1304,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     useEffect(() => {
         playerReadyRef.current = false;
         bunnyPlayerRef.current = null;
+        hasConfirmedIframePlayRef.current = false;
+        lastRealTimeUpdateRef.current = 0;
+        lastSeekAtRef.current = 0;
+        isSeekingRef.current = false;
+        setIsSeekingActive(false);
+        seekPreviewTimeRef.current = null;
+        setSeekPreviewTime(null);
         setUseBunnyIframeFallback(false);
+        selectedQualityRef.current = 'auto';
+        setSelectedQuality('auto');
+        setAvailableQualities([]);
         clearSpeedRetryTimers();
         setIsPlaying(false);
         setHasStarted(false);
@@ -1250,12 +1322,25 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         setDuration(0);
         setShowControls(true);
         setIsSpeedMenuOpen(false);
+        setIsQualityMenuOpen(false);
     }, [currentVideoId, clearSpeedRetryTimers]);
 
     const togglePlayPause = useCallback(() => {
-        const next = !isPlaying;
-        setIsPlaying(next);
-        setHasStarted(true);
+        const nativeVid = nativeVideoRef.current;
+        const currentlyPlaying = (useNativeVideo && nativeVid)
+            ? !nativeVid.paused
+            : (isYouTubeVideo && ytPlayerRef.current && ytReadyRef.current)
+                ? ytPlayerRef.current.getPlayerState?.() === 1
+                : isPlaying;
+
+        const next = !currentlyPlaying;
+        if (useNativeVideo && nativeVid) {
+            if (next) setHasStarted(true);
+        } else {
+            setIsPlaying(next);
+            if (next) setHasStarted(true);
+        }
+
         if (next && typeof window !== 'undefined') {
             // Prime speechSynthesis inside the user Play tap so iOS/Android allows watermark TTS
             try {
@@ -1270,10 +1355,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             applyPlaybackSpeed(pendingSpeedRef.current);
         }
         scheduleControlsHide();
-    }, [isPlaying, sendPlayerCommand, applyPlaybackSpeed, scheduleControlsHide]);
+    }, [useNativeVideo, isYouTubeVideo, isPlaying, sendPlayerCommand, applyPlaybackSpeed, scheduleControlsHide]);
 
     const handleSkipBackward = useCallback(() => {
         const target = Math.max(0, currentTime - 10);
+        lastSeekAtRef.current = Date.now();
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
         scheduleControlsHide();
@@ -1281,6 +1367,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
     const handleSkipForward = useCallback(() => {
         const target = duration > 0 ? Math.min(duration, currentTime + 10) : currentTime + 10;
+        lastSeekAtRef.current = Date.now();
         setCurrentTime(target);
         sendPlayerCommand('setCurrentTime', target);
         scheduleControlsHide();
@@ -1304,35 +1391,34 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 // Handle YouTube iframe JS API messages
                 if (data.event === 'infoDelivery' && data.info && typeof data.info === 'object') {
-                    if (typeof data.info.currentTime === 'number') setCurrentTime(data.info.currentTime);
+                    if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof data.info.currentTime === 'number' && !isNaN(data.info.currentTime)) {
+                        setCurrentTime(data.info.currentTime);
+                    }
                     if (typeof data.info.duration === 'number' && data.info.duration > 0) setDuration(data.info.duration);
+                    if (typeof data.info.playbackRate === 'number' && !isNaN(data.info.playbackRate)) {
+                        const targetRate = pendingSpeedRef.current || 1;
+                        if (Date.now() - lastSpeedSetAtRef.current > 600 && Math.abs(data.info.playbackRate - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
+                            lastExternalSpeedFixRef.current = Date.now();
+                            applyPlaybackSpeed(targetRate);
+                        }
+                    }
                     if (typeof data.info.playerState === 'number') {
                         if (data.info.playerState === 1) {
                             setIsPlaying(true);
                             setHasStarted(true);
-                            if (pendingSpeedRef.current !== 1 && Date.now() - lastSpeedSetAtRef.current > 1500 && data.info.playbackRate !== pendingSpeedRef.current) {
-                                applyPlaybackSpeed(pendingSpeedRef.current);
-                            }
-                        } else if (data.info.playerState === 2 || data.info.playerState === 0) {
+                        } else if (data.info.playerState === 2 || data.info.playerState === 0 || data.info.playerState === -1) {
                             setIsPlaying(false);
-                        }
-                    }
-                    if (typeof data.info.playbackRate === 'number' && Date.now() - lastSpeedSetAtRef.current > 1200) {
-                        const r = Number(data.info.playbackRate);
-                        if ((PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(r)) {
-                            pendingSpeedRef.current = r;
-                            setPlaybackSpeed(r);
                         }
                     }
                     return;
                 }
                 if (data.event === 'onPlaybackRateChange' && typeof data.info === 'number') {
-                    if (Date.now() - lastSpeedSetAtRef.current > 1200) {
-                        const r = Number(data.info);
-                        if ((PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(r)) {
-                            pendingSpeedRef.current = r;
-                            setPlaybackSpeed(r);
-                        }
+                    if (Date.now() - lastSpeedSetAtRef.current < 600) return;
+                    const r = Number(data.info);
+                    const targetRate = pendingSpeedRef.current || 1;
+                    if (Math.abs(r - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
+                        lastExternalSpeedFixRef.current = Date.now();
+                        applyPlaybackSpeed(targetRate);
                     }
                     return;
                 }
@@ -1353,6 +1439,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     }
                 }
                 if (evtName === 'play' || evtName === 'playing') {
+                    hasConfirmedIframePlayRef.current = true;
                     setIsPlaying(true);
                     setHasStarted(true);
                     if (pendingSpeedRef.current !== 1) {
@@ -1363,26 +1450,31 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         applyPlaybackSpeed(pendingSpeedRef.current);
                     }
                 } else if (evtName === 'pause' || evtName === 'ended') {
+                    hasConfirmedIframePlayRef.current = false;
                     setIsPlaying(false);
                 } else if (evtName === 'playbackratechange' || evtName === 'ratechange' || evtName === 'playbackRate') {
-                    if (Date.now() - lastSpeedSetAtRef.current < 1200) return;
+                    if (Date.now() - lastSpeedSetAtRef.current < 600) return;
                     const reportedRate = Number(data.value?.playbackRate ?? data.value ?? data.playbackRate);
-                    if (reportedRate && (PLAYBACK_SPEED_OPTIONS as readonly number[]).includes(reportedRate)) {
-                        pendingSpeedRef.current = reportedRate;
-                        setPlaybackSpeed(reportedRate);
+                    const targetRate = pendingSpeedRef.current || 1;
+                    if (reportedRate && Math.abs(reportedRate - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
+                        lastExternalSpeedFixRef.current = Date.now();
+                        applyPlaybackSpeed(targetRate);
                     }
                 } else if (evtName === 'timeupdate' || evtName === 'progress') {
-                    const sec = typeof data.value?.seconds === 'number' ? data.value.seconds 
+                    lastRealTimeUpdateRef.current = Date.now();
+                    const rawSec = typeof data.value?.seconds === 'number' ? data.value.seconds
                         : (typeof data.value?.currentTime === 'number' ? data.value.currentTime
                         : (typeof data.value === 'number' ? data.value
                         : (typeof data.seconds === 'number' ? data.seconds
                         : (typeof data.currentTime === 'number' ? data.currentTime
-                        : (typeof data.time === 'number' ? data.time : 0)))));
-                    const dur = typeof data.value?.duration === 'number' ? data.value.duration 
-                        : (typeof data.duration === 'number' ? data.duration 
+                        : (typeof data.time === 'number' ? data.time : null)))));
+                    const dur = typeof data.value?.duration === 'number' ? data.value.duration
+                        : (typeof data.duration === 'number' ? data.duration
                         : (typeof data.timeDuration === 'number' ? data.timeDuration : 0));
-                    if (sec) setCurrentTime(sec);
-                    if (dur) setDuration(dur);
+                    if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof rawSec === 'number' && !isNaN(rawSec) && rawSec >= 0) {
+                        setCurrentTime(rawSec);
+                    }
+                    if (dur > 0) setDuration(dur);
                 }
             } catch {}
         };
@@ -1391,16 +1483,61 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         return () => window.removeEventListener('message', handlePlayerMessage);
     }, [sendPlayerCommand, applyPlaybackSpeed]);
 
+    // Ensure seek drag always commits & clears even if pointer/touch releases outside the range slider
+    const commitSeekTime = useCallback((targetSec: number) => {
+        const clamped = Math.max(0, duration > 0 ? Math.min(duration, targetSec) : targetSec);
+        isSeekingRef.current = false;
+        setIsSeekingActive(false);
+        seekPreviewTimeRef.current = null;
+        setSeekPreviewTime(null);
+        lastSeekAtRef.current = Date.now();
+        setCurrentTime(clamped);
+        sendPlayerCommand('setCurrentTime', clamped);
+    }, [duration, sendPlayerCommand]);
+
+    useEffect(() => {
+        if (!isSeekingActive || typeof window === 'undefined') return;
+        const finishOutsideSeek = () => {
+            if (!isSeekingRef.current) return;
+            const target = seekPreviewTimeRef.current;
+            if (target !== null) {
+                commitSeekTime(target);
+            } else {
+                isSeekingRef.current = false;
+                setIsSeekingActive(false);
+                setSeekPreviewTime(null);
+            }
+        };
+        window.addEventListener('pointerup', finishOutsideSeek);
+        window.addEventListener('touchend', finishOutsideSeek);
+        window.addEventListener('pointercancel', finishOutsideSeek);
+        window.addEventListener('blur', finishOutsideSeek);
+        return () => {
+            window.removeEventListener('pointerup', finishOutsideSeek);
+            window.removeEventListener('touchend', finishOutsideSeek);
+            window.removeEventListener('pointercancel', finishOutsideSeek);
+            window.removeEventListener('blur', finishOutsideSeek);
+        };
+    }, [isSeekingActive, commitSeekTime]);
+
+    // Poll real Bunny Player.js currentTime when in iframe fallback mode (never fabricate synthetic progress ticks)
     useEffect(() => {
         if (!isPlaying || useNativeVideo || isYouTubeVideo) return;
         const interval = setInterval(() => {
-            setCurrentTime(prev => {
-                if (duration > 0 && prev >= duration) return duration;
-                return prev + (playbackSpeed || 1);
-            });
-        }, 1000);
+            if (isSeekingRef.current || Date.now() - lastSeekAtRef.current < 700) return;
+            if (bunnyPlayerRef.current && typeof bunnyPlayerRef.current.getCurrentTime === 'function') {
+                try {
+                    bunnyPlayerRef.current.getCurrentTime((sec: number) => {
+                        if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof sec === 'number' && !isNaN(sec) && sec >= 0) {
+                            lastRealTimeUpdateRef.current = Date.now();
+                            setCurrentTime(sec);
+                        }
+                    });
+                } catch {}
+            }
+        }, 500);
         return () => clearInterval(interval);
-    }, [isPlaying, duration, playbackSpeed, useNativeVideo, isYouTubeVideo]);
+    }, [isPlaying, useNativeVideo, isYouTubeVideo]);
 
     useEffect(() => {
         const handleFsChange = () => {
@@ -1920,20 +2057,51 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                         vid.defaultPlaybackRate = pendingSpeedRef.current || 1;
                                                         vid.playbackRate = pendingSpeedRef.current || 1;
                                                     }}
+                                                    onDurationChange={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        if (vid.duration && !isNaN(vid.duration) && isFinite(vid.duration)) {
+                                                            setDuration(vid.duration);
+                                                        }
+                                                    }}
+                                                    onLoadedData={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        const targetRate = pendingSpeedRef.current || 1;
+                                                        vid.defaultPlaybackRate = targetRate;
+                                                        vid.playbackRate = targetRate;
+                                                    }}
                                                     onCanPlay={(e) => {
                                                         const vid = e.currentTarget;
-                                                        if (vid.playbackRate !== (pendingSpeedRef.current || 1)) {
-                                                            vid.playbackRate = pendingSpeedRef.current || 1;
+                                                        const targetRate = pendingSpeedRef.current || 1;
+                                                        if (Math.abs(vid.playbackRate - targetRate) > 0.01) {
+                                                            vid.defaultPlaybackRate = targetRate;
+                                                            vid.playbackRate = targetRate;
                                                         }
                                                     }}
                                                     onSeeked={(e) => {
                                                         const vid = e.currentTarget;
-                                                        vid.playbackRate = pendingSpeedRef.current || 1;
+                                                        const targetRate = pendingSpeedRef.current || 1;
+                                                        vid.defaultPlaybackRate = targetRate;
+                                                        vid.playbackRate = targetRate;
+                                                    }}
+                                                    onRateChange={(e) => {
+                                                        if (Date.now() - lastSpeedSetAtRef.current < 600) return;
+                                                        const vid = e.currentTarget;
+                                                        const targetRate = pendingSpeedRef.current || 1;
+                                                        if (Math.abs(vid.playbackRate - targetRate) > 0.01) {
+                                                            vid.defaultPlaybackRate = targetRate;
+                                                            vid.playbackRate = targetRate;
+                                                        }
                                                     }}
                                                     onTimeUpdate={(e) => {
                                                         const vid = e.currentTarget;
-                                                        setCurrentTime(vid.currentTime || 0);
-                                                        if (vid.duration && !isNaN(vid.duration)) setDuration(vid.duration);
+                                                        if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && !isNaN(vid.currentTime)) {
+                                                            setCurrentTime(vid.currentTime || 0);
+                                                            const actualPlaying = !vid.paused && !vid.ended;
+                                                            setIsPlaying(prev => prev === actualPlaying ? prev : actualPlaying);
+                                                        }
+                                                        if (vid.duration && !isNaN(vid.duration) && isFinite(vid.duration)) {
+                                                            setDuration(vid.duration);
+                                                        }
                                                     }}
                                                     onPlay={() => {
                                                         setIsPlaying(true);
@@ -1945,8 +2113,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     }}
                                                     onPlaying={(e) => {
                                                         const vid = e.currentTarget;
+                                                        setIsPlaying(true);
                                                         const targetRate = pendingSpeedRef.current || 1;
-                                                        if (vid.playbackRate !== targetRate) {
+                                                        if (Math.abs(vid.playbackRate - targetRate) > 0.01) {
                                                             vid.defaultPlaybackRate = targetRate;
                                                             vid.playbackRate = targetRate;
                                                         }
@@ -1955,6 +2124,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     onEnded={() => setIsPlaying(false)}
                                                     onError={() => {
                                                         if (isBunnyVideo) {
+                                                            setAvailableQualities([1080, 720, 480, 360]);
                                                             setUseBunnyIframeFallback(true);
                                                         }
                                                     }}
@@ -2024,19 +2194,51 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 >
                                     <div className="flex items-center gap-3">
                                         <span className="text-xs font-mono font-bold text-amber-400 min-w-[45px] tabular-nums">
-                                            {formatFormattedTime(currentTime)}
+                                            {formatFormattedTime(seekPreviewTime !== null ? seekPreviewTime : currentTime)}
                                         </span>
                                         <input
                                             type="range"
                                             min={0}
-                                            max={duration > 0 ? Math.floor(duration) : 100}
-                                            value={Math.floor(currentTime) || 0}
+                                            max={duration > 0 ? Math.floor(duration) : 0}
+                                            disabled={duration <= 0}
+                                            value={Math.min(
+                                                duration > 0 ? Math.floor(duration) : 0,
+                                                Math.floor(seekPreviewTime !== null ? seekPreviewTime : currentTime) || 0
+                                            )}
+                                            onPointerDown={() => {
+                                                isSeekingRef.current = true;
+                                                setIsSeekingActive(true);
+                                            }}
+                                            onTouchStart={() => {
+                                                isSeekingRef.current = true;
+                                                setIsSeekingActive(true);
+                                            }}
                                             onChange={(e) => {
                                                 const newTime = Number(e.target.value);
-                                                setCurrentTime(newTime);
-                                                sendPlayerCommand('setCurrentTime', newTime);
+                                                if (isSeekingRef.current) {
+                                                    seekPreviewTimeRef.current = newTime;
+                                                    setSeekPreviewTime(newTime);
+                                                } else {
+                                                    commitSeekTime(newTime);
+                                                }
                                             }}
-                                            className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
+                                            onPointerUp={(e) => {
+                                                if (!isSeekingRef.current) return;
+                                                const target = seekPreviewTimeRef.current !== null ? seekPreviewTimeRef.current : Number((e.currentTarget as HTMLInputElement).value);
+                                                commitSeekTime(target);
+                                            }}
+                                            onTouchEnd={(e) => {
+                                                if (!isSeekingRef.current) return;
+                                                const target = seekPreviewTimeRef.current !== null ? seekPreviewTimeRef.current : Number((e.currentTarget as HTMLInputElement).value);
+                                                commitSeekTime(target);
+                                            }}
+                                            onPointerCancel={() => {
+                                                isSeekingRef.current = false;
+                                                setIsSeekingActive(false);
+                                                seekPreviewTimeRef.current = null;
+                                                setSeekPreviewTime(null);
+                                            }}
+                                            className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5 disabled:opacity-50"
                                             title={isArabic ? 'شريط تقدم الفيديو' : 'Video timeline'}
                                         />
                                         <span className="text-xs font-mono font-medium text-slate-400 min-w-[45px] text-end tabular-nums">
@@ -2089,76 +2291,78 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            {/* Multi-Quality Selector (Max 1080p) */}
-                                            <div ref={qualityMenuRef} className="relative">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setIsQualityMenuOpen(prev => !prev);
-                                                        setIsSpeedMenuOpen(false);
-                                                    }}
-                                                    aria-expanded={isQualityMenuOpen}
-                                                    aria-haspopup="menu"
-                                                    className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-sky-400 font-mono font-bold hover:text-sky-300 hover:border-sky-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"
-                                                    title={isArabic ? 'تغيير جودة الفيديو (الحد الأقصى 1080p)' : 'Video quality (Max 1080p)'}
-                                                >
-                                                    <Settings2 className="w-3.5 h-3.5" />
-                                                    <span>{selectedQuality === 'auto' ? (isArabic ? 'تلقائي' : 'Auto') : `${selectedQuality}p`}</span>
-                                                </button>
+                                            {/* Multi-Quality Selector (Max 1080p) — shown when selectable adaptive levels exist */}
+                                            {availableQualities.length > 0 && (
+                                              <div ref={qualityMenuRef} className="relative">
+                                                  <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                          setIsQualityMenuOpen(prev => !prev);
+                                                          setIsSpeedMenuOpen(false);
+                                                      }}
+                                                      aria-expanded={isQualityMenuOpen}
+                                                      aria-haspopup="menu"
+                                                      className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-sky-400 font-mono font-bold hover:text-sky-300 hover:border-sky-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"
+                                                      title={isArabic ? 'تغيير جودة الفيديو (الحد الأقصى 1080p)' : 'Video quality (Max 1080p)'}
+                                                  >
+                                                      <Settings2 className="w-3.5 h-3.5" />
+                                                      <span>{selectedQuality === 'auto' ? (isArabic ? 'تلقائي' : 'Auto') : `${selectedQuality}p`}</span>
+                                                  </button>
 
-                                                {isQualityMenuOpen && (
-                                                    <div
-                                                        role="menu"
-                                                        className="absolute bottom-full end-0 mb-2 min-w-[144px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            role="menuitem"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleQualityChange('auto');
-                                                            }}
-                                                            className={cn(
-                                                                "w-full cursor-pointer text-xs font-bold flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors text-start",
-                                                                selectedQuality === 'auto'
-                                                                    ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
-                                                                    : "hover:bg-[#0F172A] text-slate-300"
-                                                            )}
-                                                        >
-                                                            <span>{isArabic ? 'تلقائي (Auto)' : 'Auto (Max 1080p)'}</span>
-                                                            {selectedQuality === 'auto' && (
-                                                                <span className="text-[10px] text-amber-400">
-                                                                    {isArabic ? 'نشط' : 'On'}
-                                                                </span>
-                                                            )}
-                                                        </button>
-                                                        {availableQualities.filter((q) => q <= 1080).map((q) => (
-                                                            <button
-                                                                key={q}
-                                                                type="button"
-                                                                role="menuitem"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    handleQualityChange(q);
-                                                                }}
-                                                                className={cn(
-                                                                    "w-full cursor-pointer text-xs font-mono font-bold flex items-center justify-between px-2.5 py-2 rounded-lg tabular-nums transition-colors text-start",
-                                                                    selectedQuality === q
-                                                                        ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
-                                                                        : "hover:bg-[#0F172A] text-slate-300"
-                                                                )}
-                                                            >
-                                                                <span>{q}p{q >= 720 ? ' HD' : ''}</span>
-                                                                {selectedQuality === q && (
-                                                                    <span className="text-[10px] text-amber-400 font-sans">
-                                                                        {isArabic ? 'نشط' : 'On'}
-                                                                    </span>
-                                                                )}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
+                                                  {isQualityMenuOpen && (
+                                                      <div
+                                                          role="menu"
+                                                          className="absolute bottom-full end-0 mb-2 min-w-[144px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
+                                                      >
+                                                          <button
+                                                              type="button"
+                                                              role="menuitem"
+                                                              onClick={(e) => {
+                                                                  e.stopPropagation();
+                                                                  handleQualityChange('auto');
+                                                              }}
+                                                              className={cn(
+                                                                  "w-full cursor-pointer text-xs font-bold flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors text-start",
+                                                                  selectedQuality === 'auto'
+                                                                      ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                                                      : "hover:bg-[#0F172A] text-slate-300"
+                                                              )}
+                                                          >
+                                                              <span>{isArabic ? 'تلقائي (Auto)' : 'Auto (Max 1080p)'}</span>
+                                                              {selectedQuality === 'auto' && (
+                                                                  <span className="text-[10px] text-amber-400">
+                                                                      {isArabic ? 'نشط' : 'On'}
+                                                                  </span>
+                                                              )}
+                                                          </button>
+                                                          {availableQualities.filter((q) => q <= 1080).map((q) => (
+                                                              <button
+                                                                  key={q}
+                                                                  type="button"
+                                                                  role="menuitem"
+                                                                  onClick={(e) => {
+                                                                      e.stopPropagation();
+                                                                      handleQualityChange(q);
+                                                                  }}
+                                                                  className={cn(
+                                                                      "w-full cursor-pointer text-xs font-mono font-bold flex items-center justify-between px-2.5 py-2 rounded-lg tabular-nums transition-colors text-start",
+                                                                      selectedQuality === q
+                                                                          ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                                                          : "hover:bg-[#0F172A] text-slate-300"
+                                                                  )}
+                                                              >
+                                                                  <span>{q}p{q >= 720 ? ' HD' : ''}</span>
+                                                                  {selectedQuality === q && (
+                                                                      <span className="text-[10px] text-amber-400 font-sans">
+                                                                          {isArabic ? 'نشط' : 'On'}
+                                                                      </span>
+                                                                  )}
+                                                              </button>
+                                                          ))}
+                                                      </div>
+                                                  )}
+                                              </div>
+                                            )}
 
                                             <div ref={speedMenuRef} className="relative">
                                                 <button

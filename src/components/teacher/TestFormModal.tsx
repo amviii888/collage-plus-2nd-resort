@@ -37,16 +37,46 @@ const testSchema = z.object({
 
 type TestFormValues = z.infer<typeof testSchema>;
 
-const QuestionField = ({ control, index, remove, register, setValue }: { control: any, index: number, remove: (index: number) => void, register: any, setValue: any }) => {
+const QuestionField = ({ control, index, remove, setValue }: { control: any, index: number, remove: (index: number) => void, setValue: any }) => {
   const questionType = useWatch({
     control,
-    name: `questions.${index}.type`
+    name: `questions.${index}.type`,
+  }) || 'mcq';
+
+  const rawOptions = useWatch({
+    control,
+    name: `questions.${index}.options`,
+  });
+  const optionsList: string[] = Array.isArray(rawOptions) ? rawOptions : [];
+
+  const currentCorrect = useWatch({
+    control,
+    name: `questions.${index}.correctAnswer`,
   });
 
-  const { fields, append, remove: removeOption } = useFieldArray({
-    control,
-    name: `questions.${index}.options`
-  });
+  const handleAddOption = () => {
+    const next = [...optionsList, ''];
+    setValue(`questions.${index}.options`, next, { shouldDirty: true, shouldTouch: true });
+  };
+
+  const handleOptionChange = (optionIndex: number, val: string) => {
+    const next = [...optionsList];
+    next[optionIndex] = val;
+    setValue(`questions.${index}.options`, next, { shouldDirty: true });
+  };
+
+  const handleRemoveOption = (optionIndex: number) => {
+    const next = optionsList.filter((_, idx) => idx !== optionIndex);
+    setValue(`questions.${index}.options`, next, { shouldDirty: true, shouldTouch: true });
+    const curIdx = Number(currentCorrect);
+    if (!Number.isNaN(curIdx)) {
+      if (curIdx === optionIndex) {
+        setValue(`questions.${index}.correctAnswer`, '0');
+      } else if (curIdx > optionIndex) {
+        setValue(`questions.${index}.correctAnswer`, String(curIdx - 1));
+      }
+    }
+  };
 
   return (
     <div className="p-4 border rounded-lg space-y-4 relative bg-muted/30">
@@ -64,10 +94,13 @@ const QuestionField = ({ control, index, remove, register, setValue }: { control
                   setValue(`questions.${index}.correctAnswer`, false);
                   setValue(`questions.${index}.options`, []);
                 } else {
-                  setValue(`questions.${index}.correctAnswer`, '');
+                  setValue(`questions.${index}.correctAnswer`, '0');
+                  if (!Array.isArray(optionsList) || optionsList.length === 0) {
+                    setValue(`questions.${index}.options`, ['', '']);
+                  }
                 }
               }} 
-              defaultValue={field.value}
+              value={field.value || 'mcq'}
             >
               <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
               <SelectContent>
@@ -101,20 +134,28 @@ const QuestionField = ({ control, index, remove, register, setValue }: { control
                 value={field.value !== undefined && field.value !== null && field.value !== '' ? String(field.value) : '0'} 
                 className="space-y-2"
               >
-                {fields.map((item, optionIndex) => (
-                  <div key={item.id} className="flex items-center gap-2">
+                {optionsList.map((optValue, optionIndex) => (
+                  <div key={`q-${index}-opt-${optionIndex}`} className="flex items-center gap-2">
                     <FormControl>
-                        <RadioGroupItem value={String(optionIndex)} id={`q${index}-o${optionIndex}`} />
+                      <RadioGroupItem value={String(optionIndex)} id={`q${index}-o${optionIndex}`} />
                     </FormControl>
-                    <Input {...register(`questions.${index}.options.${optionIndex}`)} placeholder={`Option ${optionIndex + 1}`} />
-                    <Button type="button" size="icon" variant="ghost" onClick={() => removeOption(optionIndex)}><X className="w-4 h-4" /></Button>
+                    <Input
+                      value={optValue ?? ''}
+                      onChange={(e) => handleOptionChange(optionIndex, e.target.value)}
+                      placeholder={`Option ${optionIndex + 1}`}
+                    />
+                    <Button type="button" size="icon" variant="ghost" onClick={() => handleRemoveOption(optionIndex)}>
+                      <X className="w-4 h-4" />
+                    </Button>
                   </div>
                 ))}
               </RadioGroup>
               <FormMessage />
             </FormItem>
           )} />
-          <Button type="button" size="sm" variant="outline" onClick={() => append('')}>Add Option</Button>
+          <Button type="button" size="sm" variant="outline" onClick={handleAddOption}>
+            <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Add Option
+          </Button>
         </div>
       )}
 
@@ -197,13 +238,20 @@ export function TestFormModal({ isOpen, onClose, teacherId, testToEdit }: TestFo
     setIsSubmitting(true);
 
     const formattedQuestions: TestQuestion[] = (data.questions || []).map((q) => {
+      let cleanOptions: string[] = [];
       let finalAnswer: string | boolean;
       if (q.type === 'true_false') {
         finalAnswer = q.correctAnswer === 'true' || q.correctAnswer === true;
       } else {
-        finalAnswer = q.correctAnswer !== undefined && q.correctAnswer !== null && String(q.correctAnswer).trim() !== ''
-          ? String(q.correctAnswer)
-          : '0';
+        const selectedOldIdx = Number(q.correctAnswer);
+        let mappedIdx = 0;
+        const indexedOptions = (q.options || [])
+          .map((opt, idx) => ({ opt: typeof opt === 'string' ? opt.trim() : '', idx }))
+          .filter((entry) => entry.opt !== '');
+        cleanOptions = indexedOptions.map((entry) => entry.opt);
+        const foundPos = indexedOptions.findIndex((entry) => entry.idx === selectedOldIdx);
+        mappedIdx = foundPos >= 0 ? foundPos : 0;
+        finalAnswer = String(mappedIdx);
       }
 
       let cleanMedia = (q.questionMedia || '').trim();
@@ -216,9 +264,7 @@ export function TestFormModal({ isOpen, onClose, teacherId, testToEdit }: TestFo
         questionText: (q.questionText || '').trim(),
         correctAnswer: finalAnswer,
         points: Number(q.points) > 0 ? Number(q.points) : 1,
-        options: q.type === 'mcq' 
-          ? (q.options || []).filter((opt): opt is string => typeof opt === 'string' && opt.trim() !== '')
-          : [],
+        options: q.type === 'mcq' ? cleanOptions : [],
       };
 
       if (cleanMedia) {
@@ -280,7 +326,18 @@ export function TestFormModal({ isOpen, onClose, teacherId, testToEdit }: TestFo
           <DialogTitle>{testToEdit ? 'Edit' : 'Create'} Test</DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <form
+            noValidate
+            onSubmit={handleSubmit(onSubmit, (formErrors) => {
+              const firstErr = Object.values(formErrors || {})[0] as any;
+              toast({
+                variant: 'destructive',
+                title: 'Please check required test fields',
+                description: firstErr?.message || 'Test title and at least one question are required.',
+              });
+            })}
+            className="space-y-6"
+          >
             <ScrollArea className="h-[70vh] p-4">
               <div className="space-y-4">
                 <FormField control={control} name="title" render={({ field }) => (
@@ -302,7 +359,7 @@ export function TestFormModal({ isOpen, onClose, teacherId, testToEdit }: TestFo
                   </div>
                    <div className="space-y-4">
                     {fields.map((field, index) => (
-                      <QuestionField key={field.id} control={control} index={index} remove={remove} register={register} setValue={setValue} />
+                      <QuestionField key={field.id} control={control} index={index} remove={remove} setValue={setValue} />
                     ))}
                   </div>
                   {errors.questions && <p className="text-destructive text-sm mt-2">{errors.questions.message}</p>}

@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { BarcodeFormat, EncodeHintType, QRCodeWriter } from '@zxing/library';
 
 export interface VoucherCodeItem {
   code: string;
@@ -7,40 +7,165 @@ export interface VoucherCodeItem {
   courseTitle?: string;
   unitTitle?: string;
   collectionTitle?: string;
+  scopeTitle?: string;
   price?: number;
   viewLimit?: number;
   allowedViews?: number;
 }
 
+export function sanitizeExportFileSegment(raw: string, fallback = 'Share_Codes'): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/[^\p{L}\p{N}_-]+/gu, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || fallback;
+}
+
+function hasArabicText(text: string): boolean {
+  return /[\u0600-\u06FF]/.test(text || '');
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 2
+): string[] {
+  const clean = (text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [''];
+
+  const words = clean.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) {
+        lines.push(current);
+        current = word;
+      } else {
+        let clipped = word;
+        while (clipped.length > 1 && ctx.measureText(`${clipped}…`).width > maxWidth) {
+          clipped = clipped.slice(0, -1);
+        }
+        lines.push(clipped.length < word.length ? `${clipped}…` : clipped);
+        current = '';
+      }
+      if (lines.length >= maxLines) break;
+    }
+  }
+
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  } else if (current && lines.length === maxLines) {
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1);
+    }
+    lines[maxLines - 1] = `${last}…`;
+  }
+
+  return lines;
+}
+
+function drawQrCodeBW(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  size: number
+) {
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, size, size);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#000000';
+  ctx.strokeRect(x, y, size, size);
+
+  try {
+    const writer = new QRCodeWriter();
+    const hints = new Map<EncodeHintType, any>();
+    hints.set(EncodeHintType.MARGIN, 1);
+    const matrix = writer.encode(value, BarcodeFormat.QR_CODE, 0, 0, hints);
+    const mw = matrix.getWidth();
+    const mh = matrix.getHeight();
+
+    const pad = 12;
+    const inner = size - pad * 2;
+    const cellW = inner / mw;
+    const cellH = inner / mh;
+
+    ctx.fillStyle = '#000000';
+    for (let row = 0; row < mh; row++) {
+      for (let col = 0; col < mw; col++) {
+        if (matrix.get(col, row)) {
+          const rx = x + pad + col * cellW;
+          const ry = y + pad + row * cellH;
+          ctx.fillRect(Math.floor(rx), Math.floor(ry), Math.ceil(cellW), Math.ceil(cellH));
+        }
+      }
+    }
+  } catch {
+    // Simple black outline fallback already drawn
+  }
+  ctx.restore();
+}
+
 export async function generateShareCodesPdfVouchers({
   codes,
-  teacherName,
-  appName = "MOL5SATY UNI",
-  fileNamePrefix = "Share_Codes_Vouchers",
+  appName = 'Mol5saty',
+  courseTitle,
+  fileNamePrefix,
 }: {
   codes: VoucherCodeItem[];
-  teacherName: string;
+  teacherName?: string;
   appName?: string;
+  courseTitle?: string;
   fileNamePrefix?: string;
 }) {
   if (!codes || codes.length === 0) return;
 
-  // Create temporary container element for HTML rendering
-  const container = document.createElement('div');
-  container.style.position = 'fixed';
-  container.style.left = '-9999px';
-  container.style.top = '0';
-  container.style.width = '794px'; // Standard A4 width at 96 DPI
-  container.style.backgroundColor = '#ffffff';
-  container.style.padding = '24px';
-  container.style.boxSizing = 'border-box';
-  container.style.direction = 'rtl';
-  container.style.fontFamily = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
+    try {
+      await (document as any).fonts.ready;
+    } catch {}
+  }
 
-  document.body.appendChild(container);
-
-  const CARDS_PER_PAGE = 6; // 2 columns x 3 rows per A4 page
+  const CARDS_PER_PAGE = 8; // 2 columns x 4 rows per A4 page (simple B&W printable grid)
   const totalPages = Math.ceil(codes.length / CARDS_PER_PAGE);
+
+  // 2x A4 resolution (96 DPI * 2)
+  const PAGE_W = 1588;
+  const PAGE_H = 2246;
+  const MARGIN_X = 56;
+  const HEADER_H = 126;
+  const GRID_TOP = 156;
+  const GRID_BOTTOM = 2168;
+  const GAP_X = 32;
+  const GAP_Y = 28;
+  const CARD_W = Math.floor((PAGE_W - MARGIN_X * 2 - GAP_X) / 2);
+  const CARD_H = Math.floor((GRID_BOTTOM - GRID_TOP - GAP_Y * 3) / 4);
+
+  const textFontFamily = `'Cairo', 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif`;
+  const monoFontFamily = `'JetBrains Mono', 'SFMono-Regular', Consolas, 'Courier New', monospace`;
+
+  const resolvedTitle =
+    courseTitle ||
+    codes[0]?.courseTitle ||
+    codes[0]?.collectionTitle ||
+    codes[0]?.unitTitle ||
+    codes[0]?.scopeTitle ||
+    'Share_Codes';
+
+  const cleanApp = sanitizeExportFileSegment(appName, 'Mol5saty');
+  const cleanCourse = sanitizeExportFileSegment(fileNamePrefix || resolvedTitle, 'Share_Codes');
+  const finalFileName = cleanCourse.toLowerCase().includes(cleanApp.toLowerCase())
+    ? `${cleanCourse}_${new Date().toISOString().split('T')[0]}.pdf`
+    : `${cleanApp}_${cleanCourse}_${new Date().toISOString().split('T')[0]}.pdf`;
 
   const pdf = new jsPDF({
     orientation: 'portrait',
@@ -48,168 +173,163 @@ export async function generateShareCodesPdfVouchers({
     format: 'a4',
   });
 
-  try {
-    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
-      const pageCodes = codes.slice(pageIdx * CARDS_PER_PAGE, (pageIdx + 1) * CARDS_PER_PAGE);
+  const canvas = document.createElement('canvas');
+  canvas.width = PAGE_W;
+  canvas.height = PAGE_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize canvas context for PDF export.');
+  }
 
-      container.innerHTML = `
-        <div style="width: 746px; min-height: 1050px; background: #ffffff; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font-family: system-ui, -apple-system, sans-serif;">
-          <!-- Header Bar -->
-          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <div style="background: #0f172a; color: #22c55e; font-weight: 900; font-size: 16px; padding: 6px 14px; border-radius: 12px; letter-spacing: 1px;">
-                ${appName}
-              </div>
-              <span style="font-size: 11px; color: #64748b; font-weight: 700; display: flex; align-items: center;">
-                شيت كروت الأكواد المطبوعة للقص والتوزيع
-              </span>
-            </div>
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+    const pageCodes = codes.slice(pageIdx * CARDS_PER_PAGE, (pageIdx + 1) * CARDS_PER_PAGE);
 
-            <div style="text-align: left;">
-              <div style="font-size: 13px; font-weight: 800; color: #0f172a;">
-                أستاذ المادة: ${teacherName ? `د. ${teacherName}` : 'عضو هيئة التدريس'}
-              </div>
-              <div style="font-size: 10px; color: #64748b; font-weight: 600;">
-                صفحة ${pageIdx + 1} من ${totalPages} • إجمالي ${codes.length} كود
-              </div>
-            </div>
-          </div>
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
 
-          <!-- Cards 2x3 Grid -->
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-content: start; flex: 1;">
-            ${pageCodes.map((c) => {
-              let rawScope = (c as any).scopeTitle || (
-                c.type === 'unit' 
-                  ? (`وحدة: ${c.unitTitle || 'وحدة دراسية'}`) 
-                  : c.type === 'collection' 
-                  ? (`باقة: ${c.collectionTitle || 'باقة مقررات'}`) 
-                  : (`كورس: ${c.courseTitle || 'الكورس كامل'}`)
-              );
+    // Simple Black & White Page Header
+    ctx.fillStyle = '#000000';
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `800 28px ${textFontFamily}`;
+    ctx.fillText(appName, MARGIN_X, 74);
 
-              // Replace parentheses with clean dashes to prevent html2canvas RTL text scrambling
-              const cleanScope = rawScope.replace(/\(/g, '- ').replace(/\)/g, '').trim();
-              const scopeFontSize = cleanScope.length > 30 ? '8px' : cleanScope.length > 20 ? '9px' : '10px';
-              
-              const rawLimit = Number(c.allowedViews ?? c.viewLimit ?? 3);
-              const limitVal = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawLimit))) : 3;
-              const viewLimitText = `${limitVal} ${limitVal === 1 ? 'مشاهدة مسموحة' : 'مشاهدات مسموحة'}`;
-              const priceText = c.price && c.price > 0 ? `${c.price} EGP` : 'مجاني Free';
+    ctx.font = `600 22px ${textFontFamily}`;
+    const headerCourseIsRtl = hasArabicText(resolvedTitle);
+    ctx.direction = headerCourseIsRtl ? 'rtl' : 'ltr';
+    ctx.textAlign = 'left';
+    const headerTitleLine = wrapTextLines(ctx, resolvedTitle, PAGE_W - MARGIN_X * 2 - 260, 1)[0];
+    ctx.fillText(headerTitleLine, MARGIN_X, 108);
 
-              return `
-                <div style="
-                  border: 2px dashed #0284c7; 
-                  border-radius: 16px; 
-                  padding: 12px 14px; 
-                  background: #f8fafc; 
-                  position: relative; 
-                  box-sizing: border-box; 
-                  display: flex; 
-                  flex-direction: column; 
-                  justify-content: space-between; 
-                  height: 310px;
-                  box-shadow: inset 0 0 0 1px #e2e8f0;
-                ">
-                  <!-- Cut Guide Tag -->
-                  <div style="position: absolute; top: -10px; right: 20px; background: #0284c7; color: #ffffff; font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.5px;">
-                    ✂️ اقطع الكارت من هنا
-                  </div>
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'right';
+    ctx.font = `700 21px ${textFontFamily}`;
+    ctx.fillText(`Page ${pageIdx + 1} / ${totalPages} (${codes.length})`, PAGE_W - MARGIN_X, 94);
 
-                  <!-- Card Branding Header -->
-                  <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 4px;">
-                    <div>
-                      <span style="font-size: 11px; font-weight: 900; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 8px;">
-                        ${appName}
-                      </span>
-                    </div>
-                    <div style="font-size: 10px; font-weight: 800; color: #334155;">
-                      د. ${teacherName || 'الأستاذ'}
-                    </div>
-                  </div>
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X, HEADER_H);
+    ctx.lineTo(PAGE_W - MARGIN_X, HEADER_H);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#000000';
+    ctx.stroke();
 
-                  <!-- Prominent Code Box -->
-                  <div style="
-                    background: #0f172a; 
-                    border: 2px solid #22c55e; 
-                    border-radius: 12px; 
-                    padding: 10px 8px; 
-                    text-align: center; 
-                    margin: 6px 0;
-                    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
-                  ">
-                    <div style="font-size: 9px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; margin-bottom: 2px;">
-                      كود الوصول • SHARE CODE
-                    </div>
-                    <div style="font-family: monospace; font-size: 20px; font-weight: 900; color: #22c55e; letter-spacing: 3px; word-break: break-all;">
-                      ${c.code}
-                    </div>
-                  </div>
+    // Render 2x4 Simple Black & White Card Grid
+    pageCodes.forEach((c, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = MARGIN_X + col * (CARD_W + GAP_X);
+      const y = GRID_TOP + row * (CARD_H + GAP_Y);
 
-                  <!-- Scope & Limit Metadata -->
-                  <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; font-size: 10px; display: flex; flex-direction: column; gap: 5px;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px dashed #cbd5e1; padding-bottom: 5px; gap: 6px;">
-                      <span style="color: #64748b; font-weight: 700; flex-shrink: 0; white-space: nowrap;">المحتوى الخاص بالرمز:</span>
-                      <span style="color: #0f172a; font-weight: 800; font-size: ${scopeFontSize}; text-align: left; line-height: 1.25; word-break: break-word; max-width: 185px;">
-                        ${cleanScope}
-                      </span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 5px;">
-                      <span style="color: #64748b; font-weight: 700;">عدد المشاهدات:</span>
-                      <span style="color: #0284c7; font-weight: 800;">
-                        ${viewLimitText}
-                      </span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <span style="color: #64748b; font-weight: 700;">السعر التقديري:</span>
-                      <span style="color: #16a34a; font-weight: 900;">
-                        ${priceText}
-                      </span>
-                    </div>
-                  </div>
+      ctx.save();
 
-                  <!-- Card Footer Instruction -->
-                  <div style="text-align: center; font-size: 8px; color: #64748b; font-weight: 600; padding-top: 2px;">
-                    🔒 أدخل الرمز في خانة كود الوصول بصفحة المقرر على التطبيق
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
+      // Simple straight B&W cut rectangle border (zero colors, zero fancy shapes)
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, CARD_W, CARD_H);
+      ctx.setLineDash([10, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#000000';
+      ctx.strokeRect(x, y, CARD_W, CARD_H);
+      ctx.setLineDash([]);
 
-          <!-- Printable Footer Note -->
-          <div style="border-top: 1px solid #e2e8f0; padding-top: 8px; margin-top: 12px; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; font-weight: 600;">
-            <span>تم استخراج شيت الكروت تلقائياً عبر منصة ${appName}</span>
-            <span>https://mol5saty.com</span>
-          </div>
-        </div>
-      `;
+      // Split into Left side (Course, Views, App Name) & Right side (QR + Code)
+      const rightPanelW = 246;
+      const splitX = x + CARD_W - rightPanelW;
 
-      // Render container page canvas
-      const canvas = await html2canvas(container, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
+      ctx.beginPath();
+      ctx.moveTo(splitX, y + 20);
+      ctx.lineTo(splitX, y + CARD_H - 20);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#000000';
+      ctx.stroke();
+
+      // --- LEFT SIDE: Course Name, Views, App Name ---
+      const leftX = x + 28;
+      const leftMaxW = splitX - leftX - 24;
+
+      // 1. App Name
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = `900 24px ${textFontFamily}`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(appName, leftX, y + 32);
+
+      // Thin horizontal black line under app name
+      ctx.beginPath();
+      ctx.moveTo(leftX, y + 72);
+      ctx.lineTo(splitX - 24, y + 72);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#000000';
+      ctx.stroke();
+
+      // 2. Course / Scope Name
+      const rawScope =
+        (c.type === 'unit'
+          ? `${c.unitTitle || 'وحدة دراسية'}${c.courseTitle ? ` - ${c.courseTitle}` : ''}`
+          : c.type === 'collection'
+          ? `${c.collectionTitle || 'باقة مقررات'}`
+          : `${c.courseTitle || c.scopeTitle || 'الكورس'}`
+        ).trim();
+
+      const scopeIsRtl = hasArabicText(rawScope);
+      ctx.direction = scopeIsRtl ? 'rtl' : 'ltr';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = `800 26px ${textFontFamily}`;
+      ctx.fillStyle = '#000000';
+      const scopeLines = wrapTextLines(ctx, rawScope, leftMaxW, 2);
+      scopeLines.forEach((line, lIdx) => {
+        ctx.fillText(line, leftX, y + 96 + lIdx * 40);
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
-      const imgWidth = 210; // A4 width mm
-      const pageHeight = 297; // A4 height mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      // 3. Views Count (plain crisp B&W text at bottom-left)
+      const rawLimit = Number(c.allowedViews ?? c.viewLimit ?? 3);
+      const limitVal =
+        Number.isFinite(rawLimit) && rawLimit > 0
+          ? Math.min(3, Math.max(1, Math.round(rawLimit)))
+          : 3;
+      const viewsText =
+        limitVal === 1 ? '1 مشاهدة متاحة' : `${limitVal} مشاهدات متاحة`;
 
-      if (pageIdx > 0) {
-        pdf.addPage();
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.font = `700 23px ${textFontFamily}`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(viewsText, leftX, y + CARD_H - 32);
+
+      // --- RIGHT SIDE: Scannable QR Code + Code Text Underneath ---
+      const qrSize = 186;
+      const rightCenterX = splitX + rightPanelW / 2;
+      const qrX = Math.round(rightCenterX - qrSize / 2);
+      const qrY = y + 32;
+      drawQrCodeBW(ctx, c.code, qrX, qrY, qrSize);
+
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      let codeFontPx = 30;
+      ctx.font = `900 ${codeFontPx}px ${monoFontFamily}`;
+      while (codeFontPx > 16 && ctx.measureText(c.code).width > rightPanelW - 24) {
+        codeFontPx -= 1;
+        ctx.font = `900 ${codeFontPx}px ${monoFontFamily}`;
       }
+      ctx.fillStyle = '#000000';
+      ctx.fillText(c.code, rightCenterX, qrY + qrSize + 22);
 
-      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight));
-    }
+      ctx.restore();
+    });
 
-    pdf.save(`${fileNamePrefix}_${new Date().toISOString().split('T')[0]}.pdf`);
-  } catch (err) {
-    console.error("PDF generation failed:", err);
-    throw err;
-  } finally {
-    if (document.body.contains(container)) {
-      document.body.removeChild(container);
+    ctx.restore();
+
+    const imgData = canvas.toDataURL('image/png');
+    if (pageIdx > 0) {
+      pdf.addPage();
     }
+    pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
   }
+
+  pdf.save(finalFileName);
 }

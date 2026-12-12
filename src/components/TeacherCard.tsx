@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { Teacher } from '@/lib/types';
-import { Star, Eye } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { memo } from 'react';
 
@@ -36,10 +36,6 @@ const TeacherCardComponent = ({ teacher }: TeacherCardProps) => {
             </div>
 
              <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
-                <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-foreground bg-background/80 backdrop-blur shadow-sm">
-                    <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                    <span>{teacher.averageRating?.toFixed(1) || 'N/A'}</span>
-                </div>
                  <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-foreground bg-background/80 backdrop-blur shadow-sm">
                     <Eye className="w-3.5 h-3.5 text-blue-500" />
                     <span>{teacher.viewCount || 0}</span>

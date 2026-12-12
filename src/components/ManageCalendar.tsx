@@ -113,8 +113,17 @@ function EventForm({ onFinished, teacherId, eventToEdit }: { onFinished: () => v
     }
   };
 
+  const onInvalid = (formErrors: any) => {
+    const firstErr = Object.values(formErrors || {})[0] as any;
+    toast({
+      variant: 'destructive',
+      title: 'Please complete all required fields',
+      description: firstErr?.message || 'Check title, grade, place, date, and times.',
+    });
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
       <div>
         <Label htmlFor="title">Event Title</Label>
         <Input id="title" {...register('title')} />
@@ -191,7 +200,18 @@ function EventForm({ onFinished, teacherId, eventToEdit }: { onFinished: () => v
 export function ManageCalendar({ teacherId }: { teacherId: string }) {
   const { user } = useUser();
   const firestore = useFirestore();
-  const isOwner = Boolean(user && !user.isAnonymous && user.uid === teacherId);
+  const effectiveTeacherId = useMemo(() => {
+    if (teacherId && teacherId !== 'default_teacher' && teacherId !== 'guest_teacher') return teacherId;
+    if (user && !user.isAnonymous) return user.uid;
+    if (typeof window !== 'undefined') return localStorage.getItem('teacherId') || teacherId;
+    return teacherId;
+  }, [teacherId, user]);
+  const isOwner = Boolean(
+    user && !user.isAnonymous && (
+      user.uid === effectiveTeacherId ||
+      (typeof window !== 'undefined' && (localStorage.getItem('teacherId') === effectiveTeacherId || localStorage.getItem('teacher_session') === 'true'))
+    )
+  );
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [eventToEdit, setEventToEdit] = useState<CalendarEvent | undefined>(undefined);
   const { toast } = useToast();
@@ -199,10 +219,10 @@ export function ManageCalendar({ teacherId }: { teacherId: string }) {
 
   const eventsQuery = useMemoFirebase(
     () => {
-      if (!firestore) return null;
-      return collection(firestore, 'teachers', teacherId, 'calendarEvents');
+      if (!firestore || !effectiveTeacherId) return null;
+      return collection(firestore, 'teachers', effectiveTeacherId, 'calendarEvents');
     }, 
-    [firestore, teacherId]
+    [firestore, effectiveTeacherId]
   );
   
   const { data: allEvents, isLoading } = useCollection<CalendarEvent>(eventsQuery);
@@ -265,7 +285,7 @@ export function ManageCalendar({ teacherId }: { teacherId: string }) {
   const handleDelete = async (event: CalendarEvent) => {
     if (!firestore || !isOwner) return;
     if (window.confirm('Are you sure you want to delete this event?')) {
-        const eventRef = doc(firestore, 'teachers', teacherId, 'calendarEvents', event.id);
+        const eventRef = doc(firestore, 'teachers', effectiveTeacherId, 'calendarEvents', event.id);
         try {
             await deleteDoc(eventRef);
             toast({ title: 'Event deleted.' });
@@ -352,7 +372,7 @@ export function ManageCalendar({ teacherId }: { teacherId: string }) {
                     <DialogHeader>
                         <DialogTitle>{eventToEdit ? 'Edit Event' : 'Add New Event'}</DialogTitle>
                     </DialogHeader>
-                    <EventForm key={eventToEdit?.id || 'new'} onFinished={() => setIsFormOpen(false)} teacherId={teacherId} eventToEdit={eventToEdit} />
+                    <EventForm key={eventToEdit?.id || 'new'} onFinished={() => setIsFormOpen(false)} teacherId={effectiveTeacherId} eventToEdit={eventToEdit} />
                 </DialogContent>
             </Dialog>
         )}

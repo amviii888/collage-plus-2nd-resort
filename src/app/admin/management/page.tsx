@@ -35,7 +35,6 @@ import { PercentageCalculator } from '@/components/admin/education/PercentageCal
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateRange } from 'react-day-picker';
-import { BiometricManager } from '@/components/admin/education/BiometricManager';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { TeacherInfoModal } from '@/components/admin/education/TeacherInfoModal';
 
@@ -628,14 +627,6 @@ export default function ManagementPage() {
                     <StatCard title={t("Total Students")} value={isLoading ? '...' : `${allStudents?.length || 0}`} isLoading={isLoading} icon={<Users className="h-4 w-4 text-muted-foreground" />} description={t('All time')} />
                 </div>
                 <div className="space-y-6">
-                    <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
-                        <CardHeader>
-                            <CardTitle>Aide Security</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <BiometricManager aide={sessionUser as unknown as Aide} />
-                        </CardContent>
-                    </Card>
                     <Card className="dark:bg-[#0F172A] dark:border-[#1E293B]">
                         <CardHeader><CardTitle>{t('Data Management')}</CardTitle></CardHeader>
                         <CardContent className="flex flex-col gap-4">

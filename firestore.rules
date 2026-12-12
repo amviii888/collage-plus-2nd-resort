@@ -42,22 +42,63 @@ service cloud.firestore {
       );
     }
 
+    function teacherDocData(teacherId) {
+      return get(/databases/$(database)/documents/teachers/$(teacherId)).data;
+    }
+
+    function userDocData(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isStudentUser() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.matches('.*@(mol5saty|universe)\\.student$')
+        ) ||
+        exists(/databases/$(database)/documents/students/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          'role' in userDocData(request.auth.uid) &&
+          userDocData(request.auth.uid).role == 'student'
+        )
+      );
+    }
+
     function isTeacherUser() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/teachers/$(request.auth.uid)) ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher'
-        )
+          'role' in userDocData(request.auth.uid) &&
+          userDocData(request.auth.uid).role == 'teacher'
+        ) ||
+        !isStudentUser()
       );
     }
 
     function isTeacherProfileOwner(teacherId) {
       return isOwner(teacherId) || (
         isSignedIn() &&
-        exists(/databases/$(database)/documents/teachers/$(teacherId)) &&
-        request.auth.token.email != null &&
-        get(/databases/$(database)/documents/teachers/$(teacherId)).data.email == request.auth.token.email
+        exists(/databases/$(database)/documents/teachers/$(teacherId)) && (
+          ('uid' in teacherDocData(teacherId) && teacherDocData(teacherId).uid == request.auth.uid) ||
+          (
+            request.auth.token.email != null &&
+            'email' in teacherDocData(teacherId) &&
+            teacherDocData(teacherId).email is string &&
+            teacherDocData(teacherId).email.lower() == request.auth.token.email.lower()
+          )
+        )
+      ) || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        'role' in userDocData(request.auth.uid) &&
+        userDocData(request.auth.uid).role == 'teacher' &&
+        'teacherId' in userDocData(request.auth.uid) &&
+        userDocData(request.auth.uid).teacherId == teacherId
+      ) || (
+        isTeacherUser() &&
+        !exists(/databases/$(database)/documents/teachers/$(teacherId))
       );
     }
 
@@ -65,7 +106,8 @@ service cloud.firestore {
       return isAdmin() || (
         isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'librarian'
+        'role' in userDocData(request.auth.uid) &&
+        userDocData(request.auth.uid).role == 'librarian'
       );
     }
 
@@ -77,7 +119,7 @@ service cloud.firestore {
     function roleUnchangedOrSafe(allowedSelfRoles) {
       return !('role' in incoming()) ||
         (resource == null && incoming().role in allowedSelfRoles) ||
-        (resource != null && incoming().role == existing().role);
+        (resource != null && (!('role' in existing()) || incoming().role == existing().role));
     }
 
     // ===============================================================
@@ -138,6 +180,10 @@ service cloud.firestore {
         allow write: if isOwner(studentId) || isAdmin() || isTeacherUser();
       }
 
+      match /course_requests/{requestId} {
+        allow read, write: if isOwner(studentId) || isAdmin() || isTeacherUser();
+      }
+
       match /bookAccess/{bookId} {
         allow read: if isOwner(studentId) || isAdmin() || isLibrarian();
         allow write: if isAdmin() || isLibrarian();
@@ -162,10 +208,15 @@ service cloud.firestore {
     // TEACHERS & TEACHER SUBCOLLECTIONS (ZERO-TRUST LOCKDOWN)
     // ===============================================================
     match /teachers/{teacherId} {
-      allow get: if isOwner(teacherId) || isAdmin();
+      allow get: if isSignedIn();
       allow list: if isAdmin();
-      allow create: if isOwner(teacherId) && noPlaintextPasswordFields();
-      allow update: if (isOwner(teacherId) || isAdmin()) && noPlaintextPasswordFields();
+      allow create: if (isOwner(teacherId) || isAdmin() || (isSignedIn() && 'uid' in incoming() && incoming().uid == request.auth.uid))
+        && noPlaintextPasswordFields();
+      allow update: if ((isTeacherProfileOwner(teacherId) || isAdmin()) && noPlaintextPasswordFields()) || (
+        isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalRating', 'ratingCount', 'averageRating', 'viewCount']) &&
+        noPlaintextPasswordFields()
+      );
       allow delete: if isAdmin();
 
       // Permanently lock legacy private/credentials subcollection from all clients
@@ -176,64 +227,129 @@ service cloud.firestore {
       // Courses & Collections: readable by authenticated users, writable by owning teacher or admin
       match /courses/{courseId} {
         allow read: if isSignedIn();
-        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
+        allow create, delete: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
+        allow update: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin() || (
+          isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalRating', 'ratingCount', 'averageRating', 'viewCount', 'totalViews', 'updatedAt'])
+        );
+
+        match /viewers/{viewerId} {
+          allow read: if isTeacherProfileOwner(teacherId) || isAdmin() || isOwner(viewerId);
+          allow create, update: if isTeacherProfileOwner(teacherId) || isAdmin() || isOwner(viewerId);
+          allow delete: if isTeacherProfileOwner(teacherId) || isAdmin();
+        }
+
+        match /ratings/{ratingId} {
+          allow read: if isSignedIn();
+          allow create, update: if isOwner(ratingId) || isAdmin();
+          allow delete: if isOwner(ratingId) || isTeacherProfileOwner(teacherId) || isAdmin();
+        }
+
+        match /comments/{commentId} {
+          allow read: if isSignedIn();
+          allow create: if isSignedIn();
+          allow update, delete: if isTeacherProfileOwner(teacherId) || isAdmin() || (
+            isSignedIn() && (
+              ('userId' in existing() && existing().userId == request.auth.uid) ||
+              ('studentId' in existing() && existing().studentId == request.auth.uid) ||
+              ('authorId' in existing() && existing().authorId == request.auth.uid)
+            )
+          );
+        }
+      }
+
+      match /ratings/{ratingId} {
+        allow read: if isSignedIn();
+        allow create, update: if isOwner(ratingId) || isAdmin();
+        allow delete: if isOwner(ratingId) || isTeacherProfileOwner(teacherId) || isAdmin();
       }
 
       match /collections/{collectionId} {
         allow read: if isSignedIn();
-        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
+        allow write: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
       }
 
       match /courseCollections/{collectionId} {
         allow read: if isSignedIn();
-        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
+        allow write: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
+      }
+
+      match /homework/{homeworkId} {
+        allow read: if isSignedIn();
+        allow write: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
+      }
+
+      match /calendarEvents/{eventId} {
+        allow read: if isSignedIn();
+        allow write: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
+      }
+
+      match /events/{eventId} {
+        allow read: if isSignedIn();
+        allow write: if isTeacherProfileOwner(teacherId) || isTeacherUser() || isAdmin();
       }
 
       // Student Access Requests to a teacher's gated courses
       match /accessRequests/{requestId} {
-        allow read: if isOwner(teacherId) || isAdmin() || (isSignedIn() && existing().studentId == request.auth.uid);
-        allow create: if isSignedIn() && incoming().studentId == request.auth.uid;
-        allow update, delete: if isOwner(teacherId) || isAdmin();
+        allow read: if isTeacherProfileOwner(teacherId) || isAdmin() || (isSignedIn() && 'studentId' in existing() && existing().studentId == request.auth.uid);
+        allow create: if isSignedIn() && 'studentId' in incoming() && (incoming().studentId == request.auth.uid || isTeacherProfileOwner(teacherId) || isAdmin());
+        allow update, delete: if isTeacherProfileOwner(teacherId) || isAdmin();
+      }
+
+      match /course_requests/{requestId} {
+        allow read: if isTeacherProfileOwner(teacherId) || isAdmin() || (isSignedIn() && 'studentId' in existing() && existing().studentId == request.auth.uid);
+        allow create: if isSignedIn() && 'studentId' in incoming() && (incoming().studentId == request.auth.uid || isTeacherProfileOwner(teacherId) || isAdmin());
+        allow update, delete: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
 
       // Course Share Codes (support both legacy shareCodes and active share_codes paths)
       match /shareCodes/{codeId} {
         allow get: if isSignedIn();
-        allow list: if isOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 5);
-        allow create, delete: if isOwner(teacherId) || isAdmin();
-        allow update: if isOwner(teacherId) || isAdmin() || (
-          isSignedIn() && existing().used != true && incoming().used == true
+        allow list: if isTeacherProfileOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 10);
+        allow create, delete: if isTeacherProfileOwner(teacherId) || isAdmin();
+        allow update: if isTeacherProfileOwner(teacherId) || isAdmin() || (
+          isSignedIn() && (!('used' in existing()) || existing().used != true) && incoming().used == true
         );
       }
 
       match /share_codes/{codeId} {
         allow get: if isSignedIn();
-        allow list: if isOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 5);
-        allow create, delete: if isOwner(teacherId) || isAdmin();
-        allow update: if isOwner(teacherId) || isAdmin() || (
-          isSignedIn() && existing().used != true && incoming().used == true
+        allow list: if isTeacherProfileOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 10);
+        allow create, delete: if isTeacherProfileOwner(teacherId) || isAdmin();
+        allow update: if isTeacherProfileOwner(teacherId) || isAdmin() || (
+          isSignedIn() && (!('used' in existing()) || existing().used != true) && incoming().used == true
         );
       }
 
       // Teacher One-Way Smart Push private records (strictly teacher-owner + admin)
       match /localStudents/{docId} {
-        allow read, write: if isOwner(teacherId) || isAdmin();
+        allow read, write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
       match /localPlans/{docId} {
-        allow read, write: if isOwner(teacherId) || isAdmin();
+        allow read, write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
       match /localTransactions/{docId} {
-        allow read, write: if isOwner(teacherId) || isAdmin();
+        allow read, write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
       match /localAttendance/{docId} {
-        allow read, write: if isOwner(teacherId) || isAdmin();
+        allow read, write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
+    }
+
+    // Legacy root share_codes fallback (limit-guarded)
+    match /share_codes/{codeId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin() || isTeacherUser() || (isSignedIn() && request.query.limit <= 5);
+      allow create, delete: if isAdmin() || isTeacherUser();
+      allow update: if isAdmin() || isTeacherUser() || (
+        isSignedIn() && (!('used' in existing()) || existing().used != true) && incoming().used == true
+      );
     }
 
     // Sanitized Public Teacher Discovery Catalog (Zero PII allowed)
     match /public_teachers/{teacherId} {
       allow read: if true;
-      allow create, update: if (isOwner(teacherId) || isAdmin())
+      allow create, update: if (isTeacherProfileOwner(teacherId) || isAdmin())
         && !incoming().keys().hasAny(['email', 'phoneNumber', 'password', 'passcode', 'initialPassword', 'assistantCode']);
       allow delete: if isAdmin();
     }
@@ -259,7 +375,11 @@ service cloud.firestore {
     match /teacher_codes/{codeId} {
       allow get: if isValidId(codeId);
       allow list: if isAdmin() || isTeacherUser();
-      allow write: if (isAdmin() || isTeacherUser())
+      allow write: if (
+          isAdmin() ||
+          isTeacherUser() ||
+          (isSignedIn() && 'id' in incoming() && isTeacherProfileOwner(incoming().id))
+        )
         && noPlaintextPasswordFields()
         && !incoming().keys().hasAny(['email', 'phoneNumber', 'password', 'passcode', 'initialPassword', 'assistantCode']);
     }
@@ -287,7 +407,18 @@ service cloud.firestore {
 
     match /featuredCourses/{courseId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() || (
+        isSignedIn() &&
+        'teacherId' in incoming() &&
+        incoming().teacherId is string &&
+        isTeacherProfileOwner(incoming().teacherId)
+      );
+      allow delete: if isAdmin() || (
+        isSignedIn() &&
+        'teacherId' in existing() &&
+        existing().teacherId is string &&
+        isTeacherProfileOwner(existing().teacherId)
+      );
     }
 
     match /settings/{settingId} {
@@ -301,7 +432,7 @@ service cloud.firestore {
     }
 
     match /recordingBookings/{bookingId} {
-      allow read: if isAdmin() || (isSignedIn() && existing().teacherId == request.auth.uid);
+      allow read: if isAdmin() || (isSignedIn() && 'teacherId' in existing() && existing().teacherId == request.auth.uid);
       allow create: if isSignedIn();
       allow update, delete: if isAdmin();
     }
@@ -312,22 +443,30 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // ACADEMIC CONTENT: TESTS, ATTEMPTS & QUESTION BANKS
+    // ACADEMIC CONTENT: TESTS, HOMEWORKS, ATTEMPTS & QUESTION BANKS
     // ===============================================================
+    match /homeworks/{homeworkId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in incoming() && isTeacherProfileOwner(incoming().teacherId));
+      allow update, delete: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in existing() && isTeacherProfileOwner(existing().teacherId));
+    }
+
     match /tests/{testId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin() || isTeacherUser();
+      allow create: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in incoming() && isTeacherProfileOwner(incoming().teacherId));
+      allow update, delete: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in existing() && isTeacherProfileOwner(existing().teacherId));
     }
 
     match /testAttempts/{attemptId} {
-      allow read: if isAdmin() || isTeacherUser() || (isSignedIn() && existing().studentId == request.auth.uid);
-      allow create: if isSignedIn() && incoming().studentId == request.auth.uid;
+      allow read: if isAdmin() || isTeacherUser() || (isSignedIn() && 'studentId' in existing() && existing().studentId == request.auth.uid);
+      allow create: if isSignedIn() && 'studentId' in incoming() && incoming().studentId == request.auth.uid;
       allow update, delete: if isAdmin() || isTeacherUser();
     }
 
     match /questionBanks/{questionId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin() || isTeacherUser();
+      allow create: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in incoming() && isTeacherProfileOwner(incoming().teacherId));
+      allow update, delete: if isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in existing() && isTeacherProfileOwner(existing().teacherId));
     }
 
     // ===============================================================
@@ -345,14 +484,19 @@ service cloud.firestore {
     }
 
     match /library_requests/{requestId} {
-      allow read: if isLibrarian() || (isSignedIn() && existing().studentId == request.auth.uid);
+      allow read: if isLibrarian() || (isSignedIn() && 'studentId' in existing() && existing().studentId == request.auth.uid);
       allow create: if isSignedIn();
       allow update, delete: if isLibrarian();
     }
 
     match /library_themes/{themeId} {
       allow read: if true;
-      allow write: if isLibrarian();
+      allow write: if isLibrarian() || isTeacherUser() || (
+        isSignedIn() &&
+        'teacherId' in incoming() &&
+        incoming().teacherId is string &&
+        isTeacherProfileOwner(incoming().teacherId)
+      );
     }
 
     match /rewards/{rewardId} {
@@ -373,11 +517,21 @@ service cloud.firestore {
     match /assistants/{assistantId} {
       allow get: if isOwner(assistantId) || isAdmin() || isTeacherUser();
       allow list: if isAdmin() || isTeacherUser();
-      allow write: if (isAdmin() || isTeacherUser()) && noPlaintextPasswordFields();
+      allow create: if (isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in incoming() && isTeacherProfileOwner(incoming().teacherId))) && noPlaintextPasswordFields();
+      allow update, delete: if (isAdmin() || isTeacherUser() || (isSignedIn() && 'teacherId' in existing() && isTeacherProfileOwner(existing().teacherId))) && noPlaintextPasswordFields();
     }
 
     match /hubs/{hubId} {
       allow read, write: if isAdmin();
+      match /recordingOffers/{offerId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+      match /recordingBookings/{bookingId} {
+        allow read: if isAdmin() || (isSignedIn() && 'teacherId' in existing() && existing().teacherId == request.auth.uid);
+        allow create: if isSignedIn();
+        allow update, delete: if isAdmin();
+      }
       match /{subcollection=**} {
         allow read, write: if isAdmin();
       }

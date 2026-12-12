@@ -1,7 +1,7 @@
 'use client';
 
 import { useForm, FormProvider, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { safeZodResolver } from '@/lib/zod-compat';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -69,7 +69,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
   });
 
   const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileFormSchema),
+    resolver: safeZodResolver(profileFormSchema),
     defaultValues: {
       name: teacher.name || '',
       phoneNumber: teacher.phoneNumber || '',
@@ -315,6 +315,8 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
       subjects: finalSubjects,
       gradesTaught: finalGrades,
       id: currentTeacherId,
+      uid: user?.uid || currentTeacherId,
+      ...(accountEmail ? { email: accountEmail } : {}),
       profilePictureUrl: finalPfp,
       avatarUrl: finalPfp,
       heroImageUrl: finalHero,
@@ -328,7 +330,6 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         await setDoc(doc(firestore, 'public_teachers', currentTeacherId), {
           id: currentTeacherId,
           name: payload.name,
-          phoneNumber: payload.phoneNumber,
           facultyAr: finalFaculty,
           bio: payload.bio,
           subjects: finalSubjects,
@@ -339,15 +340,20 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
           updatedAt: nowIso,
         }, { merge: true });
 
-        await setDoc(doc(firestore, 'users', currentTeacherId), {
+        const targetUserUid = user?.uid || currentTeacherId;
+        await setDoc(doc(firestore, 'users', targetUserUid), {
           name: payload.name,
           phoneNumber: payload.phoneNumber,
           profilePictureUrl: finalPfp,
+          role: 'teacher',
+          teacherId: currentTeacherId,
           updatedAt: nowIso,
         }, { merge: true });
 
         if (activeDoctorCode) {
           await setDoc(doc(firestore, 'teacher_codes', activeDoctorCode), {
+            id: currentTeacherId,
+            code: activeDoctorCode,
             name: payload.name,
             subjectAr: finalSubjects[0] || 'المقررات الجامعية',
             titleAr: `أستاذ ${finalSubjects[0] || 'المقررات الجامعية'}`,

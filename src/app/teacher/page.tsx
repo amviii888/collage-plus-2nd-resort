@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { CourseCard } from '@/components/CourseCard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Briefcase, BookOpen, Calendar, Shield, Info, Edit, Settings, Star, Eye, ArrowLeft, Library, FileText, Clock, HelpCircle, Copy, Check, Share2, Award, Sparkles, GraduationCap, Palette, Key } from 'lucide-react';
+import { Briefcase, BookOpen, Calendar, Shield, Info, Edit, Settings, Eye, ArrowLeft, Library, FileText, Clock, Copy, Check, Share2, Award, Sparkles, GraduationCap, Palette, Key } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -33,7 +33,6 @@ import { CalendarView } from '@/components/CalendarView';
 import { ManageCalendar } from '@/components/ManageCalendar';
 import TeacherCoursesList from '@/components/teacher/TeacherCoursesList';
 import TeacherCollectionsList from '@/components/teacher/TeacherCollectionsList';
-import { StudentQuestionsBankView } from '@/components/teacher/StudentQuestionsBankView';
 
 
 
@@ -61,126 +60,6 @@ function useTeacherId() {
     }, [params, user]);
 
     return id;
-}
-
-function StarRating({ currentRating, maxRating = 5, onRate, disabled }: { currentRating: number, maxRating?: number, onRate: (rating: number) => void, disabled: boolean }) {
-  const [hoverRating, setHoverRating] = useState(0);
-
-  return (
-    <div className="flex items-center gap-1">
-      {[...Array(maxRating)].map((_, index) => {
-        const ratingValue = index + 1;
-        return (
-          <button
-            key={ratingValue}
-            onClick={() => onRate(ratingValue)}
-            onMouseEnter={() => !disabled && setHoverRating(ratingValue)}
-            onMouseLeave={() => !disabled && setHoverRating(0)}
-            className={cn("transition-colors disabled:cursor-not-allowed", disabled ? "text-muted-foreground/50" : "text-muted-foreground/50 hover:text-amber-400")}
-            disabled={disabled}
-          >
-            <Star
-              className={cn("h-7 w-7 transition-all", ratingValue <= (hoverRating || currentRating) ? 'fill-amber-400 text-amber-400' : 'fill-muted-foreground/20 text-muted-foreground/20')}
-            />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function TeacherRatingSection({ teacherId }: { teacherId: string }) {
-    const { user } = useUser();
-    const firestore = useFirestore();
-    const auth = useAuth();
-    const { toast } = useToast();
-    const { t } = useTranslation();
-
-    const ratingRef = useMemoFirebase(() => {
-        if (!firestore || !user?.uid) return null;
-        return doc(firestore, `teachers/${teacherId}/ratings`, user.uid);
-    }, [firestore, teacherId, user?.uid]);
-
-    const { data: userRating, isLoading: isRatingLoading } = useDoc<TeacherRating>(ratingRef);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    const handleRate = async (rating: number) => {
-        if (!firestore || !auth) {
-            toast({ title: "System not ready.", variant: "destructive" });
-            return;
-        }
-        setIsSubmitting(true);
-        
-        try {
-            const currentUser = user;
-            if (!currentUser || currentUser.isAnonymous) {
-                toast({
-                    title: "تسجيل الدخول مطلوب",
-                    description: "يرجى تسجيل الدخول بحسابك أولاً لتقييم الأستاذ.",
-                    variant: "destructive",
-                });
-                setIsSubmitting(false);
-                return;
-            }
-
-            const teacherRef = doc(firestore, 'teachers', teacherId);
-
-            await runTransaction(firestore, async (transaction) => {
-                const teacherDoc = await transaction.get(teacherRef);
-                if (!teacherDoc.exists()) {
-                    throw new Error("Teacher not found");
-                }
-
-                const currentTeacherData = teacherDoc.data() as Teacher;
-                const studentRatingRef = doc(firestore, `teachers/${teacherId}/ratings`, currentUser!.uid);
-                const studentRatingDoc = await transaction.get(studentRatingRef);
-
-                let newTotalRating = currentTeacherData.totalRating || 0;
-                let newRatingCount = currentTeacherData.ratingCount || 0;
-
-                if (studentRatingDoc.exists()) {
-                    // Student is updating their rating
-                    const oldRating = studentRatingDoc.data().rating;
-                    newTotalRating = newTotalRating - oldRating + rating;
-                    transaction.update(studentRatingRef, { rating, createdAt: serverTimestamp() });
-                } else {
-                    // Student is rating for the first time
-                    newTotalRating = newTotalRating + rating;
-                    newRatingCount = newRatingCount + 1;
-                    transaction.set(studentRatingRef, { rating, createdAt: serverTimestamp() });
-                }
-                
-                const newAverageRating = newTotalRating / newRatingCount;
-
-                transaction.update(teacherRef, {
-                    totalRating: newTotalRating,
-                    ratingCount: newRatingCount,
-                    averageRating: newAverageRating
-                });
-            });
-             toast({ title: "Thank you for your feedback!", description: `You rated this teacher ${rating} star(s).` });
-        } catch (e: any) {
-            console.error("Rating submission failed: ", e);
-            toast({ title: "Rating Failed", description: e.message, variant: "destructive" });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-    
-    return (
-        <div className="flex flex-col items-center gap-2">
-            <h3 className="text-sm font-medium text-muted-foreground">{t('Rate this teacher')}</h3>
-            {isRatingLoading ? (
-                <Skeleton className="h-7 w-40 bg-zinc-800" />
-            ) : (
-                <StarRating 
-                    currentRating={userRating?.rating || 0}
-                    onRate={handleRate}
-                    disabled={isSubmitting}
-                />
-            )}
-        </div>
-    )
 }
 
 function ApprovalWall({ isExpired, isOwner }: { isExpired: boolean, isOwner: boolean }) {
@@ -623,18 +502,6 @@ export default function TeacherProfilePage() {
                             )}
                         </div>
                     </div>
-
-                    {/* Quick Metrics */}
-                    <div className="flex items-center bg-slate-50 dark:bg-slate-900/60 p-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
-                        <div className="text-center px-2">
-                            <span className="text-base font-black text-blue-600 dark:text-blue-400 block">
-                                {teacher.averageRating?.toFixed(1) || '4.9'}
-                            </span>
-                            <span className="text-[9px] font-bold text-slate-500 font-mono">
-                                التقييم ({teacher.ratingCount || 1})
-                            </span>
-                        </div>
-                    </div>
                 </div>
 
                 {/* Profile Tabs Navigation (Full Screen Style, Homework tab removed!) */}
@@ -660,14 +527,6 @@ export default function TeacherProfilePage() {
                                     </TabsTrigger>
 
                                     <TabsTrigger 
-                                        value="questions-bank" 
-                                        className="rounded-xl px-4 py-2.5 text-xs font-bold data-[state=active]:bg-[#2563eb] data-[state=active]:text-white data-[state=active]:shadow-md transition-all gap-2"
-                                    >
-                                        <HelpCircle className="w-4 h-4"/> 
-                                        <span>بنك الأسئلة</span>
-                                    </TabsTrigger>
-
-                                    <TabsTrigger 
                                         value="tests" 
                                         className="rounded-xl px-4 py-2.5 text-xs font-bold data-[state=active]:bg-[#2563eb] data-[state=active]:text-white data-[state=active]:shadow-md transition-all gap-2"
                                     >
@@ -688,7 +547,7 @@ export default function TeacherProfilePage() {
                                         className="rounded-xl px-4 py-2.5 text-xs font-bold data-[state=active]:bg-[#2563eb] data-[state=active]:text-white data-[state=active]:shadow-md transition-all gap-2"
                                     >
                                         <Info className="w-4 h-4"/> 
-                                        <span>نبذة الأستاذ والتقييم</span>
+                                        <span>نبذة الأستاذ</span>
                                     </TabsTrigger>
                                 </TabsList>
                                 <ScrollBar orientation="horizontal" />
@@ -706,13 +565,6 @@ export default function TeacherProfilePage() {
                         <TabsContent value="collections" className="mt-0 focus-visible:outline-none">
                             <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
                                 <TeacherCollectionsList teacherId={teacher.id} />
-                            </div>
-                        </TabsContent>
-                        
-                        {/* 3. Questions Bank Content */}
-                        <TabsContent value="questions-bank" className="mt-0 focus-visible:outline-none">
-                            <div className="p-2.5 sm:p-4 lg:p-6 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs">
-                                <StudentQuestionsBankView teacherId={teacher.id} />
                             </div>
                         </TabsContent>
                         
@@ -765,10 +617,6 @@ export default function TeacherProfilePage() {
                                             </div>
                                         ))}
                                     </div>
-                                </div>
-                                
-                                <div className="border-t border-slate-100 dark:border-slate-800/80 pt-6 text-center">
-                                    {teacherId && <TeacherRatingSection teacherId={teacherId} />}
                                 </div>
                             </div>
                         </TabsContent>

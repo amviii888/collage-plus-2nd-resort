@@ -439,16 +439,26 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
   const teacherRef = useMemoFirebase(() => firestore ? doc(firestore, 'teachers', teacherId) : null, [firestore, teacherId]);
   const { data: cloudTeacher, isLoading: teacherLoading } = useDoc<Teacher>(teacherRef);
   
-  // Auto-provision teacher record if missing in cloud
+  // Auto-provision teacher record & role index in cloud so teacher mutations never fail permissions
   useEffect(() => {
-    if (!teacherLoading && !cloudTeacher && firestore && teacherId && teacherId !== 'guest_teacher' && activeUser?.uid === teacherId) {
+    if (!teacherLoading && firestore && teacherId && teacherId !== 'guest_teacher' && activeUser && !activeUser.isAnonymous && activeUser.uid === teacherId) {
       import('firebase/firestore').then(({ doc, setDoc, serverTimestamp }) => {
-        const tRef = doc(firestore, 'teachers', teacherId);
-        setDoc(tRef, {
-          id: teacherId,
-          name: activeUser.displayName || activeUser.email?.split('@')[0] || 'المحاضر',
+        if (!cloudTeacher || !(cloudTeacher as any).uid) {
+          const tRef = doc(firestore, 'teachers', teacherId);
+          setDoc(tRef, {
+            id: teacherId,
+            uid: teacherId,
+            ...(!cloudTeacher?.name ? { name: activeUser.displayName || activeUser.email?.split('@')[0] || 'المحاضر' } : {}),
+            ...(!cloudTeacher?.email ? { email: activeUser.email || '' } : {}),
+            ...(!cloudTeacher ? { createdAt: serverTimestamp() } : {}),
+            updatedAt: serverTimestamp(),
+          }, { merge: true }).catch(() => {});
+        }
+        setDoc(doc(firestore, 'users', teacherId), {
+          uid: teacherId,
           email: activeUser.email || '',
-          createdAt: serverTimestamp(),
+          role: 'teacher',
+          teacherId,
           updatedAt: serverTimestamp(),
         }, { merge: true }).catch(() => {});
       });
@@ -717,7 +727,6 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
     { href: '/teacher/courses', icon: BookOpen, title: 'المقررات والمحاضرات', desc: 'إدارة المحاضرات والفيديوهات وملفات الـ PDF', badge: 'نشط', color: 'from-blue-600 to-blue-700', iconColor: 'text-[#3B82F6]' },
     { href: '/teacher/courses/analytics', icon: BarChart3, title: 'إحصائيات المحاضرات', desc: 'متابعة نسب المشاهدة وإكمال الدروس والتقييمات', badge: 'مباشر', color: 'from-amber-600 to-amber-500', iconColor: 'text-[#F59E0B]' },
     { href: '/teacher/collections', icon: Library, title: 'مجموعات المقررات', desc: 'تجميع المقررات في حزم ومسارات دراسية متكاملة', badge: 'الحزم', color: 'from-blue-600 to-indigo-600', iconColor: 'text-[#3B82F6]' },
-    { href: '/teacher/questions-bank', icon: CircleHelp, title: 'بنك الأسئلة والملفات', desc: 'رفع وإدارة بنوك الأسئلة بحسب الفرق الدراسية', badge: 'بنك الأسئلة', color: 'from-amber-600 to-orange-600', iconColor: 'text-[#F59E0B]' },
     { href: '/teacher/tests', icon: FileText, title: 'الاختبارات والامتحانات', desc: 'إنشاء ومتابعة الامتحانات وتصحيح نتائج الطلاب', badge: 'الامتحانات', color: 'from-blue-600 to-sky-600', iconColor: 'text-[#3B82F6]' },
     { href: '/teacher/calendar', icon: Calendar, title: 'الجدول والمواعيد', desc: 'تنظيم المواعيد والمحاضرات الأسبوعية وقاعات الحضور', badge: 'الجدول', color: 'from-amber-600 to-yellow-600', iconColor: 'text-[#F59E0B]' },
     { href: '/teacher/codes', icon: KeySquare, title: 'أكواد وبطاقات الوصول', desc: 'توليد ومشاركة أكواد المحاضرات والاشتراكات', badge: 'الأكواد', color: 'from-blue-600 to-cyan-600', iconColor: 'text-[#3B82F6]' },
@@ -814,7 +823,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
               </h1>
 
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl">
-                {teacher.bio || (teacher.subjects && teacher.subjects.length > 0 ? teacher.subjects.join(' • ') : 'بوابة إدارة المحاضرات وبنوك الأسئلة والطلاب')}
+                {teacher.bio || (teacher.subjects && teacher.subjects.length > 0 ? teacher.subjects.join(' • ') : 'بوابة إدارة المحاضرات والاختبارات والطلاب')}
               </p>
 
               {teacher.subjects && teacher.subjects.length > 0 && (
@@ -856,7 +865,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       </div>
 
       {/* 2. Dynamic Real KPIs & Performance Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Views */}
         <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
@@ -912,21 +921,6 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
           </div>
           <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">مجموعات دراسية نشطة</p>
         </div>
-
-        {/* Metric 5: Rating */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1 col-span-2 sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
-            <span className="font-bold text-[11px]">التقييم الأكاديمي</span>
-            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/15 flex items-center justify-center text-[#F59E0B]">
-              <Star className="w-3.5 h-3.5 fill-[#F59E0B]" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight flex items-center gap-1.5 tabular-nums">
-            <span>{stats.avgRating}</span>
-            <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
-          </div>
-          <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">تقييم الطلاب للمحاضر</p>
-        </div>
       </div>
 
       {/* 3. Primary Academic & Course Features */}
@@ -939,7 +933,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
             </h2>
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:inline-block">
-            إدارة المحاضرات، بنوك الأسئلة، الاختبارات والتقييمات
+            إدارة المحاضرات، المجموعات، الاختبارات والجدول الدراسي
           </span>
         </div>
 

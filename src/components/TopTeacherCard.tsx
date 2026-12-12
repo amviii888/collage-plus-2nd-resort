@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { Teacher } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Star, Award } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface TopTeacherCardProps {
@@ -77,11 +77,6 @@ export function TopTeacherCard({ teacher, rank }: TopTeacherCardProps) {
             <div className="w-full text-center">
                 <h3 className="font-bold text-sm line-clamp-1">{teacher.name}</h3>
                 <p className="text-xs text-muted-foreground line-clamp-1">{teacher.subjects?.join(', ')}</p>
-                 <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                    <span className="font-bold text-xs">{teacher.averageRating?.toFixed(1) || 'New'}</span>
-                    <span className="text-[10px] text-muted-foreground">({teacher.ratingCount || 0})</span>
-                </div>
             </div>
           </CardContent>
         </Card>

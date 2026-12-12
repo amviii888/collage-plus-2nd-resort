@@ -21,8 +21,13 @@ function sanitizeRelativePath(rawPath: string): string | null {
   return normalized;
 }
 
-function buildProxyUrl(videoId: string, resolvedPath: string): string {
-  return `/api/stream/hls?videoId=${encodeURIComponent(videoId)}&path=${encodeURIComponent(resolvedPath)}`;
+const SAFE_CDN_HOST_REGEX = /^[a-z0-9][a-z0-9-]*\.b-cdn\.net$/i;
+
+function buildProxyUrl(videoId: string, resolvedPath: string, cdnHost?: string): string {
+  const cdnParam = cdnHost && SAFE_CDN_HOST_REGEX.test(cdnHost)
+    ? `&cdn=${encodeURIComponent(cdnHost)}`
+    : '';
+  return `/api/stream/hls?videoId=${encodeURIComponent(videoId)}&path=${encodeURIComponent(resolvedPath)}${cdnParam}`;
 }
 
 function resolvePlaylistUri(rawUri: string, currentDir: string, videoId: string, cdnHostname: string): string {
@@ -33,7 +38,8 @@ function resolvePlaylistUri(rawUri: string, currentDir: string, videoId: string,
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
-      if (parsed.hostname.toLowerCase() !== cdnHostname.toLowerCase()) {
+      const parsedHost = parsed.hostname.toLowerCase();
+      if (parsedHost !== cdnHostname.toLowerCase() && !SAFE_CDN_HOST_REGEX.test(parsedHost)) {
         return rawUri;
       }
       const prefix = `/${videoId}/`;
@@ -57,7 +63,7 @@ function resolvePlaylistUri(rawUri: string, currentDir: string, videoId: string,
 
   const safePath = sanitizeRelativePath(candidate);
   if (!safePath) return rawUri;
-  return buildProxyUrl(videoId, safePath);
+  return buildProxyUrl(videoId, safePath, cdnHostname);
 }
 
 function rewriteHlsManifest(manifest: string, currentPath: string, videoId: string, cdnHostname: string): string {
@@ -104,8 +110,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid media path.' }, { status: 400 });
     }
 
+    const requestedCdn = (req.nextUrl.searchParams.get('cdn') || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
     const { cdnHostname } = getBunnyServerConfig();
-    const safeCdn = (cdnHostname || 'vz-7dc30faa-b42.b-cdn.net').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+    const defaultCdn = (cdnHostname || 'vz-7dc30faa-b42.b-cdn.net').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+    const safeCdn = SAFE_CDN_HOST_REGEX.test(requestedCdn) ? requestedCdn : defaultCdn;
     const upstreamUrl = `https://${safeCdn}/${videoId}/${safePath}`;
 
     const upstreamHeaders: Record<string, string> = {
