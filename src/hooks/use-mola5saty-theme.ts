@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { applyThemeMode, getStoredThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 
 export type ThemeColor = 'blue' | 'green';
 export type ThemeMode = 'light' | 'dark';
@@ -73,30 +74,26 @@ export const getMol5satyStyles = (theme: ThemeColor, mode: ThemeMode): React.CSS
 
 export function useMol5satyTheme() {
   const [theme, setThemeState] = useState<ThemeColor>('blue');
-  const [mode, setModeState] = useState<ThemeMode>('light');
+  const [mode, setModeState] = useState<ThemeMode>('dark');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const readStored = () => {
-      const storedTheme = (localStorage.getItem('mol5saty_theme') as ThemeColor) || 'blue';
-      const storedMode = (localStorage.getItem('mol5saty_mode') as ThemeMode) || 'light';
-      setThemeState(storedTheme === 'green' ? 'green' : 'blue');
-      setModeState(storedMode === 'dark' ? 'dark' : 'light');
-
-      if (storedMode === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
+      const storedAccent = (localStorage.getItem('mol5saty_accent_color') as ThemeColor) || 'blue';
+      const storedMode = syncDomThemeFromStorage();
+      setThemeState(storedAccent === 'green' ? 'green' : 'blue');
+      setModeState(storedMode);
     };
 
     readStored();
     window.addEventListener('mol5saty_theme_change', readStored);
+    window.addEventListener('app_theme_changed', readStored);
     window.addEventListener('storage', readStored);
 
     return () => {
       window.removeEventListener('mol5saty_theme_change', readStored);
+      window.removeEventListener('app_theme_changed', readStored);
       window.removeEventListener('storage', readStored);
     };
   }, []);
@@ -104,28 +101,20 @@ export function useMol5satyTheme() {
   const setTheme = useCallback((newTheme: ThemeColor) => {
     setThemeState(newTheme);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('mol5saty_theme', newTheme);
+      localStorage.setItem('mol5saty_accent_color', newTheme);
       window.dispatchEvent(new Event('mol5saty_theme_change'));
     }
   }, []);
 
   const setMode = useCallback((newMode: ThemeMode) => {
     setModeState(newMode);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('mol5saty_mode', newMode);
-      if (newMode === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-      window.dispatchEvent(new Event('mol5saty_theme_change'));
-    }
+    applyThemeMode(newMode, true);
   }, []);
 
   const toggleMode = useCallback(() => {
-    const nextMode = mode === 'light' ? 'dark' : 'light';
+    const nextMode: ThemeMode = getStoredThemeMode() === 'dark' ? 'light' : 'dark';
     setMode(nextMode);
-  }, [mode, setMode]);
+  }, [setMode]);
 
   const styles = getMol5satyStyles(theme, mode);
 

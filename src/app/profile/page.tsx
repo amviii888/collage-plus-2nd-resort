@@ -100,6 +100,7 @@ import { LocalDataProvider, useLocalData } from '@/context/LocalDataContext';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { TeacherDashboardSyncButton } from '@/components/teacher/SyncControl';
 import { AppCache } from '@/lib/cache';
+import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 import { Input } from '@/components/ui/input';
 import { LatestTestResultCard } from './LatestTestResultCard';
 import * as XLSX from 'xlsx';
@@ -194,7 +195,6 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
                 '--warning': '#f59e0b',
                 '--card-bg': cardBg,
                 '--card-border': borderColor,
-                '--border': borderColor,
             } as React.CSSProperties;
         } else {
             // Light Mode: Clean, bright, highly readable mode matching the theme's accent color
@@ -213,7 +213,6 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
                 '--warning': '#d97706',
                 '--card-bg': '#ffffff',
                 '--card-border': '#e2e8f0',
-                '--border': '#e2e8f0',
             } as React.CSSProperties;
         }
     }
@@ -233,7 +232,6 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
                 '--warning': '#f59e0b',
                 '--card-bg': '#072418',
                 '--card-border': '#065f46',
-                '--border': '#065f46',
             } as React.CSSProperties;
         } else {
             return {
@@ -246,7 +244,6 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
                 '--warning': '#d97706',
                 '--card-bg': '#ffffff',
                 '--card-border': '#bbf7d0',
-                '--border': '#dcfce7',
             } as React.CSSProperties;
         }
     }
@@ -254,16 +251,15 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
     // Blue Theme (Default & Primary platform theme)
     if (isDark) {
         return {
-            '--bg': '#070b14',
+            '--bg': '#090D16',
             '--ink': '#f8fafc',
             '--ink-dim': 'rgba(248, 250, 252, 0.7)',
             '--ink-faint': 'rgba(248, 250, 252, 0.12)',
             '--accent': '#3b82f6',
             '--success': '#10b981',
             '--warning': '#f59e0b',
-            '--card-bg': '#0e172a',
-            '--card-border': '#1e3a8a',
-            '--border': '#1e293b',
+            '--card-bg': '#0F172A',
+            '--card-border': '#1E293B',
         } as React.CSSProperties;
     } else {
         return {
@@ -276,7 +272,6 @@ const getThemeStyles = (themeName: string, isDark: boolean, libraryThemes: AppTh
             '--warning': '#d97706',
             '--card-bg': '#ffffff',
             '--card-border': '#cbd5e1',
-            '--border': '#e2e8f0',
         } as React.CSSProperties;
     }
 };
@@ -1351,20 +1346,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
     const setAppThemeMode = (mode: 'dark' | 'light') => {
         const isDark = mode === 'dark';
         setIsDarkMode(isDark);
-        try {
-            localStorage.setItem('mol5saty_theme', mode);
-            localStorage.setItem('app_mode_dark', mode);
-            if (isDark) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            setTimeout(() => {
-                window.dispatchEvent(new Event('app_theme_changed'));
-            }, 10);
-        } catch (e) {
-            console.error(e);
-        }
+        applyThemeMode(mode, true);
         toast({
             title: isArabic 
                 ? (isDark ? 'تم تفعيل الوضع الداكن (الأسود) 🌙' : 'تم تفعيل الوضع النهاري (الأبيض) ☀️')
@@ -1458,9 +1440,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
     useEffect(() => {
         const checkDarkMode = () => {
             if (typeof window !== 'undefined') {
-                const isDark = document.documentElement.classList.contains('dark') ||
-                               localStorage.getItem('mol5saty_theme') === 'dark' ||
-                               localStorage.getItem('app_mode_dark') === 'dark';
+                const isDark = syncDomThemeFromStorage() === 'dark';
                 setIsDarkMode(prev => (prev !== isDark ? isDark : prev));
             }
         };
@@ -1740,10 +1720,10 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
     if (!student) {
         return (
-            <div className="p-6 max-w-md mx-auto my-12 text-center space-y-4 bg-[#0d1629] border border-blue-500/20 rounded-3xl text-white">
-                <AlertCircle className="w-12 h-12 text-blue-400 mx-auto" />
+            <div className="p-6 max-w-md mx-auto my-12 text-center space-y-4 bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] rounded-3xl text-slate-900 dark:text-white shadow-xl">
+                <AlertCircle className="w-12 h-12 text-[#2563EB] dark:text-[#3B82F6] mx-auto" />
                 <h2 className="text-xl font-bold">Student Profile Not Found</h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                     If you just created an account, your details might take a moment to initialize.
                 </p>
                 <div className="flex gap-3 justify-center pt-2">

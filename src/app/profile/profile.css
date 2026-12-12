@@ -910,14 +910,14 @@
    ========================================================================== */
 
 .scholar-theme {
-    --bg: #0b0b0c;
-    --ink: #f2f2f2;
-    --accent: #ff05bc;
-    --card-bg: rgba(255, 255, 255, 0.03);
-    --panel-bg: var(--card-bg, rgba(255, 255, 255, 0.03));
-    --border: var(--ink-faint, rgba(255, 255, 255, 0.12));
-    --success: #00ff9d;
-    --warning: #ffb800;
+    --bg: #090D16;
+    --ink: #f8fafc;
+    --accent: #3b82f6;
+    --card-bg: #0F172A;
+    --panel-bg: var(--card-bg, #0F172A);
+    --card-border: #1E293B;
+    --success: #10b981;
+    --warning: #f59e0b;
 
     background-color: var(--bg);
     color: var(--ink);
@@ -1374,20 +1374,6 @@
     color: var(--ink);
     background: var(--bg);
     min-height: 100vh;
-}
-
-.scholar-theme h1,
-.scholar-theme h2,
-.scholar-theme h3,
-.scholar-theme h4 {
-    color: var(--ink) !important;
-}
-
-.scholar-theme p,
-.scholar-theme span.text-slate-600,
-.scholar-theme span.text-zinc-400,
-.scholar-theme span.text-slate-500 {
-    color: var(--ink-dim);
 }
 
 .scholar-theme button.bg-slate-50,

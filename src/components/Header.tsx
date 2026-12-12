@@ -18,6 +18,7 @@ import { InstallPwaButton } from './InstallPwaButton';
 import { isStudentEmail, getStudentBarcodeFromEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
 import { findProfessorByCode, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from '@/lib/professors-registry';
 import { useTranslation } from 'react-i18next';
+import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 
 function UserProfile() {
     const { i18n } = useTranslation();
@@ -314,42 +315,21 @@ export function Header() {
 
     useEffect(() => {
         const syncTheme = () => {
-            try {
-                const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
-                if (saved !== 'light') {
-                    setIsDarkMode(true);
-                    document.documentElement.classList.add('dark');
-                } else {
-                    setIsDarkMode(false);
-                    document.documentElement.classList.remove('dark');
-                }
-            } catch (e) {
-                console.error(e);
-            }
+            setIsDarkMode(syncDomThemeFromStorage() === 'dark');
         };
         syncTheme();
         window.addEventListener('app_theme_changed', syncTheme);
-        return () => window.removeEventListener('app_theme_changed', syncTheme);
+        window.addEventListener('storage', syncTheme);
+        return () => {
+            window.removeEventListener('app_theme_changed', syncTheme);
+            window.removeEventListener('storage', syncTheme);
+        };
     }, []);
 
     const toggleDarkLight = () => {
         const next = !isDarkMode;
         setIsDarkMode(next);
-        try {
-            localStorage.setItem('mol5saty_theme', next ? 'dark' : 'light');
-            localStorage.setItem('app_mode_dark', next ? 'dark' : 'light');
-            if (next) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            // Defer event dispatch to avoid interrupting active React render cycles
-            setTimeout(() => {
-                window.dispatchEvent(new Event('app_theme_changed'));
-            }, 0);
-        } catch (e) {
-            console.error(e);
-        }
+        applyThemeMode(next ? 'dark' : 'light', true);
     };
 
     return (

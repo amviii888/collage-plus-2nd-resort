@@ -80,7 +80,7 @@ export default function LibrarianPortalPage() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const isDark = mounted ? resolvedTheme === 'dark' : false;
+  const isDark = mounted ? resolvedTheme !== 'light' : true;
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'books' | 'requests' | 'subscribers' | 'settings'>('books');

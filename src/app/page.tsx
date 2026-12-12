@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isStudentEmail } from '@/lib/auth-helpers';
+import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 
 export default function LandingPage() {
   const { user, isUserLoading } = useUser();
@@ -30,7 +31,7 @@ export default function LandingPage() {
   const { i18n } = useTranslation();
   const isArabic = i18n.language === 'ar';
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(true);
   const [isRedirecting, setIsRedirecting] = useState(() => {
     if (typeof window !== 'undefined') {
       return !!(
@@ -88,26 +89,20 @@ export default function LandingPage() {
   }, [user, isUserLoading]);
 
   useEffect(() => {
-    try {
-      const savedTheme = localStorage.getItem('mol5saty_theme');
-      if (savedTheme === 'dark') {
-        setIsDarkMode(true);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    const sync = () => setIsDarkMode(syncDomThemeFromStorage() === 'dark');
+    sync();
+    window.addEventListener('app_theme_changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('app_theme_changed', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const toggleTheme = () => {
-    setIsDarkMode(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('mol5saty_theme', next ? 'dark' : 'light');
-      } catch (e) {
-        console.error(e);
-      }
-      return next;
-    });
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    applyThemeMode(next ? 'dark' : 'light', true);
   };
 
   const toggleLanguage = () => {

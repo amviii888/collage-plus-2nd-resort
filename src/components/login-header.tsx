@@ -7,10 +7,11 @@ import { Button } from "./ui/button";
 import { Globe, Sun, Moon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Logo } from "./icons";
+import { applyThemeMode } from "@/lib/theme-sync";
 
 export function LoginHeader() {
     const { t, i18n } = useTranslation();
-    const { theme, setTheme } = useTheme();
+    const { resolvedTheme, theme, setTheme } = useTheme();
     const isArabic = !(i18n.language || 'ar').toLowerCase().startsWith('en');
 
     const toggleLanguage = () => {
@@ -22,9 +23,16 @@ export function LoginHeader() {
         }
     };
 
+    const handleToggleTheme = () => {
+        const current = resolvedTheme || theme;
+        const next = current === 'dark' ? 'light' : 'dark';
+        setTheme(next);
+        applyThemeMode(next, true);
+    };
+
     return (
         <div className="absolute top-4 right-4 flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="w-8 h-8" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <Button variant="ghost" size="icon" className="w-8 h-8" onClick={handleToggleTheme}>
               <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
               <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
             </Button>

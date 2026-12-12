@@ -330,21 +330,21 @@ export default function LibraryPage() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const isDark = mounted ? resolvedTheme === 'dark' : false;
+  const isDark = mounted ? resolvedTheme !== 'light' : true;
 
   // Lock Screen presentation if library is closed with a code
   if (hasCheckedLockStatus && isLibraryLockActive && !isLibraryUnlocked && !isLibrarianOrAdmin) {
     return (
       <div 
-        className="min-h-screen bg-[#090D16] text-white flex flex-col items-center justify-center p-4 relative overflow-hidden"
+        className="min-h-screen bg-slate-100 dark:bg-[#090D16] text-slate-900 dark:text-white flex flex-col items-center justify-center p-4 relative overflow-hidden transition-colors"
         dir="rtl"
         style={{ fontFamily: "'Cairo', sans-serif" }}
       >
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#2563EB]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#F59E0B]/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#131C2E] border border-[#1E293B] shadow-2xl text-center space-y-6">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#3B82F6] shadow-lg shadow-blue-500/15">
+        <div className="relative z-10 w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] shadow-2xl text-center space-y-6">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#2563EB] dark:text-[#3B82F6] shadow-lg shadow-blue-500/15">
             {libraryIconPath ? (
               <img 
                 src={normalizeImagePath(libraryIconPath)} 
@@ -358,20 +358,20 @@ export default function LibraryPage() {
           </div>
 
           <div className="space-y-2">
-            <Badge className="bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30 text-[11px] font-bold">
+            <Badge className="bg-[#F59E0B]/15 text-[#D97706] dark:text-[#F59E0B] border-[#F59E0B]/30 text-[11px] font-bold">
               Protected Academic Library
             </Badge>
-            <h1 className="text-xl sm:text-2xl font-black text-white">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
               المكتبة الأكاديمية مغلقة برمز دخول
             </h1>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
               للوصول إلى مراجع ومذكرات الكلية، يرجى إدخال رمز الدخول المعتمد من مسؤول المكتبة.
             </p>
           </div>
 
           <form onSubmit={handleUnlockLibrary} className="space-y-4 text-right">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300">أدخل رمز الدخول (Access Code) *</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">أدخل رمز الدخول (Access Code) *</label>
               <div className="relative">
                 <Input
                   type="text"
@@ -383,12 +383,12 @@ export default function LibraryPage() {
                   placeholder="مثال: library123"
                   autoFocus
                   required
-                  className="h-12 bg-[#090D16] border-[#1E293B] focus:border-[#3B82F6] text-white font-mono text-center text-sm font-bold tracking-widest rounded-2xl"
+                  className="h-12 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] focus:border-[#3B82F6] text-slate-900 dark:text-white font-mono text-center text-sm font-bold tracking-widest rounded-2xl"
                 />
                 <KeyRound className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
               </div>
               {accessCodeError && (
-                <p className="text-xs text-red-400 font-bold mt-1 text-center animate-in fade-in">
+                <p className="text-xs text-red-500 dark:text-red-400 font-bold mt-1 text-center animate-in fade-in">
                   {accessCodeError}
                 </p>
               )}
@@ -403,8 +403,8 @@ export default function LibraryPage() {
             </Button>
           </form>
 
-          <div className="pt-2 border-t border-[#1E293B] flex items-center justify-between text-xs text-slate-400">
-            <Link href="/profile" className="hover:text-[#3B82F6] transition-colors flex items-center gap-1 font-bold">
+          <div className="pt-2 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <Link href="/profile" className="hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors flex items-center gap-1 font-bold">
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>العودة لملف الطالب</span>
             </Link>

@@ -384,12 +384,17 @@ export function DynamicWatermark({
   // 4. Text-To-Speech (Audio Watermark - Web Speech API)
   // ----------------------------------------------------
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const prevPlayingRef = useRef(false);
+  const hasSpokenOnStartRef = useRef(false);
   const lastSpokenAtRef = useRef(0);
 
   const isTtsAllowed = useMemo(() => {
     return Boolean(cfg.ttsEnabled) && enableAudioTts !== false;
   }, [cfg.ttsEnabled, enableAudioTts]);
+
+  const ttsIntervalMs = useMemo(() => {
+    const mins = Math.max(5, Number(cfg.ttsIntervalMinutes) || 15);
+    return mins * 60 * 1000;
+  }, [cfg.ttsIntervalMinutes]);
 
   const speakWatermarkAudio = useCallback((isManualTest = false) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -403,6 +408,19 @@ export function DynamicWatermark({
       } catch (e) {}
       activeUtteranceRef.current = null;
       return;
+    }
+
+    // Strict cooldown guard for automatic TTS so it can NEVER repeat before the full configured interval
+    if (!isManualTest) {
+      const now = Date.now();
+      if (window.speechSynthesis.speaking || activeUtteranceRef.current) {
+        return;
+      }
+      if (lastSpokenAtRef.current > 0 && now - lastSpokenAtRef.current < ttsIntervalMs - 2000) {
+        return;
+      }
+      // Stamp immediately to block any concurrent or rapid re-entry
+      lastSpokenAtRef.current = now;
     }
 
     try {
@@ -459,13 +477,10 @@ export function DynamicWatermark({
           if (window.speechSynthesis.paused) {
             window.speechSynthesis.resume();
           }
-          lastSpokenAtRef.current = Date.now();
+          if (!isManualTest) {
+            lastSpokenAtRef.current = Date.now();
+          }
           window.speechSynthesis.speak(utterance);
-          setTimeout(() => {
-            if (window.speechSynthesis.paused) {
-              window.speechSynthesis.resume();
-            }
-          }, 100);
         } catch {}
       };
 
@@ -484,12 +499,17 @@ export function DynamicWatermark({
         applyVoiceAndSpeak();
       }
     } catch {}
-  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent]);
+  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent, ttsIntervalMs]);
+
+  const speakWatermarkRef = useRef(speakWatermarkAudio);
+  useEffect(() => {
+    speakWatermarkRef.current = speakWatermarkAudio;
+  }, [speakWatermarkAudio]);
 
   // Event listener for explicit manual test trigger & mobile Safari/Chrome Play gesture unlock
   useEffect(() => {
     const handleManualTTS = () => {
-      speakWatermarkAudio(true);
+      speakWatermarkRef.current(true);
     };
     const handleTtsUnlock = () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -507,7 +527,7 @@ export function DynamicWatermark({
       window.removeEventListener('trigger_watermark_tts_test', handleManualTTS);
       window.removeEventListener('mol5saty_tts_unlock', handleTtsUnlock);
     };
-  }, [speakWatermarkAudio]);
+  }, []);
 
   // Stop any active speech immediately when leaving the player / unmounting
   useEffect(() => {
@@ -521,15 +541,11 @@ export function DynamicWatermark({
     };
   }, []);
 
-  // Live playback TTS lifecycle: muted in previewStudent, unlocks on Play, speaks once on start, repeats on interval ONLY while playing
+  // Live playback TTS lifecycle: silent in preview, speaks ONCE on first Play, then repeats strictly after ttsIntervalMs ONLY while playing
   useEffect(() => {
-    if (previewStudent) {
-      prevPlayingRef.current = false;
-      return;
-    }
+    if (previewStudent) return;
 
     if (!isTtsAllowed) {
-      prevPlayingRef.current = false;
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch {}
       }
@@ -538,35 +554,27 @@ export function DynamicWatermark({
     }
 
     if (!effectiveIsPlaying) {
-      prevPlayingRef.current = false;
       return;
     }
 
-    // Transition false -> true (video started playing): speak once immediately (with cooldown guard)
-    if (!prevPlayingRef.current) {
-      prevPlayingRef.current = true;
-      const now = Date.now();
-      if (now - lastSpokenAtRef.current > 5000) {
-        speakWatermarkAudio(false);
-      }
+    // Speak once when playback starts for the first time in this viewing session
+    if (!hasSpokenOnStartRef.current) {
+      hasSpokenOnStartRef.current = true;
+      speakWatermarkRef.current(false);
     }
 
-    const intervalMinutes = Math.max(1, Number(cfg.ttsIntervalMinutes) || 10);
-    const intervalMs = intervalMinutes * 60 * 1000;
-
-    const interval = setInterval(() => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        }
-        speakWatermarkAudio(false);
+    // Poll cleanly every 15s while playing and ONLY speak if the full configured interval has elapsed
+    const ticker = setInterval(() => {
+      const elapsed = Date.now() - lastSpokenAtRef.current;
+      if (lastSpokenAtRef.current > 0 && elapsed >= ttsIntervalMs) {
+        speakWatermarkRef.current(false);
       }
-    }, intervalMs);
+    }, 15000);
 
     return () => {
-      clearInterval(interval);
+      clearInterval(ticker);
     };
-  }, [previewStudent, isTtsAllowed, effectiveIsPlaying, cfg.ttsIntervalMinutes, speakWatermarkAudio]);
+  }, [previewStudent, isTtsAllowed, effectiveIsPlaying, ttsIntervalMs]);
 
   // ----------------------------------------------------
   // 5. Anti-Inspect & DevTools Lock (Block F12, Shortcuts, ContextMenu)

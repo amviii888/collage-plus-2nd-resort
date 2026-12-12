@@ -209,6 +209,27 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              (function() {
+                try {
+                  var raw = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark') || localStorage.getItem('theme') || localStorage.getItem('mol5saty_mode');
+                  if (raw === 'blue' || raw === 'green') {
+                    raw = localStorage.getItem('app_mode_dark') || localStorage.getItem('mol5saty_mode') || 'dark';
+                    localStorage.setItem('mol5saty_theme', raw === 'light' ? 'light' : 'dark');
+                  }
+                  var mode = raw === 'light' ? 'light' : 'dark';
+                  var isDark = mode === 'dark';
+                  var root = document.documentElement;
+                  root.classList.toggle('dark', isDark);
+                  root.classList.toggle('light', !isDark);
+                  root.style.colorScheme = mode;
+                } catch (e) {}
+              })();
+            `
+          }}
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
                   navigator.serviceWorker.register('/sw.js', { scope: '/' })

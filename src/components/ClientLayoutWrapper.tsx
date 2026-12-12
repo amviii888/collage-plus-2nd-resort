@@ -29,18 +29,18 @@ import { WifiOff } from 'lucide-react';
 function UnauthorizedAccess() {
     const isArabic = i18n.language !== 'en';
     return (
-        <div className="flex h-screen w-full items-center justify-center bg-[#090D16] p-6">
-            <Card className="w-full max-w-md text-center bg-[#131C2E] border-[#1E293B] shadow-2xl rounded-3xl">
+        <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-[#090D16] p-6 transition-colors">
+            <Card className="w-full max-w-md text-center bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] shadow-2xl rounded-3xl">
                 <CardHeader>
                     <div className="mx-auto w-16 h-16 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center">
-                        <ShieldAlert className="h-9 w-9 text-[#F59E0B]" />
+                        <ShieldAlert className="h-9 w-9 text-[#D97706] dark:text-[#F59E0B]" />
                     </div>
-                    <CardTitle className="mt-4 text-2xl font-black text-slate-50">
+                    <CardTitle className="mt-4 text-2xl font-black text-slate-900 dark:text-slate-50">
                         {isArabic ? 'يلزم تسجيل الدخول' : 'Sign In Required'}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <p className="text-sm text-slate-400 leading-relaxed">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                         {isArabic
                             ? 'يجب تسجيل الدخول للوصول إلى هذه الصفحة. يرجى تسجيل الدخول أو إنشاء حساب جديد للمتابعة.'
                             : 'You must be signed in to view this page. Please sign in or create an account to continue.'}
@@ -49,7 +49,7 @@ function UnauthorizedAccess() {
                         <Button asChild size="lg" className="flex-1 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl">
                             <Link href="/login">{isArabic ? 'تسجيل الدخول' : 'Sign In'}</Link>
                         </Button>
-                        <Button asChild size="lg" variant="outline" className="flex-1 border-[#1E293B] bg-[#0F172A] text-slate-200 hover:bg-[#1E293B] rounded-xl">
+                        <Button asChild size="lg" variant="outline" className="flex-1 border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-xl">
                             <Link href="/signup-options">{isArabic ? 'إنشاء حساب' : 'Create Account'}</Link>
                         </Button>
                     </div>

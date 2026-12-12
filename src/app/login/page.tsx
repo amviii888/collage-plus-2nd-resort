@@ -36,6 +36,7 @@ import {
   registerStudentDeviceSessionInCloud,
 } from '@/lib/auth-helpers';
 import { fetchSessionRole, isKnownAdminEmail } from '@/lib/admin-client';
+import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 
 const AuthHeader = () => {
     const { i18n } = useTranslation();
@@ -43,31 +44,20 @@ const AuthHeader = () => {
     const [isDarkMode, setIsDarkMode] = useState(true);
 
     useEffect(() => {
-      try {
-        const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
-        if (saved !== 'light') {
-          setIsDarkMode(true);
-          document.documentElement.classList.add('dark');
-        } else {
-          setIsDarkMode(false);
-          document.documentElement.classList.remove('dark');
-        }
-      } catch (e) {}
+      const sync = () => setIsDarkMode(syncDomThemeFromStorage() === 'dark');
+      sync();
+      window.addEventListener('app_theme_changed', sync);
+      window.addEventListener('storage', sync);
+      return () => {
+        window.removeEventListener('app_theme_changed', sync);
+        window.removeEventListener('storage', sync);
+      };
     }, []);
 
     const toggleTheme = () => {
       const next = !isDarkMode;
       setIsDarkMode(next);
-      try {
-        localStorage.setItem('mol5saty_theme', next ? 'dark' : 'light');
-        localStorage.setItem('app_mode_dark', next ? 'dark' : 'light');
-        if (next) {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-        }
-        window.dispatchEvent(new Event('app_theme_changed'));
-      } catch (e) {}
+      applyThemeMode(next ? 'dark' : 'light', true);
     };
   
     const toggleLanguage = () => {

@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 210 40% 98%; /* Soft clean slate/white #f8fafc */
     --foreground: 222 47% 11%; /* Deep navy text #0f172a */
     
@@ -43,6 +44,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 220 41% 6%; /* Deep Dark Slate #090D16 */
     --foreground: 210 40% 98%; /* Bright off-white */
     

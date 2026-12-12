@@ -6,6 +6,14 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -224,34 +232,23 @@ const ACADEMIC_YEARS = [
 const AuthHeader = () => {
   const { i18n } = useTranslation();
   const isArabic = i18n.language !== 'en';
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(true);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
-      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        setIsDarkMode(true);
-        document.documentElement.classList.add('dark');
-      } else {
-        setIsDarkMode(false);
-        document.documentElement.classList.remove('dark');
-      }
-    } catch (e) {}
+    const sync = () => setIsDarkMode(syncDomThemeFromStorage() === 'dark');
+    sync();
+    window.addEventListener('app_theme_changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('app_theme_changed', sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const toggleTheme = () => {
     const next = !isDarkMode;
     setIsDarkMode(next);
-    try {
-      localStorage.setItem('mol5saty_theme', next ? 'dark' : 'light');
-      localStorage.setItem('app_mode_dark', next ? 'dark' : 'light');
-      if (next) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-      window.dispatchEvent(new Event('app_theme_changed'));
-    } catch (e) {}
+    applyThemeMode(next ? 'dark' : 'light', true);
   };
 
   const toggleLanguage = () => {

@@ -194,13 +194,13 @@ const CourseContentList = ({
     }, [units, currentVideoId]);
 
     return (
-        <div className="flex flex-col h-full bg-[#0F172A] border-s border-[#1E293B]">
-            <div className="p-4 border-b border-[#1E293B]">
-                <h3 className="font-bold text-lg text-white">{isArabic ? 'محتوى المقرر' : 'Course Content'}</h3>
+        <div className="flex flex-col h-full bg-white dark:bg-[#0F172A] border-s border-slate-200 dark:border-[#1E293B] transition-colors">
+            <div className="p-4 border-b border-slate-200 dark:border-[#1E293B]">
+                <h3 className="font-bold text-lg text-slate-900 dark:text-white">{isArabic ? 'محتوى المقرر' : 'Course Content'}</h3>
                 <div className="space-y-1.5 mt-2">
-                    <Label className="text-xs text-slate-400">{isArabic ? 'نسبة الإنجاز' : 'Your Progress'}</Label>
+                    <Label className="text-xs text-slate-600 dark:text-slate-400">{isArabic ? 'نسبة الإنجاز' : 'Your Progress'}</Label>
                     <Progress value={progress} />
-                    <p className="text-xs text-slate-400 text-end tabular-nums">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 text-end tabular-nums">
                         {isArabic ? `تم إنجاز ${Math.round(progress)}%` : `${Math.round(progress)}% complete`}
                     </p>
                 </div>
@@ -210,16 +210,16 @@ const CourseContentList = ({
                  {units?.map((unit) => {
                     const isUnitUnlocked = hasFullAccess || !isCourseLocked || unlockedUnitIds.has(unit.id);
                     return (
-                    <AccordionItem value={unit.id} key={unit.id} className="border-b border-[#1E293B]">
-                        <AccordionTrigger className="font-semibold hover:no-underline py-3 px-2 text-slate-100">
+                    <AccordionItem value={unit.id} key={unit.id} className="border-b border-slate-200 dark:border-[#1E293B]">
+                        <AccordionTrigger className="font-semibold hover:no-underline py-3 px-2 text-slate-900 dark:text-slate-100">
                             <div className="flex items-center justify-between gap-2 w-full pe-2">
                                 <span className="text-start">{unit.title}</span>
                                 {!isUnitUnlocked ? (
-                                    <Badge variant="outline" className="bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30 text-[10px] font-bold shrink-0 flex items-center gap-1">
+                                    <Badge variant="outline" className="bg-[#F59E0B]/10 text-[#D97706] dark:text-[#F59E0B] border-[#F59E0B]/30 text-[10px] font-bold shrink-0 flex items-center gap-1">
                                         <Lock className="w-3 h-3" /> {isArabic ? 'وحدة مغلقة' : 'Locked Unit'}
                                     </Badge>
                                 ) : (
-                                    <Badge variant="outline" className="bg-[#2563EB]/15 text-[#3B82F6] border-[#3B82F6]/30 text-[10px] shrink-0 tabular-nums">
+                                    <Badge variant="outline" className="bg-[#2563EB]/10 dark:bg-[#2563EB]/15 text-[#2563EB] dark:text-[#3B82F6] border-[#3B82F6]/30 text-[10px] shrink-0 tabular-nums">
                                         {isArabic ? `${unit.videos?.length || 0} دروس` : `${unit.videos?.length || 0} Lessons`}
                                     </Badge>
                                 )}
@@ -228,8 +228,8 @@ const CourseContentList = ({
                         <AccordionContent>
                            <div className="space-y-1 ps-3 pe-1">
                                 {!isUnitUnlocked && (
-                                    <div className="p-3 mb-2 rounded-xl bg-[#F59E0B]/5 border border-[#F59E0B]/25 text-center space-y-2">
-                                        <p className="text-xs text-amber-200/90">
+                                    <div className="p-3 mb-2 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/5 border border-amber-200 dark:border-[#F59E0B]/25 text-center space-y-2">
+                                        <p className="text-xs text-amber-900 dark:text-amber-200/90">
                                             {isArabic
                                                 ? `هذه الوحدة مغلقة. قم بتفعيل الوحدة للوصول إلى جميع دروسها (${unit.videos?.length || 0}).`
                                                 : `This unit is locked. Unlock this unit to access all ${unit.videos?.length || 0} lessons.`}
@@ -268,7 +268,7 @@ const CourseContentList = ({
                                     const isWatched = watchedVideoIds.has(video.id);
                                     const isActive = video.id === currentVideoId;
                                     return (
-                                        <div key={video.id} className={cn("p-2 rounded-xl hover:bg-[#131C2E] transition-colors", isActive && "bg-[#131C2E] border border-[#3B82F6]/30", !isUnitUnlocked && "opacity-60")}>
+                                        <div key={video.id} className={cn("p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#131C2E] transition-colors", isActive && "bg-blue-50 dark:bg-[#131C2E] border border-[#3B82F6]/30", !isUnitUnlocked && "opacity-60")}>
                                             <button
                                                 onClick={() => {
                                                     if (!isUnitUnlocked) {
@@ -277,12 +277,12 @@ const CourseContentList = ({
                                                         setCurrentVideoId(video.id);
                                                     }
                                                 }}
-                                                className={cn("w-full text-start flex items-start gap-3 cursor-pointer", isActive ? "font-bold text-[#3B82F6]" : "text-slate-200")}
+                                                className={cn("w-full text-start flex items-start gap-3 cursor-pointer", isActive ? "font-bold text-[#2563EB] dark:text-[#3B82F6]" : "text-slate-800 dark:text-slate-200")}
                                             >
-                                                <span className="text-sm font-mono mt-0.5 tabular-nums text-slate-400">{String(videoIndex + 1).padStart(2, '0')}</span>
+                                                <span className="text-sm font-mono mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">{String(videoIndex + 1).padStart(2, '0')}</span>
                                                 <span className="flex-grow flex items-center gap-1.5">
                                                     {video.title}
-                                                    {!isUnitUnlocked && <Lock className="w-3 h-3 text-[#F59E0B] shrink-0 inline ms-1" />}
+                                                    {!isUnitUnlocked && <Lock className="w-3 h-3 text-[#D97706] dark:text-[#F59E0B] shrink-0 inline ms-1" />}
                                                 </span>
                                             </button>
                                             {isUnitUnlocked && (
@@ -293,15 +293,15 @@ const CourseContentList = ({
                                                         className={cn(
                                                             "h-8 w-full cursor-pointer text-xs rounded-xl",
                                                             isWatched
-                                                                ? "bg-[#2563EB]/20 text-blue-300 border border-[#3B82F6]/40 hover:bg-[#2563EB]/30"
-                                                                : "bg-[#0F172A] border-[#1E293B] text-slate-300 hover:bg-[#131C2E]"
+                                                                ? "bg-blue-50 dark:bg-[#2563EB]/20 text-[#2563EB] dark:text-blue-300 border border-[#3B82F6]/40 hover:bg-blue-100 dark:hover:bg-[#2563EB]/30"
+                                                                : "bg-slate-50 dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#131C2E]"
                                                         )}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             handleMarkAsComplete(video.id);
                                                         }}
                                                     >
-                                                        <CheckCircle className={cn("me-2 h-3.5 w-3.5", isWatched ? "text-[#3B82F6]" : "text-slate-500")} />
+                                                        <CheckCircle className={cn("me-2 h-3.5 w-3.5", isWatched ? "text-[#2563EB] dark:text-[#3B82F6]" : "text-slate-500")} />
                                                         {isWatched ? (isArabic ? 'مكتمل' : 'Completed') : (isArabic ? 'تحديد كمكتمل' : 'Mark as Complete')}
                                                     </Button>
                                                 </div>
@@ -317,11 +317,11 @@ const CourseContentList = ({
                </Accordion>
             </ScrollArea>
             {videoNote && (
-                <div className="p-4 border-t border-[#1E293B] mt-auto">
-                    <Alert className="bg-[#131C2E] border-[#1E293B]">
-                        <Info className="h-4 w-4 text-[#F59E0B]" />
-                        <AlertTitle className="text-white font-bold">{isArabic ? 'ملاحظة من أستاذ المادة' : 'Note from your teacher'}</AlertTitle>
-                        <AlertDescription className="whitespace-pre-wrap text-slate-300 text-xs mt-1">{videoNote}</AlertDescription>
+                <div className="p-4 border-t border-slate-200 dark:border-[#1E293B] mt-auto">
+                    <Alert className="bg-slate-50 dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B]">
+                        <Info className="h-4 w-4 text-[#D97706] dark:text-[#F59E0B]" />
+                        <AlertTitle className="text-slate-900 dark:text-white font-bold">{isArabic ? 'ملاحظة من أستاذ المادة' : 'Note from your teacher'}</AlertTitle>
+                        <AlertDescription className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 text-xs mt-1">{videoNote}</AlertDescription>
                     </Alert>
                 </div>
             )}
@@ -1147,9 +1147,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const progress = flatVideos.length > 0 ? (watchedVideoIds.size / flatVideos.length) * 100 : 0;
     
     return (
-        <div className="flex flex-col min-h-screen bg-[#090D16] text-slate-100">
-            <header className="flex-shrink-0 h-16 flex items-center px-4 border-b border-[#1E293B] bg-[#0F172A]/95 backdrop-blur-md z-20">
-                <Button variant="ghost" asChild className="text-slate-200 hover:text-white hover:bg-[#131C2E]">
+        <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-[#090D16] text-slate-900 dark:text-slate-100 transition-colors">
+            <header className="flex-shrink-0 h-16 flex items-center px-4 border-b border-slate-200 dark:border-[#1E293B] bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md z-20">
+                <Button variant="ghost" asChild className="text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#131C2E]">
                     <Link href={`/teacher?id=${teacherId}`} className="flex items-center">
                         <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
                         <span>{isArabic ? 'العودة إلى ملف الأستاذ' : 'Back to Professor Profile'}</span>
@@ -1222,16 +1222,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                     </Badge>
                                 )}
                             </div>
-                            <div 
+                            <div
                                 ref={playerContainerRef}
                                 className={cn(
-                                    "relative w-full aspect-video bg-black flex-shrink-0 overflow-hidden select-none protected-media no-capture group",
-                                    isPlayerFullscreen && "fixed inset-0 z-[2147483646] w-screen h-screen aspect-auto"
+                                    "flex flex-col w-full bg-black select-none protected-media no-capture",
+                                    isPlayerFullscreen && "fixed inset-0 z-[2147483646] w-screen h-screen"
                                 )}
-                                onPointerMove={scheduleControlsHide}
-                                onMouseMove={scheduleControlsHide}
-                                onMouseEnter={scheduleControlsHide}
-                                onTouchStart={scheduleControlsHide}
                                 onContextMenu={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
@@ -1240,323 +1236,191 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 onDragStart={(e) => e.preventDefault()}
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
                             >
-                                {embedUrl ? (
-                                    <>
-                                        {/* Native Video Player - Interactive with direct playback & controls */}
-                                        <iframe
-                                            ref={iframeRef}
-                                            onLoad={handleIframeLoad}
-                                            className="relative z-10 w-full h-full pointer-events-auto"
-                                            width="100%"
-                                            height="100%"
-                                            src={embedUrl}
-                                            title={title}
-                                            frameBorder="0"
-                                            referrerPolicy="strict-origin-when-cross-origin"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; fullscreen"
-                                            allowFullScreen
-                                            disablepictureinpicture="true"
-                                            data-disable-pip="true"
-                                            tabIndex={0}
-                                        ></iframe>
+                                <div 
+                                    className={cn(
+                                        "relative w-full bg-black flex-shrink-0 overflow-hidden select-none",
+                                        isPlayerFullscreen ? "flex-1 min-h-0" : "aspect-video"
+                                    )}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        return false;
+                                    }}
+                                    onDragStart={(e) => e.preventDefault()}
+                                >
+                                    {embedUrl ? (
+                                        <>
+                                            {/* Native Video Player */}
+                                            <iframe
+                                                ref={iframeRef}
+                                                onLoad={handleIframeLoad}
+                                                className="relative z-10 w-full h-full pointer-events-auto"
+                                                width="100%"
+                                                height="100%"
+                                                src={embedUrl}
+                                                title={title}
+                                                frameBorder="0"
+                                                referrerPolicy="strict-origin-when-cross-origin"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; fullscreen"
+                                                allowFullScreen
+                                                disablepictureinpicture="true"
+                                                data-disable-pip="true"
+                                                tabIndex={0}
+                                            ></iframe>
 
-                                        {/* Anti-PiP Mouse Shield: Offset bottom so controls overlay receives touch/clicks */}
-                                        <div 
-                                            className="absolute top-0 inset-x-0 bottom-24 z-20 pointer-events-auto cursor-pointer"
-                                            onClick={togglePlayPause}
-                                            onDoubleClick={togglePlayerFullscreen}
-                                            onContextMenu={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                return false;
-                                            }}
-                                        />
-
-                                        {/* Quick-Action Controls Bar: auto-hides after 3s idle while playing, ~55% resting opacity */}
-                                        <div 
-                                            className={cn(
-                                                "absolute bottom-3 left-3 right-3 z-50 flex flex-col gap-2 select-none transition-all duration-300",
-                                                (showControls || !isPlaying || isSpeedMenuOpen)
-                                                    ? "opacity-75 hover:opacity-100 focus-within:opacity-100 translate-y-0 pointer-events-auto"
-                                                    : "opacity-0 translate-y-2 pointer-events-none"
-                                            )}
-                                            onPointerMove={scheduleControlsHide}
-                                            onMouseMove={scheduleControlsHide}
-                                            onTouchStart={scheduleControlsHide}
-                                            onContextMenu={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                return false;
-                                            }}
-                                        >
-                                            {/* Scrubbable Timeline Progress Bar */}
+                                            {/* Full-Frame Security & Anti-PiP Shield (Blocks right-click & iframe hijacking, click to Play/Pause) */}
                                             <div 
-                                                className="flex items-center gap-2.5 bg-[#0F172A]/55 hover:bg-[#0F172A]/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-[#1E293B]/75 shadow-xl transition-colors"
-                                                onClick={(e) => e.stopPropagation()}
+                                                className="absolute inset-0 z-20 pointer-events-auto cursor-pointer"
+                                                onClick={togglePlayPause}
+                                                onDoubleClick={togglePlayerFullscreen}
+                                                onContextMenu={(e) => {
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    return false;
+                                                }}
+                                                onDragStart={(e) => e.preventDefault()}
+                                            />
+
+                                            {/* Dynamic Ultra Watermark: Always visible over the video frame */}
+                                            <DynamicWatermark 
+                                                studentId={activeStudentId || user?.uid || 'viewer'} 
+                                                teacherId={teacherId}
+                                                config={teacher?.watermarkConfig}
+                                                isVideoPlaying={isPlaying}
+                                                enableQrStamp={currentVideo?.enableQrStamp ?? displayCourse?.enableQrStamp ?? true}
+                                                enableAudioTts={currentVideo?.enableAudioTts ?? displayCourse?.enableAudioTts ?? true}
+                                                enableVisualWatermark={currentVideo?.enableVisualWatermark ?? displayCourse?.enableVisualWatermark ?? true}
+                                            />
+                                        </>
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-destructive-foreground bg-destructive">رابط الفيديو غير صالح</div>
+                                    )}
+                                </div>
+
+                                {/* Single Dedicated External Progress & Seek Controller Bar (Outside the video frame) */}
+                                <div
+                                    className="p-3 bg-[#0F172A] border-b border-[#1E293B] flex flex-col gap-2 shrink-0"
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        return false;
+                                    }}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-xs font-mono font-bold text-amber-400 min-w-[45px] tabular-nums">
+                                            {formatFormattedTime(currentTime)}
+                                        </span>
+                                        <input
+                                            type="range"
+                                            min={0}
+                                            max={duration > 0 ? Math.floor(duration) : 100}
+                                            value={Math.floor(currentTime) || 0}
+                                            onChange={(e) => {
+                                                const newTime = Number(e.target.value);
+                                                setCurrentTime(newTime);
+                                                sendPlayerCommand('setCurrentTime', newTime);
+                                                sendPlayerCommand('seek', newTime);
+                                            }}
+                                            className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
+                                            title={isArabic ? 'شريط تقدم الفيديو' : 'Video timeline'}
+                                        />
+                                        <span className="text-xs font-mono font-medium text-slate-400 min-w-[45px] text-end tabular-nums">
+                                            {duration > 0 ? formatFormattedTime(duration) : '--:--'}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={togglePlayPause}
+                                                className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                                             >
-                                                <span className="text-[11px] font-mono text-amber-400 font-bold min-w-[40px] tabular-nums">
-                                                    {formatFormattedTime(currentTime)}
-                                                </span>
-                                                <input
-                                                    type="range"
-                                                    min={0}
-                                                    max={duration > 0 ? Math.floor(duration) : 100}
-                                                    value={Math.floor(currentTime) || 0}
-                                                    onChange={(e) => {
-                                                        const newTime = Number(e.target.value);
-                                                        setCurrentTime(newTime);
-                                                        sendPlayerCommand('setCurrentTime', newTime);
-                                                        sendPlayerCommand('seek', newTime);
-                                                        scheduleControlsHide();
-                                                    }}
-                                                    onMouseDown={(e) => e.stopPropagation()}
-                                                    onTouchStart={(e) => e.stopPropagation()}
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    className="flex-1 h-1.5 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2"
-                                                    title={isArabic ? 'شريط تقدم الفيديو' : 'Video timeline'}
-                                                />
-                                                <span className="text-[11px] font-mono text-slate-300 font-medium min-w-[40px] text-end tabular-nums">
-                                                    {duration > 0 ? formatFormattedTime(duration) : '--:--'}
-                                                </span>
-                                            </div>
+                                                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
+                                                <span>{isPlaying ? (isArabic ? 'إيقاف' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}</span>
+                                            </button>
 
-                                            {/* Buttons & Speed Controls Row */}
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div className="flex items-center gap-1 sm:gap-2 bg-[#0F172A]/55 hover:bg-[#0F172A]/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#1E293B]/75 text-xs text-slate-200 shadow-xl transition-colors">
-                                                    {/* Play / Pause button */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            togglePlayPause();
-                                                        }}
-                                                        className="flex items-center gap-1 font-bold text-white hover:text-blue-400 transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5"
-                                                        title={isPlaying ? (isArabic ? 'إيقاف مؤقت' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}
-                                                    >
-                                                        {isPlaying ? (
-                                                            <Pause className="w-4 h-4 text-blue-400" />
-                                                        ) : (
-                                                            <Play className="w-4 h-4 text-blue-400 fill-blue-400" />
-                                                        )}
-                                                        <span className="hidden sm:inline text-xs">{isPlaying ? (isArabic ? 'إيقاف' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}</span>
-                                                    </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleSkipBackward}
+                                                className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
+                                                title={isArabic ? 'رجوع 10 ثواني للخلف' : 'Back 10s'}
+                                            >
+                                                <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                                                <span>-10s</span>
+                                            </button>
 
-                                                    <span className="text-slate-700">|</span>
+                                            <button
+                                                type="button"
+                                                onClick={handleSkipForward}
+                                                className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
+                                                title={isArabic ? 'تقديم 10 ثواني للأمام' : 'Forward 10s'}
+                                            >
+                                                <RotateCw className="w-3.5 h-3.5 text-blue-400" />
+                                                <span>+10s</span>
+                                            </button>
 
-                                                    {/* -10s Skip Backward */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleSkipBackward();
-                                                        }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
-                                                        title="رجوع 10 ثواني للخلف"
-                                                    >
-                                                        <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                                                        <span className="text-[11px] font-mono font-bold tabular-nums">-10s</span>
-                                                    </button>
-
-                                                    {/* +10s Skip Forward */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleSkipForward();
-                                                        }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
-                                                        title="تقديم 10 ثواني للأمام"
-                                                    >
-                                                        <RotateCw className="w-3.5 h-3.5 text-blue-400" />
-                                                        <span className="text-[11px] font-mono font-bold tabular-nums">+10s</span>
-                                                    </button>
-
-                                                    <span className="text-slate-700">|</span>
-
-                                                    {/* Volume Mute Toggle */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            toggleMute();
-                                                        }}
-                                                        className="flex items-center gap-1 font-medium hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 text-slate-300"
-                                                        title={isMuted ? "تشغيل الصوت" : "كتم الصوت"}
-                                                    >
-                                                        {isMuted ? (
-                                                            <VolumeX className="w-3.5 h-3.5 text-red-400" />
-                                                        ) : (
-                                                            <Volume2 className="w-3.5 h-3.5 text-slate-300" />
-                                                        )}
-                                                    </button>
-
-                                                    <span className="text-slate-700">|</span>
-
-                                                    {/* Playback Speed Dropdown Selector */}
-                                                    <DropdownMenu open={isSpeedMenuOpen} onOpenChange={(open) => { setIsSpeedMenuOpen(open); if (open) setShowControls(true); }}>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => e.stopPropagation()}
-                                                                className="flex items-center gap-1.5 font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer px-2 py-1 rounded-lg hover:bg-white/5 text-xs font-mono tabular-nums"
-                                                                title="تغيير سرعة عرض الفيديو"
-                                                            >
-                                                                <Gauge className="w-3.5 h-3.5 text-amber-400" />
-                                                                <span>{playbackSpeed}x</span>
-                                                            </button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="center" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-[2147483647]">
-                                                            {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
-                                                                <DropdownMenuItem
-                                                                    key={spd}
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleSpeedChange(spd);
-                                                                    }}
-                                                                    className={cn(
-                                                                        "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
-                                                                        playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
-                                                                    )}
-                                                                >
-                                                                    <span>{spd}x</span>
-                                                                    {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">نشط</span>}
-                                                                </DropdownMenuItem>
-                                                            ))}
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </div>
-
-                                                {/* Protected Fullscreen Toggle Button (~55% resting opacity) */}
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        togglePlayerFullscreen();
-                                                    }}
-                                                    className="bg-[#0F172A]/55 hover:bg-[#0F172A]/95 text-blue-300 hover:text-white border border-blue-500/35 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xl transition-all active:scale-95 cursor-pointer"
-                                                    title={isArabic ? 'تفعيل العرض بالشاشة الكاملة مع العلامة المائية للحماية' : 'Toggle protected fullscreen'}
-                                                >
-                                                    {isPlayerFullscreen ? (
-                                                        <>
-                                                            <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
-                                                            <span>{isArabic ? 'خروج' : 'Exit'}</span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
-                                                            <span>{isArabic ? 'شاشة كاملة محمية' : 'Protected Fullscreen'}</span>
-                                                        </>
-                                                    )}
-                                                </button>
-                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={toggleMute}
+                                                className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 hover:text-white flex items-center justify-center cursor-pointer"
+                                                title={isMuted ? (isArabic ? 'تشغيل الصوت' : 'Unmute') : (isArabic ? 'كتم الصوت' : 'Mute')}
+                                            >
+                                                {isMuted ? (
+                                                    <VolumeX className="w-3.5 h-3.5 text-red-400" />
+                                                ) : (
+                                                    <Volume2 className="w-3.5 h-3.5 text-slate-300" />
+                                                )}
+                                            </button>
                                         </div>
 
-                                        {/* Dynamic Ultra Watermark: Always visible outside auto-hidden controls wrapper */}
-                                        <DynamicWatermark 
-                                            studentId={activeStudentId || user?.uid || 'viewer'} 
-                                            teacherId={teacherId}
-                                            config={teacher?.watermarkConfig}
-                                            isVideoPlaying={isPlaying}
-                                            enableQrStamp={currentVideo?.enableQrStamp ?? displayCourse?.enableQrStamp ?? true}
-                                            enableAudioTts={currentVideo?.enableAudioTts ?? displayCourse?.enableAudioTts ?? true}
-                                            enableVisualWatermark={currentVideo?.enableVisualWatermark ?? displayCourse?.enableVisualWatermark ?? true}
-                                        />
-                                    </>
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-destructive-foreground bg-destructive">رابط الفيديو غير صالح</div>
-                                )}
-                            </div>
-
-                            {/* Dedicated External Progress & Seek Bar Controller Bar (Always accessible right below player) */}
-                            <div className="p-3 bg-[#0F172A] border-b border-[#1E293B] flex flex-col gap-2">
-                                <div className="flex items-center gap-3">
-                                    <span className="text-xs font-mono font-bold text-amber-400 min-w-[45px] tabular-nums">
-                                        {formatFormattedTime(currentTime)}
-                                    </span>
-                                    <input
-                                        type="range"
-                                        min={0}
-                                        max={duration > 0 ? Math.floor(duration) : 100}
-                                        value={Math.floor(currentTime) || 0}
-                                        onChange={(e) => {
-                                            const newTime = Number(e.target.value);
-                                            setCurrentTime(newTime);
-                                            sendPlayerCommand('setCurrentTime', newTime);
-                                            sendPlayerCommand('seek', newTime);
-                                        }}
-                                        className="flex-1 h-2 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2.5"
-                                        title="شريط تقدم الفيديو"
-                                    />
-                                    <span className="text-xs font-mono font-medium text-slate-400 min-w-[45px] text-end tabular-nums">
-                                        {duration > 0 ? formatFormattedTime(duration) : '--:--'}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between gap-2 text-xs">
-                                    <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={togglePlayPause}
-                                            className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-                                        >
-                                            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
-                                            <span>{isPlaying ? 'إيقاف' : 'تشغيل'}</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={handleSkipBackward}
-                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
-                                        >
-                                            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                                            <span>-10s</span>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={handleSkipForward}
-                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-mono font-bold hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
-                                        >
-                                            <RotateCw className="w-3.5 h-3.5 text-blue-400" />
-                                            <span>+10s</span>
-                                        </button>
-                                    </div>
-
-                                    <div className="flex items-center gap-2">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 flex items-center gap-1 cursor-pointer tabular-nums"
-                                                >
-                                                    <Gauge className="w-3.5 h-3.5" />
-                                                    <span>{playbackSpeed}x</span>
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-50">
-                                                {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
-                                                    <DropdownMenuItem
-                                                        key={spd}
-                                                        onClick={() => handleSpeedChange(spd)}
-                                                        className={cn(
-                                                            "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
-                                                            playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
-                                                        )}
+                                        <div className="flex items-center gap-2">
+                                            <DropdownMenu open={isSpeedMenuOpen} onOpenChange={setIsSpeedMenuOpen}>
+                                                <DropdownMenuTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 flex items-center gap-1 cursor-pointer tabular-nums"
+                                                        title={isArabic ? 'تغيير سرعة عرض الفيديو' : 'Playback speed'}
                                                     >
-                                                        <span>{spd}x</span>
-                                                        {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">نشط</span>}
-                                                    </DropdownMenuItem>
-                                                ))}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                                        <Gauge className="w-3.5 h-3.5" />
+                                                        <span>{playbackSpeed}x</span>
+                                                    </button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="bg-[#131C2E] border-[#1E293B] text-slate-200 min-w-[110px] p-1 rounded-xl shadow-2xl z-[2147483647]">
+                                                    {[0.75, 1, 1.25, 1.5, 1.75, 2].map((spd) => (
+                                                        <DropdownMenuItem
+                                                            key={spd}
+                                                            onClick={() => handleSpeedChange(spd)}
+                                                            className={cn(
+                                                                "cursor-pointer text-xs font-mono font-bold flex items-center justify-between p-2 rounded-lg tabular-nums",
+                                                                playbackSpeed === spd ? "bg-blue-500/20 text-blue-300" : "hover:bg-[#0F172A] text-slate-300"
+                                                            )}
+                                                        >
+                                                            <span>{spd}x</span>
+                                                            {playbackSpeed === spd && <span className="text-[10px] text-amber-400 font-sans">{isArabic ? 'نشط' : 'Active'}</span>}
+                                                        </DropdownMenuItem>
+                                                    ))}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
 
-                                        <button
-                                            type="button"
-                                            onClick={togglePlayerFullscreen}
-                                            className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-bold hover:text-white flex items-center gap-1 cursor-pointer"
-                                        >
-                                            <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
-                                            <span className="hidden sm:inline">شاشة كاملة</span>
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={togglePlayerFullscreen}
+                                                className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-slate-200 font-bold hover:text-white flex items-center gap-1 cursor-pointer"
+                                                title={isArabic ? 'تفعيل العرض بالشاشة الكاملة مع العلامة المائية للحماية' : 'Toggle protected fullscreen'}
+                                            >
+                                                {isPlayerFullscreen ? (
+                                                    <>
+                                                        <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
+                                                        <span className="hidden sm:inline">{isArabic ? 'خروج' : 'Exit'}</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
+                                                        <span className="hidden sm:inline">{isArabic ? 'شاشة كاملة' : 'Fullscreen'}</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1567,14 +1431,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         const effectiveLimit = clampCourseViewLimit(effectiveCourseAccess.viewLimit ?? displayCourse.viewLimit);
                         const remainingViews = Math.max(0, effectiveLimit - (effectiveCourseAccess.viewCount || 0));
                         return (
-                            <Alert className="m-4 md:m-6 bg-[#131C2E] border-[#1E293B] text-slate-100">
-                                <Info className="h-4 w-4 !text-amber-400" />
-                                <AlertTitle className="font-bold text-white tabular-nums">
+                            <Alert className="m-4 md:m-6 bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-slate-100">
+                                <Info className="h-4 w-4 !text-[#D97706] dark:!text-amber-400" />
+                                <AlertTitle className="font-bold text-slate-900 dark:text-white tabular-nums">
                                     {effectiveCourseAccess.fullAccess 
                                         ? `مشاهدات محددة للكورس كامل (${effectiveLimit} مشاهدات كحد أقصى)` 
                                         : `وصول مخصص للوحدة (${effectiveLimit} مشاهدات مسموحة)`}
                                 </AlertTitle>
-                                <AlertDescription className="text-slate-300 tabular-nums">
+                                <AlertDescription className="text-slate-600 dark:text-slate-300 tabular-nums">
                                     متبقي لديك {remainingViews} مشاهدات من أصل {effectiveLimit} المحددة من أستاذ المادة.
                                 </AlertDescription>
                             </Alert>
@@ -1582,8 +1446,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     })()}
 
                      <div className="flex-grow">
-                        <div className="p-6 space-y-6 text-text-primary">
-                            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">{title}</h1>
+                        <div className="p-6 space-y-6">
+                            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h1>
                             {teacher && (
                                 <div className="flex justify-between items-center">
                                     <Link href={`/teacher?id=${teacher.id}`} className="flex items-center gap-3 group">
@@ -1602,12 +1466,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             size="sm" 
                                             variant="outline"
                                             onClick={() => setIsAttachmentReaderOpen(true)}
-                                            className="font-bold text-xs gap-1.5 border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#F59E0B]/15 cursor-pointer shadow-xs bg-[#F59E0B]/10 px-3 py-2 rounded-xl transition-all hover:scale-105"
+                                            className="font-bold text-xs gap-1.5 border-[#F59E0B]/40 text-[#D97706] dark:text-[#F59E0B] hover:bg-[#F59E0B]/15 cursor-pointer shadow-xs bg-[#F59E0B]/10 px-3 py-2 rounded-xl transition-all hover:scale-105"
                                         >
-                                            <BookOpen className="me-1.5 h-4 w-4 text-[#F59E0B]" />
+                                            <BookOpen className="me-1.5 h-4 w-4 text-[#D97706] dark:text-[#F59E0B]" />
                                             <span>{isArabic ? 'عرض مذكرات وملخصات المحاضرة المحمية' : 'View Protected Lecture Notes'}</span>
                                             {displayCourse.attachmentPages && displayCourse.attachmentPages.length > 0 && (
-                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#F59E0B]/20 text-amber-300 font-mono font-bold tabular-nums">
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#F59E0B]/20 text-amber-800 dark:text-amber-300 font-mono font-bold tabular-nums">
                                                     {isArabic
                                                         ? `${displayCourse.attachmentPages.length} ${displayCourse.attachmentPages.length === 1 ? 'صفحة' : 'صفحات'}`
                                                         : `${displayCourse.attachmentPages.length}p`}
@@ -1618,29 +1482,29 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 </div>
                             )}
                             <div>
-                                <h3 className="font-semibold mb-2 text-white">{isArabic ? 'عن هذا المقرر' : 'About this course'}</h3>
-                                <p className="text-sm text-slate-400 leading-relaxed">{description}</p>
+                                <h3 className="font-semibold mb-2 text-slate-900 dark:text-white">{isArabic ? 'عن هذا المقرر' : 'About this course'}</h3>
+                                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{description}</p>
                             </div>
                             {(displayCourse.testId || displayCourse.homeworkId) && (
-                                <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[#1E293B]">
+                                <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200 dark:border-[#1E293B]">
                                     {displayCourse.testId && (
                                         <Button asChild className="bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold text-xs">
                                             <Link href={`/test?id=${displayCourse.testId}`}><FileText className="me-2 h-4 w-4"/> {isArabic ? 'الذهاب للاختبار' : 'Go to Test'}</Link>
                                         </Button>
                                     )}
                                     {displayCourse.homeworkId && (
-                                        <Button variant="outline" onClick={() => setIsHomeworkOpen(true)} className="border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B] text-slate-200 rounded-xl font-bold text-xs cursor-pointer">
-                                            <ClipboardList className="me-2 h-4 w-4 text-[#F59E0B]" /> {isArabic ? 'عرض الواجب المنزلي' : 'View Homework'}
+                                        <Button variant="outline" onClick={() => setIsHomeworkOpen(true)} className="border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-800 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer">
+                                            <ClipboardList className="me-2 h-4 w-4 text-[#D97706] dark:text-[#F59E0B]" /> {isArabic ? 'عرض الواجب المنزلي' : 'View Homework'}
                                         </Button>
                                     )}
                                 </div>
                             )}
                         </div>
-                        <div className="lg:hidden border-t border-b border-[#1E293B]">
+                        <div className="lg:hidden border-t border-b border-slate-200 dark:border-[#1E293B]">
                            <CourseContentList {...courseContentProps} />
                         </div>
                         <div className='p-6'>
-                            <Separator className="bg-[#1E293B]" />
+                            <Separator className="bg-slate-200 dark:bg-[#1E293B]" />
                             {courseId && teacherId && (
                                 <CourseComments 
                                     courseId={courseId} 
