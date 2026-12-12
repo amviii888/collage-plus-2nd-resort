@@ -716,37 +716,37 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
     };
 
   const onlineFeatures = [
-    { href: '/teacher/courses', icon: BookOpen, title: 'المقررات والمحاضرات', desc: 'إدارة المحاضرات والفيديوهات وملفات الـ PDF', badge: 'Active', color: 'from-blue-600 to-indigo-600', iconColor: 'text-blue-500' },
-    { href: '/teacher/courses/analytics', icon: BarChart3, title: 'إحصائيات المحاضرات', desc: 'متابعة نسب المشاهدة وإكمال الدروس والتقييمات', badge: 'Live', color: 'from-emerald-600 to-teal-600', iconColor: 'text-emerald-500' },
-    { href: '/teacher/collections', icon: Library, title: 'مجموعات المقررات', desc: 'تجميع المقررات في حزم ومسارات دراسية متكاملة', badge: 'Vault', color: 'from-violet-600 to-purple-600', iconColor: 'text-purple-500' },
-    { href: '/teacher/questions-bank', icon: CircleHelp, title: 'بنك الأسئلة والملفات', desc: 'رفع وإدارة بنوك الأسئلة بحسب الفرق الدراسية', badge: 'Q-Bank', color: 'from-amber-600 to-orange-600', iconColor: 'text-amber-500' },
-    { href: '/teacher/tests', icon: FileText, title: 'الاختبارات والامتحانات', desc: 'إنشاء ومتابعة الامتحانات وتصحيح نتائج الطلاب', badge: 'Exams', color: 'from-pink-600 to-rose-600', iconColor: 'text-pink-500' },
-    { href: '/teacher/calendar', icon: Calendar, title: 'الجدول والمواعيد', desc: 'تنظيم المواعيد والمحاضرات الأسبوعية وقاعات الحضور', badge: 'Schedule', color: 'from-sky-600 to-cyan-600', iconColor: 'text-sky-500' },
-    { href: '/teacher/codes', icon: KeySquare, title: 'أكواد وبطاقات الوصول', desc: 'توليد ومشاركة أكواد المحاضرات والاشتراكات', badge: 'Keys', color: 'from-cyan-600 to-blue-600', iconColor: 'text-cyan-500' },
-    { href: '/teacher/theme', icon: Palette, title: 'استوديو ثيم وهوية الأستاذ', desc: 'تصميم مظهر وألوان المنصة المخصصة لجميع طلابك', badge: 'Theme Studio', color: 'from-purple-600 to-indigo-600', iconColor: 'text-purple-400' },
-    { href: '/teacher/profile-edit', icon: Edit, title: 'تعديل الملف الأكاديمي', desc: 'تحديث النبذة التعريفية والمواد والبيانات الشخصية', badge: 'Profile', color: 'from-slate-600 to-zinc-600', iconColor: 'text-slate-400' },
+    { href: '/teacher/courses', icon: BookOpen, title: 'المقررات والمحاضرات', desc: 'إدارة المحاضرات والفيديوهات وملفات الـ PDF', badge: 'نشط', color: 'from-blue-600 to-blue-700', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/courses/analytics', icon: BarChart3, title: 'إحصائيات المحاضرات', desc: 'متابعة نسب المشاهدة وإكمال الدروس والتقييمات', badge: 'مباشر', color: 'from-amber-600 to-amber-500', iconColor: 'text-[#F59E0B]' },
+    { href: '/teacher/collections', icon: Library, title: 'مجموعات المقررات', desc: 'تجميع المقررات في حزم ومسارات دراسية متكاملة', badge: 'الحزم', color: 'from-blue-600 to-indigo-600', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/questions-bank', icon: CircleHelp, title: 'بنك الأسئلة والملفات', desc: 'رفع وإدارة بنوك الأسئلة بحسب الفرق الدراسية', badge: 'بنك الأسئلة', color: 'from-amber-600 to-orange-600', iconColor: 'text-[#F59E0B]' },
+    { href: '/teacher/tests', icon: FileText, title: 'الاختبارات والامتحانات', desc: 'إنشاء ومتابعة الامتحانات وتصحيح نتائج الطلاب', badge: 'الامتحانات', color: 'from-blue-600 to-sky-600', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/calendar', icon: Calendar, title: 'الجدول والمواعيد', desc: 'تنظيم المواعيد والمحاضرات الأسبوعية وقاعات الحضور', badge: 'الجدول', color: 'from-amber-600 to-yellow-600', iconColor: 'text-[#F59E0B]' },
+    { href: '/teacher/codes', icon: KeySquare, title: 'أكواد وبطاقات الوصول', desc: 'توليد ومشاركة أكواد المحاضرات والاشتراكات', badge: 'الأكواد', color: 'from-blue-600 to-cyan-600', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/theme', icon: Palette, title: 'استوديو ثيم وهوية الأستاذ', desc: 'تصميم مظهر وألوان المنصة والعلامة المائية لطلابك', badge: 'الهوية', color: 'from-amber-600 to-amber-500', iconColor: 'text-[#F59E0B]' },
+    { href: '/teacher/profile-edit', icon: Edit, title: 'تعديل الملف الأكاديمي', desc: 'تحديث النبذة التعريفية والمواد والبيانات الشخصية', badge: 'الملف', color: 'from-slate-600 to-slate-700', iconColor: 'text-slate-400' },
   ];
 
   const offlineFeatures = [
-    { href: '/teacher/attendance', icon: UserCheck, title: 'تسجيل الحضور الأكاديمي', desc: 'مسح الباركود وتسجيل حضور وغياب الطلاب لحظياً', badge: 'Live QR', color: 'from-green-600 to-emerald-700', iconColor: 'text-green-500' },
-    { href: '/teacher/my-students', icon: Users, title: 'قائمة الطلاب المسجلين', desc: 'إدارة وتصفح بيانات وحسابات الطلاب المرتبطين', badge: 'Students', color: 'from-blue-600 to-indigo-700', iconColor: 'text-blue-500' },
-    { href: '/teacher/plans', icon: List, title: 'الخطط والمجموعات الدراسية', desc: 'إنشاء وتعديل المجموعات والمواعيد والمسارات', badge: 'Plans', color: 'from-indigo-600 to-violet-700', iconColor: 'text-indigo-500' },
-    { href: '/teacher/assistants', icon: Briefcase, title: 'المساعدون الأكاديميون', desc: 'إدارة وتعيين صلاحيات المساعدين والمشرفين', badge: 'Staff', color: 'from-slate-700 to-zinc-800', iconColor: 'text-slate-400' },
+    { href: '/teacher/attendance', icon: UserCheck, title: 'تسجيل الحضور الأكاديمي', desc: 'مسح الباركود وتسجيل حضور وغياب الطلاب لحظياً', badge: 'حضور QR', color: 'from-blue-600 to-blue-700', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/my-students', icon: Users, title: 'قائمة الطلاب المسجلين', desc: 'إدارة وتصفح بيانات وحسابات الطلاب المرتبطين', badge: 'الطلاب', color: 'from-amber-600 to-amber-500', iconColor: 'text-[#F59E0B]' },
+    { href: '/teacher/plans', icon: List, title: 'الخطط والمجموعات الدراسية', desc: 'إنشاء وتعديل المجموعات والمواعيد والمسارات', badge: 'الخطط', color: 'from-blue-600 to-indigo-700', iconColor: 'text-[#3B82F6]' },
+    { href: '/teacher/assistants', icon: Briefcase, title: 'المساعدون الأكاديميون', desc: 'إدارة وتعيين صلاحيات المساعدين والمشرفين', badge: 'الفريق', color: 'from-amber-600 to-orange-600', iconColor: 'text-[#F59E0B]' },
   ];
 
   if (isLoading) {
     return (
       <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <Skeleton className="h-44 w-full rounded-3xl bg-slate-200 dark:bg-zinc-800/60" />
+        <Skeleton className="h-44 w-full rounded-3xl bg-slate-200 dark:bg-[#131C2E]" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-zinc-800/60" />
-          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-zinc-800/60" />
-          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-zinc-800/60" />
-          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-zinc-800/60" />
+          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-[#131C2E]" />
+          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-[#131C2E]" />
+          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-[#131C2E]" />
+          <Skeleton className="h-28 rounded-2xl bg-slate-200 dark:bg-[#131C2E]" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
-            <Skeleton key={i} className="h-36 rounded-2xl bg-slate-200 dark:bg-zinc-800/60" />
+            <Skeleton key={i} className="h-36 rounded-2xl bg-slate-200 dark:bg-[#131C2E]" />
           ))}
         </div>
       </div>
@@ -756,18 +756,18 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
   if (!teacher) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center space-y-4 min-h-[60vh]">
-        <div className="p-6 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
-          <AlertCircle className="w-12 h-12 text-slate-400" />
+        <div className="p-6 rounded-full bg-slate-100 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B]">
+          <AlertCircle className="w-12 h-12 text-[#F59E0B]" />
         </div>
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">لم يتم العثور على حساب المحاضر</h2>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">يرجى تسجيل الدخول بحساب دكتور / محاضر معتمد للوصول إلى لوحة التحكم.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1">يرجى تسجيل الدخول بحساب دكتور / محاضر معتمد للوصول إلى لوحة التحكم.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={() => router.push('/login')} className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-5 rounded-xl">
+          <Button onClick={() => router.push('/login')} className="bg-[#2563EB] hover:bg-blue-700 text-white text-xs px-5 rounded-xl cursor-pointer">
             تسجيل الدخول
           </Button>
-          <Button onClick={() => router.push('/')} variant="outline" className="text-xs px-5 rounded-xl">
+          <Button onClick={() => router.push('/')} variant="outline" className="text-xs px-5 rounded-xl border-slate-200 dark:border-[#1E293B] cursor-pointer">
             الرئيسية
           </Button>
         </div>
@@ -780,32 +780,32 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
   return (
     <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 select-none">
       {/* 1. Header Profile Banner */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] p-6 sm:p-8 shadow-sm">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/5 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-500/5 dark:bg-emerald-600/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] p-6 sm:p-8 shadow-sm">
+        <div className="absolute top-0 end-0 w-96 h-96 bg-[#2563EB]/5 dark:bg-[#2563EB]/10 rounded-full blur-3xl pointer-events-none -me-20 -mt-20" />
+        <div className="absolute bottom-0 start-0 w-80 h-80 bg-[#F59E0B]/5 dark:bg-[#F59E0B]/10 rounded-full blur-3xl pointer-events-none -ms-20 -mb-20" />
 
         <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
-          <div className="flex flex-col md:flex-row items-center gap-5 text-center md:text-right">
+          <div className="flex flex-col md:flex-row items-center gap-5 text-center md:text-start">
             <div className="relative">
-              <Avatar className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border-4 border-white dark:border-zinc-900 shadow-xl ring-2 ring-blue-500/30">
+              <Avatar className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border-4 border-white dark:border-[#0F172A] shadow-xl ring-2 ring-[#3B82F6]/30">
                 <AvatarImage src={effectivePfp} className="object-cover" />
-                <AvatarFallback className="bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-3xl font-black rounded-3xl">
+                <AvatarFallback className="bg-gradient-to-br from-[#2563EB] to-blue-700 text-white text-3xl font-black rounded-3xl">
                   {teacher.name?.charAt(0) || 'D'}
                 </AvatarFallback>
               </Avatar>
-              <div className="absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shadow-md flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" />
+              <div className="absolute -bottom-1 -end-1 px-2.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-black shadow-md flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-[#F59E0B]" />
                 <span>معتمد</span>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap">
-                <span className="px-3 py-0.5 rounded-full text-[10px] font-mono font-black uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60 text-blue-600 dark:text-blue-400">
+                <span className="px-3 py-0.5 rounded-full text-[10px] font-mono font-black uppercase tracking-wider bg-blue-50 dark:bg-[#2563EB]/15 border border-blue-200 dark:border-[#3B82F6]/30 text-[#2563EB] dark:text-[#3B82F6]">
                   لوحة تحكم الأستاذ الجامعي
                 </span>
                 {doctorCode && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-zinc-700">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-50 dark:bg-[#F59E0B]/15 text-[#D97706] dark:text-[#F59E0B] border border-amber-200 dark:border-[#F59E0B]/30">
                     كود: [{doctorCode}]
                   </span>
                 )}
@@ -822,7 +822,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
               {teacher.subjects && teacher.subjects.length > 0 && (
                 <div className="flex items-center justify-center md:justify-start gap-1.5 pt-1 flex-wrap">
                   {teacher.subjects.map((s: string) => (
-                    <span key={s} className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-zinc-800">
+                    <span key={s} className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#1E293B]">
                       {s}
                     </span>
                   ))}
@@ -836,10 +836,10 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
             <Button
               asChild
               variant="outline"
-              className="rounded-2xl border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-bold gap-2 px-4 shadow-xs"
+              className="rounded-2xl border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] text-xs font-bold gap-2 px-4 shadow-xs"
             >
               <Link href={`/teacher?id=${teacherId}`}>
-                <Eye className="w-3.5 h-3.5 text-blue-500" />
+                <Eye className="w-3.5 h-3.5 text-[#3B82F6]" />
                 <span>معاينة البروفايل للطلاب</span>
               </Link>
             </Button>
@@ -851,70 +851,70 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       {/* 2. Dynamic Real KPIs & Performance Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         {/* Metric 1: Views */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-1">
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span className="font-bold text-[11px]">المشاهدات النشطة</span>
-            <div className="w-7 h-7 rounded-xl bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-7 h-7 rounded-xl bg-blue-50 dark:bg-[#2563EB]/15 flex items-center justify-center text-[#2563EB] dark:text-[#3B82F6]">
               <Eye className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
             {stats.views}
           </div>
           <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">مشاهدات البروفايل للطلاب</p>
         </div>
 
         {/* Metric 2: Courses */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-1">
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span className="font-bold text-[11px]">المقررات والمحاضرات</span>
-            <div className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/15 flex items-center justify-center text-[#D97706] dark:text-[#F59E0B]">
               <BookOpen className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
             {stats.courses}
           </div>
           <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">مقرر ومحاضرة مفعلة</p>
         </div>
 
         {/* Metric 3: Students */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-1">
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span className="font-bold text-[11px]">الطلاب المسجلين</span>
-            <div className="w-7 h-7 rounded-xl bg-violet-50 dark:bg-violet-950/50 flex items-center justify-center text-violet-600 dark:text-violet-400">
+            <div className="w-7 h-7 rounded-xl bg-blue-50 dark:bg-[#2563EB]/15 flex items-center justify-center text-[#2563EB] dark:text-[#3B82F6]">
               <Users className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
             {stats.studentsCount}
           </div>
           <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">طالب مسجل بالمنظومة</p>
         </div>
 
         {/* Metric 4: Plans */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-1">
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span className="font-bold text-[11px]">الخطط والمجموعات</span>
-            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 dark:text-amber-400">
+            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/15 flex items-center justify-center text-[#D97706] dark:text-[#F59E0B]">
               <List className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight tabular-nums">
             {stats.plansCount}
           </div>
           <p className="text-[10px] text-slate-600 dark:text-slate-400 font-medium">مجموعات دراسية نشطة</p>
         </div>
 
         {/* Metric 5: Rating */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-1 col-span-2 sm:col-span-2 lg:col-span-1">
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-1 col-span-2 sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span className="font-bold text-[11px]">التقييم الأكاديمي</span>
-            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-500">
-              <Star className="w-3.5 h-3.5 fill-amber-500" />
+            <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/15 flex items-center justify-center text-[#F59E0B]">
+              <Star className="w-3.5 h-3.5 fill-[#F59E0B]" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight flex items-center gap-1.5">
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight flex items-center gap-1.5 tabular-nums">
             <span>{stats.avgRating}</span>
             <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
           </div>
@@ -926,9 +926,9 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] animate-pulse" />
             <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              أدوات المقررات والمحتوى الأكاديمي (Online Modules)
+              أدوات المقررات والمحتوى الأكاديمي
             </h2>
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:inline-block">
@@ -943,20 +943,20 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="group relative overflow-hidden p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] hover:border-blue-500/50 dark:hover:border-blue-500/40 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between space-y-4"
+                className="group relative overflow-hidden p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:border-[#3B82F6]/60 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className={cn("w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-900 flex items-center justify-center transition-colors group-hover:scale-105", item.iconColor)}>
+                    <div className={cn("w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] flex items-center justify-center transition-colors group-hover:scale-105", item.iconColor)}>
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-zinc-800">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#1E293B]">
                       {item.badge}
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#2563EB] dark:group-hover:text-[#3B82F6] transition-colors">
                       {item.title}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
@@ -965,9 +965,9 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[11px] font-bold text-[#2563EB] dark:text-[#3B82F6]">
                   <span>فتح القسم</span>
-                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-0 group-hover:-translate-x-1 transition-transform" />
+                  <ArrowLeft className="w-3.5 h-3.5 ltr:rotate-180 group-hover:-translate-x-1 transition-transform" />
                 </div>
               </Link>
             );
@@ -979,9 +979,9 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
             <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              إدارة الحضور والطلاب والمساعدين (Center Operations)
+              إدارة الحضور والطلاب والمساعدين
             </h2>
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:inline-block">
@@ -996,20 +996,20 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="group relative overflow-hidden p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] hover:border-emerald-500/50 dark:hover:border-emerald-500/40 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between space-y-4"
+                className="group relative overflow-hidden p-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:border-[#F59E0B]/50 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className={cn("w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-900 flex items-center justify-center transition-colors group-hover:scale-105", item.iconColor)}>
+                    <div className={cn("w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] flex items-center justify-center transition-colors group-hover:scale-105", item.iconColor)}>
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-zinc-800">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#1E293B]">
                       {item.badge}
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#D97706] dark:group-hover:text-[#F59E0B] transition-colors">
                       {item.title}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
@@ -1018,9 +1018,9 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[11px] font-bold text-[#D97706] dark:text-[#F59E0B]">
                   <span>فتح القسم</span>
-                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-0 group-hover:-translate-x-1 transition-transform" />
+                  <ArrowLeft className="w-3.5 h-3.5 ltr:rotate-180 group-hover:-translate-x-1 transition-transform" />
                 </div>
               </Link>
             );
@@ -1029,11 +1029,11 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       </div>
 
       {/* 5. Database & Archive Tools */}
-      <div className="p-6 rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#0c101c] shadow-xs space-y-4">
+      <div className="p-6 rounded-3xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Database className="w-4 h-4 text-blue-500" />
+              <Database className="w-4 h-4 text-[#3B82F6]" />
               <span>النسخ الاحتياطي وحفظ بيانات المحاضر</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1046,17 +1046,17 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
               onClick={handleExportUABK}
               disabled={isExporting}
               variant="outline"
-              className="rounded-xl border-slate-300 dark:border-zinc-700 text-xs font-bold gap-2 px-4 shadow-xs"
+              className="rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-xs font-bold gap-2 px-4 shadow-xs cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-blue-500" />
+              <Download className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span>تصدير حزمة (.uabk)</span>
             </Button>
             <Button
               onClick={handleExportLocalData}
               variant="outline"
-              className="rounded-xl border-slate-300 dark:border-zinc-700 text-xs font-bold gap-2 px-4 shadow-xs"
+              className="rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-xs font-bold gap-2 px-4 shadow-xs cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-500" />
+              <Download className="w-3.5 h-3.5 text-[#F59E0B]" />
               <span>تصدير ملف Excel</span>
             </Button>
           </div>
@@ -1747,11 +1747,11 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                     If you just created an account, your details might take a moment to initialize.
                 </p>
                 <div className="flex gap-3 justify-center pt-2">
-                    <Button onClick={() => window.location.reload()} className="bg-blue-600 hover:bg-blue-500">
-                        Refresh
+                    <Button onClick={() => window.location.reload()} className="bg-[#2563EB] hover:bg-blue-700 text-white cursor-pointer">
+                        {isArabic ? 'تحديث الصفحة' : 'Refresh'}
                     </Button>
-                    <Button onClick={() => router.push('/login')} variant="outline" className="border-zinc-700">
-                        Sign In
+                    <Button onClick={() => router.push('/login')} variant="outline" className="border-slate-300 dark:border-[#1E293B] cursor-pointer">
+                        {isArabic ? 'تسجيل الدخول' : 'Sign In'}
                     </Button>
                 </div>
             </div>
@@ -1876,17 +1876,17 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         <Button
                             asChild
                             variant="outline"
-                            className="flex-1 sm:flex-initial h-11 px-4 rounded-2xl border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
+                            className="flex-1 sm:flex-initial h-11 px-4 rounded-2xl border-[#F59E0B]/30 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 text-[#D97706] dark:text-[#F59E0B] font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
                         >
                             <Link href="/library">
-                                <BookOpen className="w-4 h-4 text-emerald-500" />
+                                <BookOpen className="w-4 h-4 text-[#F59E0B]" />
                                 <span>{isArabic ? 'المكتبة' : 'Library'}</span>
                             </Link>
                         </Button>
                         <Button
                             onClick={() => { setAvatarTab('avatar'); setThemeModalOpen(true); }}
                             variant="outline"
-                            className="flex-1 sm:flex-initial h-11 px-4 rounded-2xl border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-900 dark:text-white font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
+                            className="flex-1 sm:flex-initial h-11 px-4 rounded-2xl border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-900 dark:text-white font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
                         >
                             <Palette className="w-4 h-4 text-[var(--accent)]" />
                             <span>{isArabic ? 'المظهر والأيقونات' : 'Themes & Icons'}</span>
@@ -1894,10 +1894,10 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         <Button
                             asChild
                             variant="outline"
-                            className="flex-1 sm:flex-initial h-11 px-3.5 rounded-2xl border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-900 dark:text-white font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
+                            className="flex-1 sm:flex-initial h-11 px-3.5 rounded-2xl border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-900 dark:text-white font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
                         >
                             <Link href="/settings">
-                                <Settings className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                                <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                                 <span>{isArabic ? 'الإعدادات' : 'Settings'}</span>
                             </Link>
                         </Button>
@@ -1918,14 +1918,16 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 background: isDark && activeCustomTheme?.cardCustomizations?.season_hero?.bgColor ? activeCustomTheme.cardCustomizations.season_hero.bgColor : undefined,
                             }}
                         >
-                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E293B] pb-3">
                                 <div>
-                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-zinc-400 font-semibold">
-                                        SCHOLAR DIGITAL PASS
+                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-slate-400 font-semibold">
+                                        {isArabic ? 'بطاقة رقمية معتمدة' : 'SCHOLAR DIGITAL PASS'}
                                     </span>
-                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">بطاقة الهوية الجامعية</h3>
+                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                        {isArabic ? 'بطاقة الهوية الجامعية' : 'University ID Card'}
+                                    </h3>
                                 </div>
-                                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.8)]" />
+                                <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] animate-pulse shadow-[0_0_10px_rgba(59,130,246,0.8)]" />
                             </div>
 
                             {/* Crisp High-Res QR Presentation */}
@@ -1950,19 +1952,19 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                         </div>
                                     </>
                                 ) : (
-                                    <div className="p-8 text-center text-zinc-400">
-                                        <QrCode className="w-12 h-12 mx-auto mb-2 text-zinc-400" />
-                                        <span className="text-xs">No Barcode</span>
+                                    <div className="p-8 text-center text-slate-400">
+                                        <QrCode className="w-12 h-12 mx-auto mb-2 text-slate-400" />
+                                        <span className="text-xs">{isArabic ? 'لا يوجد باركود' : 'No Barcode'}</span>
                                     </div>
                                 )}
                             </div>
 
                             {/* Barcode ID Display */}
                             <div className="text-center space-y-1">
-                                <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500 dark:text-zinc-400 font-semibold">
-                                    STUDENT CODE / كود الطالب
+                                <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400 font-semibold">
+                                    {isArabic ? 'كود الطالب' : 'STUDENT CODE'}
                                 </span>
-                                <div className="text-xl sm:text-2xl font-black font-mono tracking-widest text-[var(--accent)]">
+                                <div className="text-xl sm:text-2xl font-black font-mono tracking-widest text-[var(--accent)] tabular-nums">
                                     [ {student.barcodeId} ]
                                 </div>
                             </div>
@@ -1971,14 +1973,14 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             <div className="grid grid-cols-2 gap-2.5 pt-2">
                                 <button
                                     onClick={copyBarcode}
-                                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-xs"
+                                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-xs cursor-pointer"
                                 >
                                     <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
                                     <span>{isArabic ? 'نسخ الكود' : 'Copy ID'}</span>
                                 </button>
                                 <button
                                     onClick={downloadQR}
-                                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-xs"
+                                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-xs cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
                                     <span>{isArabic ? 'حفظ البطاقة' : 'Save QR'}</span>
@@ -1995,56 +1997,58 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             }}
                         >
                             {activeCustomTheme?.cardCustomizations?.registry?.badgeEmoji && (
-                                <div className="absolute top-3 right-3 text-xl select-none drop-shadow">
+                                <div className="absolute top-3 end-3 text-xl select-none drop-shadow">
                                     {activeCustomTheme.cardCustomizations.registry.badgeEmoji}
                                 </div>
                             )}
-                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E293B] pb-3">
                                 <div>
-                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-zinc-400 font-semibold">
-                                        ACADEMIC DOSSIER
+                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-slate-400 font-semibold">
+                                        {isArabic ? 'الملف الأكاديمي' : 'ACADEMIC DOSSIER'}
                                     </span>
-                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">بيانات القيد الجامعي</h3>
+                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                        {isArabic ? 'بيانات القيد الجامعي' : 'University Registration'}
+                                    </h3>
                                 </div>
                                 <GraduationCap className="w-4 h-4 text-[var(--accent)]" />
                             </div>
 
-                            <div className="space-y-3 divide-y divide-slate-100 dark:divide-zinc-800">
+                            <div className="space-y-3 divide-y divide-slate-100 dark:divide-[#1E293B]">
                                 {/* University */}
                                 <div className="pt-2.5 first:pt-0 flex items-start justify-between gap-3 text-xs">
-                                    <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                         <Building2 className="w-3.5 h-3.5 text-[var(--accent)]" />
                                         <span>{isArabic ? 'الجامعة' : 'University'}:</span>
                                     </span>
-                                    <span className="text-slate-900 dark:text-white font-semibold text-right max-w-[220px]">
+                                    <span className="text-slate-900 dark:text-white font-semibold text-end max-w-[220px]">
                                         {student.university || (isArabic ? 'غير محددة' : 'Not Specified')}
                                     </span>
                                 </div>
 
                                 {/* Faculty / Major */}
                                 <div className="pt-2.5 flex items-start justify-between gap-3 text-xs">
-                                    <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                         <School className="w-3.5 h-3.5 text-[var(--accent)]" />
                                         <span>{isArabic ? 'الكلية / التخصص' : 'Faculty / Major'}:</span>
                                     </span>
-                                    <span className="text-slate-900 dark:text-white font-semibold text-right max-w-[220px]">
+                                    <span className="text-slate-900 dark:text-white font-semibold text-end max-w-[220px]">
                                         {student.facultyLabel || student.facultyCategory || (isArabic ? 'كلية عامة' : 'General')}
                                     </span>
                                 </div>
 
                                 {/* Academic Year with Interactive Edit Option */}
                                 <div className="pt-2.5 flex items-center justify-between gap-3 text-xs">
-                                    <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                         <Calendar className="w-3.5 h-3.5 text-[var(--accent)]" />
                                         <span>{isArabic ? 'الفرقة الدراسية' : 'Academic Year'}:</span>
                                     </span>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-[var(--accent)] font-bold text-right">
+                                        <span className="text-[var(--accent)] font-bold text-end">
                                             {student.academicYearLabel || student.academicYear || student.grade || (isArabic ? 'الفرقة الأولى' : '1st Year')}
                                         </span>
                                         <button
                                             onClick={() => setAcademicYearModalOpen(true)}
-                                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-white/5 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-bold text-[10px] transition-all hover:scale-105 active:scale-95 shadow-2xs"
+                                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:bg-blue-50 dark:hover:bg-[#1E293B] text-[#2563EB] dark:text-[#3B82F6] font-bold text-[10px] transition-all hover:scale-105 active:scale-95 shadow-2xs cursor-pointer"
                                             title={isArabic ? 'تعديل الفرقة الدراسية' : 'Change Academic Year'}
                                         >
                                             {isArabic ? 'تعديل' : 'Change'}
@@ -2054,11 +2058,11 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
                                 {/* Governorate */}
                                 <div className="pt-2.5 flex items-start justify-between gap-3 text-xs">
-                                    <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                    <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                         <MapPin className="w-3.5 h-3.5 text-[var(--accent)]" />
                                         <span>{isArabic ? 'المحافظة' : 'Governorate'}:</span>
                                     </span>
-                                    <span className="text-slate-900 dark:text-white font-semibold text-right">
+                                    <span className="text-slate-900 dark:text-white font-semibold text-end">
                                         {student.governorate || (isArabic ? 'جمهورية مصر العربية' : 'Egypt')}
                                     </span>
                                 </div>
@@ -2066,11 +2070,11 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 {/* University ID */}
                                 {student.universityId && (
                                     <div className="pt-2.5 flex items-start justify-between gap-3 text-xs">
-                                        <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                        <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                             <QrCode className="w-3.5 h-3.5 text-[var(--accent)]" />
                                             <span>{isArabic ? 'الرقم الجامعي' : 'University ID'}:</span>
                                         </span>
-                                        <span className="text-slate-900 dark:text-white font-mono font-bold text-right">
+                                        <span className="text-slate-900 dark:text-white font-mono font-bold text-end tabular-nums">
                                             {student.universityId}
                                         </span>
                                     </div>
@@ -2079,11 +2083,11 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 {/* Phone Number */}
                                 {student.phoneNumber && (
                                     <div className="pt-2.5 flex items-start justify-between gap-3 text-xs">
-                                        <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5 shrink-0">
+                                        <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 shrink-0">
                                             <Phone className="w-3.5 h-3.5 text-[var(--accent)]" />
                                             <span>{isArabic ? 'رقم الهاتف' : 'Phone'}:</span>
                                         </span>
-                                        <span className="text-slate-900 dark:text-white font-mono font-medium text-right">
+                                        <span className="text-slate-900 dark:text-white font-mono font-medium text-end tabular-nums">
                                             {student.phoneNumber}
                                         </span>
                                     </div>
@@ -2092,17 +2096,17 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 {/* Academic Attendance Tracking (No payments, pure attendance) */}
                                 <div className="pt-3 flex items-center justify-between gap-3">
                                     <div className="space-y-0.5">
-                                        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 block font-semibold">
+                                        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-semibold">
                                             {isArabic ? 'سجل الحضور الأكاديمي' : 'ATTENDANCE LOGS'}
                                         </span>
-                                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                        <span className="text-xs font-bold text-[#2563EB] dark:text-[#3B82F6] flex items-center gap-1">
                                             <CheckCircle2 className="w-3.5 h-3.5" />
                                             {isArabic ? 'حساب حضور نشط' : 'Active Attendance'}
                                         </span>
                                     </div>
                                     <button
                                         onClick={() => setIsAttendanceModalOpen(true)}
-                                        className="py-1.5 px-3 rounded-xl border border-blue-200 dark:border-blue-900/40 bg-blue-50 dark:bg-white/5 hover:bg-blue-100 dark:hover:bg-white/10 text-blue-700 dark:text-white font-mono font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-xs"
+                                        className="py-1.5 px-3 rounded-xl border border-blue-200 dark:border-[#1E293B] bg-blue-50 dark:bg-[#0F172A] hover:bg-blue-100 dark:hover:bg-[#1E293B] text-blue-700 dark:text-white font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 shadow-xs cursor-pointer"
                                     >
                                         <History className="w-3.5 h-3.5 text-[var(--accent)]" />
                                         <span>{isArabic ? 'عرض السجل' : 'View History'}</span>
@@ -2125,14 +2129,14 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             }}
                         >
                             {activeCustomTheme?.cardCustomizations?.learning_track?.badgeEmoji && (
-                                <div className="absolute top-3 right-3 text-xl select-none drop-shadow">
+                                <div className="absolute top-3 end-3 text-xl select-none drop-shadow">
                                     {activeCustomTheme.cardCustomizations.learning_track.badgeEmoji}
                                 </div>
                             )}
-                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E293B] pb-3">
                                 <div>
-                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-zinc-400 font-semibold">
-                                        UNIVERSITY LECTURE VAULT
+                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-slate-400 font-semibold">
+                                        {isArabic ? 'خزانة المحاضرات' : 'UNIVERSITY LECTURE VAULT'}
                                     </span>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
                                         {isArabic ? 'المحاضرات وملخصات الكلية' : 'Enrolled Lectures & Summaries'}
@@ -2142,7 +2146,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             </div>
 
                             <div className="min-h-[180px]">
-                                <Suspense fallback={<div className="text-xs text-slate-500 dark:text-zinc-400 font-mono py-8 text-center">Loading university courses...</div>}>
+                                <Suspense fallback={<div className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">{isArabic ? 'جاري تحميل المقررات الجامعية...' : 'Loading university courses...'}</div>}>
                                     <StudentCourses studentId={studentId || ''} />
                                 </Suspense>
                             </div>
@@ -2157,14 +2161,14 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             }}
                         >
                             {activeCustomTheme?.cardCustomizations?.performance?.badgeEmoji && (
-                                <div className="absolute top-3 right-3 text-xl select-none drop-shadow">
+                                <div className="absolute top-3 end-3 text-xl select-none drop-shadow">
                                     {activeCustomTheme.cardCustomizations.performance.badgeEmoji}
                                 </div>
                             )}
-                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E293B] pb-3">
                                 <div>
-                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-zinc-400 font-semibold">
-                                        ASSESSMENT & BENCHMARKS
+                                    <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 dark:text-slate-400 font-semibold">
+                                        {isArabic ? 'التقييم والأداء' : 'ASSESSMENT & BENCHMARKS'}
                                     </span>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
                                         {isArabic ? 'نتائج الامتحانات وبنوك الأسئلة' : 'Performance & Exam Benchmarks'}
@@ -2174,7 +2178,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                             </div>
 
                             <div>
-                                <Suspense fallback={<div className="text-xs text-slate-500 dark:text-zinc-400 font-mono py-8 text-center">Loading assessment results...</div>}>
+                                <Suspense fallback={<div className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">{isArabic ? 'جاري تحميل نتائج الامتحانات...' : 'Loading assessment results...'}</div>}>
                                     <LatestTestResultCard 
                                         testAttemptId={student?.latestTestAttemptId} 
                                         studentId={studentId || ''}
@@ -2191,13 +2195,13 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
                 {/* 3. Pure Theme & Avatar Customizer Dialog */}
                 <Dialog open={themeModalOpen} onOpenChange={setThemeModalOpen}>
-                    <DialogContent className="max-w-xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-blue-500/30 text-slate-800 dark:text-white rounded-3xl p-6 shadow-2xl backdrop-blur-2xl transition-colors">
+                    <DialogContent className="max-w-xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] text-slate-800 dark:text-white rounded-3xl p-6 shadow-2xl backdrop-blur-2xl transition-colors">
                         <DialogHeader>
-                            <DialogTitle className="text-lg sm:text-xl font-bold font-mono tracking-wider text-[var(--accent)] uppercase flex items-center gap-2">
+                            <DialogTitle className="text-lg sm:text-xl font-bold tracking-wide text-[var(--accent)] flex items-center gap-2">
                                 <Palette className="w-5 h-5" />
                                 <span>{isArabic ? 'تخصيص الحساب والمظهر والأيقونات' : 'Account, Theme & Icons'}</span>
                             </DialogTitle>
-                            <DialogDescription className="text-slate-500 dark:text-zinc-400 text-xs">
+                            <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs">
                                 {isArabic 
                                     ? 'خصص صورتك الشخصية، بدّل بين النمطين الداكن والنهاري، واختر أيقونة المنصة المناسبة لأساتذتك.'
                                     : 'Customize your scholar avatar, toggle dark/light mode, and choose your preferred app icon.'
@@ -2206,15 +2210,15 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         </DialogHeader>
 
                         {/* Navigation Tabs */}
-                        <div className="flex items-center gap-2 border-b border-slate-100 dark:border-zinc-800 pb-3 mt-2 overflow-x-auto">
+                        <div className="flex items-center gap-2 border-b border-slate-100 dark:border-[#1E293B] pb-3 mt-2 overflow-x-auto">
                             <button
                                 type="button"
                                 onClick={() => setAvatarTab('avatar')}
                                 className={cn(
                                     "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0",
                                     avatarTab === 'avatar' 
-                                        ? "bg-[var(--accent)] text-white shadow-xs" 
-                                        : "bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-800"
+                                        ? "bg-[#2563EB] text-white shadow-xs" 
+                                        : "bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1E293B]"
                                 )}
                             >
                                 <span>🎓</span>
@@ -2226,11 +2230,11 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 className={cn(
                                     "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0",
                                     avatarTab === 'theme' 
-                                        ? "bg-[var(--accent)] text-white shadow-xs" 
-                                        : "bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-800"
+                                        ? "bg-[#2563EB] text-white shadow-xs" 
+                                        : "bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1E293B]"
                                 )}
                             >
-                                {isDarkMode ? <Moon className="w-3.5 h-3.5 text-blue-400" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
+                                {isDarkMode ? <Moon className="w-3.5 h-3.5 text-[#3B82F6]" /> : <Sun className="w-3.5 h-3.5 text-[#F59E0B]" />}
                                 <span>{isArabic ? 'النمط (داكن / فاتح)' : 'Dark / Light'}</span>
                             </button>
                             <button
@@ -2239,8 +2243,8 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                 className={cn(
                                     "flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0",
                                     avatarTab === 'icons' 
-                                        ? "bg-[var(--accent)] text-white shadow-xs" 
-                                        : "bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-800"
+                                        ? "bg-[#2563EB] text-white shadow-xs" 
+                                        : "bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1E293B]"
                                 )}
                             >
                                 <Smartphone className="w-3.5 h-3.5" />
@@ -2249,25 +2253,25 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         </div>
 
                         {avatarTab === 'avatar' ? (
-                            <div className="space-y-5 py-3 max-h-[420px] overflow-y-auto pr-1">
+                            <div className="space-y-5 py-3 max-h-[420px] overflow-y-auto pe-1">
                                 {/* Current Avatar Preview & Local Upload */}
-                                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900/50 border border-slate-200 dark:border-zinc-800">
-                                    <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[var(--accent)] shadow-md flex items-center justify-center bg-white dark:bg-slate-800 shrink-0">
+                                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B]">
+                                    <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[var(--accent)] shadow-md flex items-center justify-center bg-white dark:bg-[#131C2E] shrink-0">
                                         {customAvatarImg ? (
                                             <img src={customAvatarImg} alt="Avatar" className="w-full h-full object-cover" />
                                         ) : (
                                             <span className="text-3xl select-none leading-none">{avatarEmoji}</span>
                                         )}
                                     </div>
-                                    <div className="space-y-1.5 flex-1 text-center sm:text-right">
+                                    <div className="space-y-1.5 flex-1 text-center sm:text-start">
                                         <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                                             {isArabic ? 'صورة الملف الشخصي المحلية' : 'Local Profile Picture'}
                                         </h4>
-                                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                             {isArabic ? 'تُحفظ صورتك بأمان على متصفحك الحالي فقط.' : 'Saved securely only in your browser.'}
                                         </p>
                                         <div className="flex items-center justify-center sm:justify-start gap-2 pt-1 flex-wrap">
-                                            <label className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 transition-all">
+                                            <label className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-800 dark:text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 transition-all">
                                                 <Upload className="w-3 h-3 text-[var(--accent)]" />
                                                 <span>{isArabic ? 'رفع صورة من جهازك' : 'Upload Local Photo'}</span>
                                                 <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
@@ -2275,7 +2279,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                             {customAvatarImg && (
                                                 <button
                                                     onClick={handleRemoveCustomAvatar}
-                                                    className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 text-[11px] font-bold transition-all shadow-2xs"
+                                                    className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 text-[11px] font-bold transition-all shadow-2xs cursor-pointer"
                                                 >
                                                     {isArabic ? 'إزالة الصورة' : 'Remove Photo'}
                                                 </button>
@@ -2286,7 +2290,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
 
                                 {/* Avatar Presets Grid */}
                                 <div className="space-y-2">
-                                    <h4 className="text-xs font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                                         <span>✨</span>
                                         <span>{isArabic ? 'اختر الأفاتار المناسب لشخصيتك الأكاديمية:' : 'Or choose a scholar avatar preset:'}</span>
                                     </h4>
@@ -2300,12 +2304,12 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                                                     className={cn(
                                                         "p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95",
                                                         isSelected 
-                                                            ? "border-blue-600 bg-blue-50 dark:bg-blue-950/50 shadow-md ring-2 ring-blue-500" 
-                                                            : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/40 hover:border-slate-300 dark:hover:border-zinc-700"
+                                                            ? "border-[#2563EB] bg-blue-50 dark:bg-[#2563EB]/20 shadow-md ring-2 ring-[#3B82F6]" 
+                                                            : "border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F172A] hover:border-slate-300 dark:hover:border-slate-700"
                                                     )}
                                                 >
                                                     <span className="text-2xl sm:text-3xl leading-none">{preset.emoji}</span>
-                                                    <span className="text-[10px] font-bold text-slate-700 dark:text-zinc-300 truncate max-w-full">
+                                                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate max-w-full">
                                                         {isArabic ? preset.labelAr : preset.labelEn}
                                                     </span>
                                                 </button>

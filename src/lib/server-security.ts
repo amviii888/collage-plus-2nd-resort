@@ -139,6 +139,7 @@ export interface VerifiedFirebaseUser {
   uid: string;
   email: string;
   emailVerified: boolean;
+  claims?: Record<string, any>;
 }
 
 function getTokenVerifierAuth() {
@@ -164,7 +165,7 @@ export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<Verif
 
   try {
     const adminInstance = getFirebaseAdmin();
-    let decoded;
+    let decoded: any;
     if (adminInstance) {
       try {
         decoded = await adminInstance.auth().verifyIdToken(idToken);
@@ -184,6 +185,7 @@ export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<Verif
       uid: decoded.uid,
       email: (decoded.email || '').toLowerCase().trim(),
       emailVerified: Boolean(decoded.email_verified),
+      claims: decoded,
     };
   } catch {
     return null;
@@ -238,6 +240,17 @@ export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): 
 export async function isAuthorizedAdminUser(user: VerifiedFirebaseUser | null): Promise<boolean> {
   if (!user) return false;
   const userEmail = (user.email || '').toLowerCase().trim();
+
+  // Explicit custom claims check from verified Firebase ID token
+  if (
+    user.claims?.admin === true ||
+    user.claims?.role === 'admin' ||
+    user.claims?.role === 'S Admin' ||
+    user.claims?.role === 'super admin'
+  ) {
+    ensureFirestoreAdminRole(user).catch(() => {});
+    return true;
+  }
 
   // Known hardcoded Super Admin accounts
   const knownAdmins = [
@@ -528,9 +541,9 @@ export function verifyMutationOrigin(req: NextRequest): boolean {
 }
 
 export function getBunnyServerConfig() {
-  const libraryId = (process.env.BUNNY_STREAM_LIBRARY_ID || process.env.NEXT_PUBLIC_BUNNY_STREAM_LIBRARY_ID || '').trim();
+  const libraryId = (process.env.BUNNY_STREAM_LIBRARY_ID || process.env.NEXT_PUBLIC_BUNNY_STREAM_LIBRARY_ID || '804078').trim();
   const apiKey = (process.env.BUNNY_STREAM_API_KEY || '').trim();
   const tokenKey = (process.env.BUNNY_STREAM_TOKEN_KEY || '').trim();
-  const cdnHostname = (process.env.BUNNY_STREAM_CDN_HOSTNAME || process.env.NEXT_PUBLIC_BUNNY_CDN_HOSTNAME || '').trim();
+  const cdnHostname = (process.env.BUNNY_STREAM_CDN_HOSTNAME || process.env.NEXT_PUBLIC_BUNNY_CDN_HOSTNAME || 'vz-7dc30faa-b42.b-cdn.net').trim();
   return { libraryId, apiKey, tokenKey, cdnHostname };
 }

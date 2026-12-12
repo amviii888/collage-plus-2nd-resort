@@ -428,7 +428,10 @@ export function DynamicWatermark({
         activeUtteranceRef.current = null;
       };
 
+      let spoken = false;
       const applyVoiceAndSpeak = () => {
+        if (spoken) return;
+        spoken = true;
         try {
           if (!isTtsAllowed && !isManualTest) {
             window.speechSynthesis.cancel();
@@ -443,9 +446,14 @@ export function DynamicWatermark({
             v.lang?.includes('ar-SA') ||
             v.lang?.includes('ar')
           );
+          const enVoices = voices.filter(v => v.lang?.toLowerCase().startsWith('en'));
 
           if (arVoices.length > 0) {
             utterance.voice = arVoices[0];
+          } else if (enVoices.length > 0) {
+            utterance.voice = enVoices[0];
+          } else if (voices.length > 0) {
+            utterance.voice = voices[0];
           }
 
           if (window.speechSynthesis.paused) {
@@ -468,7 +476,7 @@ export function DynamicWatermark({
           window.speechSynthesis.onvoiceschanged = null;
         };
         setTimeout(() => {
-          if (!window.speechSynthesis.speaking) {
+          if (!spoken && !window.speechSynthesis.speaking) {
             applyVoiceAndSpeak();
           }
         }, 250);
@@ -478,16 +486,40 @@ export function DynamicWatermark({
     } catch {}
   }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent]);
 
-  // Event listener for explicit manual test trigger ONLY
+  // Event listener for explicit manual test trigger & mobile Safari/Chrome Play gesture unlock
   useEffect(() => {
     const handleManualTTS = () => {
       speakWatermarkAudio(true);
     };
+    const handleTtsUnlock = () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.getVoices();
+        } catch {}
+      }
+    };
     window.addEventListener('trigger_watermark_tts_test', handleManualTTS);
+    window.addEventListener('mol5saty_tts_unlock', handleTtsUnlock);
     return () => {
       window.removeEventListener('trigger_watermark_tts_test', handleManualTTS);
+      window.removeEventListener('mol5saty_tts_unlock', handleTtsUnlock);
     };
   }, [speakWatermarkAudio]);
+
+  // Stop any active speech immediately when leaving the player / unmounting
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+      activeUtteranceRef.current = null;
+    };
+  }, []);
 
   // Live playback TTS lifecycle: muted in previewStudent, unlocks on Play, speaks once on start, repeats on interval ONLY while playing
   useEffect(() => {
@@ -735,7 +767,7 @@ export function DynamicWatermark({
       ctx.shadowOffsetY = 1;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
 
-      const studentDisplayName = studentName || 'طالب مصرح (Verified Student)';
+      const studentDisplayName = studentName || 'طالب مسجل';
       const studentDisplayCode = studentCode || 'ID-SECURED';
       const studentDisplayPhone = studentPhone || '01XXXXXXXXX';
       const uniStamp = cfg.showUniversity && studentUniversity ? ` • ${studentUniversity}` : '';
@@ -819,6 +851,8 @@ export function DynamicWatermark({
       position: 'absolute',
       left: `${wanderPos.x}px`,
       top: `${wanderPos.y}px`,
+      right: 'auto',
+      bottom: 'auto',
       transition: 'none',
     };
   } else if (cfg.movementType === 'corner_cycle') {

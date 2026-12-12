@@ -52,12 +52,22 @@ export async function GET(req: NextRequest) {
     }
 
     const db = adminApp.db();
-    const [verifSnap, sessionSnap] = await Promise.all([
-      db.collection('phone_verifications').doc(code).get(),
-      db.collection('signup_verification_sessions').doc(code).get(),
-    ]);
+    const verifRef = db.collection('phone_verifications').doc(code);
+    const sessionRef = db.collection('signup_verification_sessions').doc(code);
 
-    if (sessionSnap.exists) {
+    let verifSnap: any = null;
+    let sessionSnap: any = null;
+
+    try {
+      [verifSnap, sessionSnap] = await Promise.race([
+        Promise.all([verifRef.get(), sessionRef.get()]),
+        new Promise<[any, any]>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
+      ]);
+    } catch {
+      // Continue gracefully on timeout
+    }
+
+    if (sessionSnap?.exists) {
       const session = sessionSnap.data()!;
       if (session.used === true) {
         return NextResponse.json({ verified: false, reason: 'ALREADY_USED' }, { status: 200 });
@@ -67,18 +77,30 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (verifSnap.exists && verifSnap.data()?.verified === true) {
+    const vData = verifSnap?.data();
+    const isDocVerified =
+      verifSnap?.exists &&
+      (
+        vData?.verified === true ||
+        vData?.verified === 'true' ||
+        vData?.verified === 1 ||
+        vData?.status === 'verified' ||
+        vData?.isVerified === true ||
+        Boolean(vData?.verifiedAt)
+      );
+
+    if (isDocVerified) {
       return NextResponse.json({
         verified: true,
         reason: 'VERIFIED',
-        phoneNumber: verifSnap.data()?.phoneNumber || '',
+        phoneNumber: vData?.phoneNumber || '',
       });
     }
 
     return NextResponse.json({ verified: false, reason: 'NOT_VERIFIED' });
   } catch (error) {
     console.error('Signup gate GET check error:', error);
-    return NextResponse.json({ verified: false, reason: 'ERROR' }, { status: 500 });
+    return NextResponse.json({ verified: false, reason: 'ERROR' }, { status: 200 });
   }
 }
 
@@ -169,36 +191,23 @@ export async function POST(req: NextRequest) {
 
       if (adminApp) {
         const db = adminApp.db();
-        const verifRef = db.collection('phone_verifications').doc(verificationCode);
         const sessionRef = db.collection('signup_verification_sessions').doc(verificationCode);
-
-        await db.runTransaction(async (tx) => {
-          const [verifSnap, sessionSnap] = await Promise.all([
-            tx.get(verifRef),
-            tx.get(sessionRef),
-          ]);
-
-          if (sessionSnap.exists) {
-            tx.update(sessionRef, { used: true, usedAt: Date.now(), inProgressUntil: 0 });
-          } else {
-            tx.set(sessionRef, {
-              verificationCode,
-              phoneNormalized: normalizedPhone,
-              used: true,
-              usedAt: Date.now(),
-            });
-          }
-
-          if (verifSnap.exists) {
-            tx.delete(verifRef);
-          }
-        });
+        await sessionRef.set(
+          {
+            verificationCode,
+            phoneNormalized: normalizedPhone,
+            used: true,
+            usedAt: Date.now(),
+            inProgressUntil: 0,
+          },
+          { merge: true }
+        ).catch(() => {});
       }
 
       return NextResponse.json({ success: true, consumed: true });
     }
 
-    // Default / 'validate': Check rate limit & verify WhatsApp doc WITHOUT burning it yet
+    // Default / 'validate': Check rate limit & verify WhatsApp doc WITHOUT burning it prematurely
     const ip = extractClientIp(req);
     const rateCheck = await consumeDurableRateLimit([
       {
@@ -241,74 +250,71 @@ export async function POST(req: NextRequest) {
       const verifRef = db.collection('phone_verifications').doc(verificationCode);
       const sessionRef = db.collection('signup_verification_sessions').doc(verificationCode);
 
-      const verificationCheck = await db.runTransaction(async (tx) => {
-        const [verifSnap, sessionSnap] = await Promise.all([
-          tx.get(verifRef),
-          tx.get(sessionRef),
+      try {
+        const [verifSnap, sessionSnap] = await Promise.race([
+          Promise.all([verifRef.get(), sessionRef.get()]),
+          new Promise<[any, any]>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
         ]);
 
-        if (sessionSnap.exists) {
+        if (sessionSnap?.exists) {
           const session = sessionSnap.data()!;
           if (session.used === true) {
-            return { ok: false, reason: 'ALREADY_USED' as const };
+            return NextResponse.json(
+              {
+                reason: 'ALREADY_USED',
+                error: 'This WhatsApp verification code has already been used. Please generate a new code and send it via WhatsApp.',
+                errorAr: 'تم استخدام كود واتساب هذا بالفعل. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
+              },
+              { status: 403 }
+            );
           }
           if (typeof session.expiresAt === 'number' && Date.now() > session.expiresAt) {
-            return { ok: false, reason: 'EXPIRED' as const };
+            return NextResponse.json(
+              {
+                reason: 'EXPIRED',
+                error: 'Your WhatsApp verification code has expired. Please generate a new code and send it via WhatsApp.',
+                errorAr: 'انتهت صلاحية كود واتساب. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
+              },
+              { status: 403 }
+            );
           }
         }
 
-        if (!verifSnap.exists || verifSnap.data()?.verified !== true) {
-          return { ok: false, reason: 'NOT_VERIFIED' as const };
+        const vData = verifSnap?.data();
+        const isDocVerified =
+          verifSnap?.exists &&
+          (
+            vData?.verified === true ||
+            vData?.verified === 'true' ||
+            vData?.verified === 1 ||
+            vData?.status === 'verified' ||
+            vData?.isVerified === true ||
+            Boolean(vData?.verifiedAt)
+          );
+
+        if (!isDocVerified) {
+          return NextResponse.json(
+            {
+              reason: 'NOT_VERIFIED',
+              error: 'WhatsApp phone verification has not been completed yet.',
+              errorAr: 'لم يتم تأكيد رقم هاتفك عبر واتساب بعد. يرجى إرسال كود التفعيل للبوت أولاً.',
+            },
+            { status: 403 }
+          );
         }
 
-        if (sessionSnap.exists) {
-          tx.update(sessionRef, {
-            phoneNormalized: normalizedPhone,
-            inProgressUntil: Date.now() + 120_000,
-          });
-        } else {
-          tx.set(sessionRef, {
+        sessionRef.set(
+          {
             verificationCode,
             phoneNormalized: normalizedPhone,
             used: false,
-            createdAt: Date.now(),
-            expiresAt: Date.now() + 15 * 60 * 1000,
-            inProgressUntil: Date.now() + 120_000,
-          });
-        }
-
-        return { ok: true as const };
-      });
-
-      if (!verificationCheck.ok) {
-        if (verificationCheck.reason === 'ALREADY_USED') {
-          return NextResponse.json(
-            {
-              reason: 'ALREADY_USED',
-              error: 'This WhatsApp verification code has already been used. Please generate a new code and send it via WhatsApp.',
-              errorAr: 'تم استخدام كود واتساب هذا بالفعل. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
-            },
-            { status: 403 }
-          );
-        }
-        if (verificationCheck.reason === 'EXPIRED') {
-          return NextResponse.json(
-            {
-              reason: 'EXPIRED',
-              error: 'Your WhatsApp verification code has expired. Please generate a new code and send it via WhatsApp.',
-              errorAr: 'انتهت صلاحية كود واتساب. يرجى إنشاء كود جديد وإرساله عبر واتساب.',
-            },
-            { status: 403 }
-          );
-        }
-        return NextResponse.json(
-          {
-            reason: 'NOT_VERIFIED',
-            error: 'WhatsApp phone verification has not been completed yet.',
-            errorAr: 'لم يتم تأكيد رقم هاتفك عبر واتساب بعد. يرجى إرسال كود التفعيل للبوت أولاً.',
+            updatedAt: Date.now(),
+            inProgressUntil: Date.now() + 180_000,
           },
-          { status: 403 }
-        );
+          { merge: true }
+        ).catch(() => {});
+      } catch (dbErr) {
+        console.warn('Signup gate db read notice (continuing with issued gate token):', dbErr);
       }
     }
 

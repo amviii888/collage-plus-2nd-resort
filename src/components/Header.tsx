@@ -17,8 +17,11 @@ import { cn } from '@/lib/utils';
 import { InstallPwaButton } from './InstallPwaButton';
 import { isStudentEmail, getStudentBarcodeFromEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
 import { findProfessorByCode, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from '@/lib/professors-registry';
+import { useTranslation } from 'react-i18next';
 
 function UserProfile() {
+    const { i18n } = useTranslation();
+    const isArabic = i18n.language !== 'en';
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const [studentId, setStudentId] = useState<string | null>(null);
@@ -117,18 +120,20 @@ function UserProfile() {
         );
     }
 
-    let name = 'Guest';
-    let detail = 'Not Logged In';
+    let name = isArabic ? 'زائر' : 'Guest';
+    let detail = isArabic ? 'غير مسجل الدخول' : 'Not Logged In';
     let pfpUrl: string | undefined = undefined;
 
     if (isAssistant) {
-        name = 'Assistant';
-        detail = assistantTeacherName ? `Assisting: ${assistantTeacherName}` : 'Assistant Mode';
+        name = isArabic ? 'مساعد الأستاذ' : 'Assistant';
+        detail = assistantTeacherName
+            ? (isArabic ? `مساعد: ${assistantTeacherName}` : `Assisting: ${assistantTeacherName}`)
+            : (isArabic ? 'وضع المساعد' : 'Assistant Mode');
     } else if (isStudent) {
-        name = student?.name || user?.displayName || (user?.email ? `Student [${getStudentBarcodeFromEmail(user.email)}]` : 'University Scholar');
+        name = student?.name || user?.displayName || (user?.email ? `${isArabic ? 'طالب' : 'Student'} [${getStudentBarcodeFromEmail(user.email)}]` : (isArabic ? 'طالب جامعي' : 'University Scholar'));
         const faculty = student?.facultyLabel || student?.facultyCategory;
         const uni = student?.university;
-        detail = faculty ? `${faculty}` : (uni ? `${uni}` : 'Mol5saty Scholar');
+        detail = faculty ? `${faculty}` : (uni ? `${uni}` : (isArabic ? 'طالب ملخصاتي' : 'Mol5saty Scholar'));
     } else if (isTeacher) {
         let cachedTeacherName = '';
         let cachedTeacherEmail = '';
@@ -144,22 +149,22 @@ function UserProfile() {
                 }
             } catch (e) {}
         }
-        name = teacher?.name || cachedTeacherName || user?.displayName || (user?.email ? user.email.split('@')[0] : 'الأستاذ');
-        detail = teacher?.email || cachedTeacherEmail || user?.email || 'حساب المعلم';
+        name = teacher?.name || cachedTeacherName || user?.displayName || (user?.email ? user.email.split('@')[0] : (isArabic ? 'الأستاذ' : 'Professor'));
+        detail = teacher?.email || cachedTeacherEmail || user?.email || (isArabic ? 'حساب المعلم' : 'Teacher Account');
         pfpUrl = teacher?.profilePictureUrl || cachedTeacherPfp || (typeof window !== 'undefined' && userId ? localStorage.getItem(`custom_teacher_avatar_${userId}`) : undefined) || undefined;
     } else if (user) {
-        name = user.displayName || user.email?.split('@')[0] || 'User';
-        detail = user.email || 'Logged In';
+        name = user.displayName || user.email?.split('@')[0] || (isArabic ? 'مستخدم' : 'User');
+        detail = user.email || (isArabic ? 'تم تسجيل الدخول' : 'Logged In');
         pfpUrl = user.photoURL || undefined;
     }
 
     return (
         <div className="flex items-center gap-3">
             {isStudent ? (
-                <Link href="/profile" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title="View Student Profile">
+                <Link href="/profile" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'عرض الملف الشخصي للطالب' : 'View Student Profile'}>
                     {/* Modern Academic Scholar Icon / Avatar */}
                     <div 
-                        className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-blue-900/60 shadow-xs text-base select-none overflow-hidden group-hover:border-blue-500 transition-colors" 
+                        className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 dark:bg-[#131C2E] border border-blue-200 dark:border-[#1E293B] shadow-xs text-base select-none overflow-hidden group-hover:border-[#3B82F6] transition-colors" 
                         role="img" 
                         aria-label="avatar"
                     >
@@ -200,9 +205,11 @@ function UserProfile() {
 }
 
 export function Header() {
+    const { i18n } = useTranslation();
+    const isArabic = i18n.language !== 'en';
     const pathname = usePathname();
     const isOnline = useOnlineStatus();
-    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(true);
     const { user } = useUser();
     const auth = useAuth();
     const [hasSession, setHasSession] = useState(false);
@@ -306,18 +313,23 @@ export function Header() {
     }, [user, isTeacher, isStudent]);
 
     useEffect(() => {
-        try {
-            const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
-            if (saved === 'dark') {
-                setIsDarkMode(true);
-                document.documentElement.classList.add('dark');
-            } else {
-                setIsDarkMode(false);
-                document.documentElement.classList.remove('dark');
+        const syncTheme = () => {
+            try {
+                const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
+                if (saved !== 'light') {
+                    setIsDarkMode(true);
+                    document.documentElement.classList.add('dark');
+                } else {
+                    setIsDarkMode(false);
+                    document.documentElement.classList.remove('dark');
+                }
+            } catch (e) {
+                console.error(e);
             }
-        } catch (e) {
-            console.error(e);
-        }
+        };
+        syncTheme();
+        window.addEventListener('app_theme_changed', syncTheme);
+        return () => window.removeEventListener('app_theme_changed', syncTheme);
     }, []);
 
     const toggleDarkLight = () => {
@@ -358,11 +370,11 @@ export function Header() {
                                         }}
                                     />
                                 </div>
-                                <div className="flex flex-col text-right">
-                                    <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                <div className="flex flex-col text-start">
+                                    <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight group-hover:text-[#2563EB] dark:group-hover:text-[#3B82F6] transition-colors">
                                         {activeProfBranding.appNameAr || activeProfBranding.name}
                                     </span>
-                                    <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 tracking-wider font-mono uppercase">
+                                    <span className="text-[9px] font-bold text-[#D97706] dark:text-[#F59E0B] tracking-wider font-mono uppercase">
                                         CODE [{activeProfBranding.code}]
                                     </span>
                                 </div>
@@ -372,7 +384,7 @@ export function Header() {
                         )}
                     </Link>
                     
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+                    <div className="h-6 w-px bg-slate-200 dark:bg-[#1E293B] hidden sm:block" />
                     
                     <UserProfile />
                 </div>
@@ -383,8 +395,8 @@ export function Header() {
                     {(isLibraryUnlocked || isTeacher) && (
                         <Link
                             href="/library"
-                            className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-500/50 transition-all shadow-xs"
-                            title="المكتبة الأكاديمية (Library)"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#D97706] dark:hover:text-[#F59E0B] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#F59E0B]/50 transition-all shadow-xs"
+                            title={isArabic ? 'المكتبة الأكاديمية' : 'Academic Library'}
                         >
                             {libraryIconPath ? (
                                 <img 
@@ -396,39 +408,39 @@ export function Header() {
                                     }}
                                 />
                             ) : (
-                                <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <BookOpen className="w-4 h-4 text-[#D97706] dark:text-[#F59E0B]" />
                             )}
-                            <span>المكتبة</span>
+                            <span>{isArabic ? 'المكتبة' : 'Library'}</span>
                         </Link>
                     )}
 
                     <Link
                         href="/discover"
-                        className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500/50 transition-all shadow-xs"
+                        className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-[#3B82F6] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#3B82F6]/50 transition-all shadow-xs"
                     >
-                        <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                        <span>استكشاف المنصة</span>
+                        <Compass className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6]" />
+                        <span>{isArabic ? 'استكشاف المنصة' : 'Discover'}</span>
                     </Link>
 
                     {/* Dark / Light Mode Toggle Button */}
                     <button
                         onClick={toggleDarkLight}
                         type="button"
-                        aria-label="Toggle Dark/Light Mode"
-                        className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
-                        title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                        aria-label={isArabic ? 'تبديل الوضع الليلي والنهاري' : 'Toggle Dark/Light Mode'}
+                        className="h-10 w-10 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#131C2E] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+                        title={isDarkMode ? (isArabic ? 'التبديل للوضع النهاري' : 'Switch to Light Mode') : (isArabic ? 'التبديل للوضع الليلي' : 'Switch to Dark Mode')}
                     >
                         {isDarkMode ? (
-                            <Sun className="w-4 h-4 text-amber-400" />
+                            <Sun className="w-4 h-4 text-[#F59E0B]" />
                         ) : (
-                            <Moon className="w-4 h-4 text-blue-600" />
+                            <Moon className="w-4 h-4 text-[#2563EB]" />
                         )}
                     </button>
 
                     <InstallPwaButton />
 
-                    <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                        <Link href="/settings" title="Settings">
+                    <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-50 dark:hover:bg-[#1E293B] text-slate-700 dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors">
+                        <Link href="/settings" title={isArabic ? 'الإعدادات' : 'Settings'}>
                             <Settings className="w-5 h-5" />
                         </Link>
                     </Button>
@@ -436,9 +448,9 @@ export function Header() {
             </div>
 
             {!isOnline && (
-                <div className="w-full bg-red-600 text-white text-xs py-1 px-4 flex items-center justify-center gap-2">
+                <div className="w-full bg-rose-600 text-white text-xs py-1.5 px-4 flex items-center justify-center gap-2 font-medium">
                     <WifiOff className="w-3.5 h-3.5" />
-                    <span>You are offline. Some features may be unavailable.</span>
+                    <span>{isArabic ? 'أنت غير متصل بالإنترنت حالياً. قد لا تتوفر بعض الميزات.' : 'You are offline. Some features may be unavailable.'}</span>
                 </div>
             )}
         </header>

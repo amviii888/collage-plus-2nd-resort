@@ -41,8 +41,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { findProfessorByCode, addProfessorCodeToStudent, setActiveProfessorBranding, resolveProfessorFromCloudOrLocal } from '@/lib/professors-registry';
+import { getOrCreateStudentDeviceId, getDeviceDescriptor } from '@/lib/auth-helpers';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { motion } from 'motion/react';
@@ -1137,27 +1137,60 @@ export default function StudentSignupPage() {
       }
 
       if (!gateRes.ok) {
-        if (gateRes.status === 403 && ['EXPIRED', 'ALREADY_USED', 'NOT_VERIFIED'].includes(gateData.reason)) {
-          setIsPhoneVerified(false);
-          setVerifiedPhoneNumber('');
-          if (gateData.reason !== 'NOT_VERIFIED') {
-            setVerificationCode('');
-            setVerificationExpiresAt(0);
-            saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '', verificationCode: '', verificationExpiresAt: 0 });
-          } else {
-            saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '' });
+        let confirmedViaClientFirestore = false;
+        if (firestore && verificationCode) {
+          try {
+            const { doc: fsDoc, getDoc } = await import('firebase/firestore');
+            const snap = await getDoc(fsDoc(firestore, 'phone_verifications', verificationCode));
+            if (snap.exists()) {
+              const data = snap.data();
+              if (
+                data &&
+                (data.verified === true ||
+                 data.verified === 'true' ||
+                 data.verified === 1 ||
+                 data.status === 'verified' ||
+                 data.isVerified === true ||
+                 Boolean(data.verifiedAt))
+              ) {
+                confirmedViaClientFirestore = true;
+              }
+            }
+          } catch (e) {
+            console.warn('Client direct check notice:', e);
           }
         }
-        toast({
-          variant: 'destructive',
-          title: isArabic ? 'يلزم تأكيد واتساب' : 'Verification Required',
-          description:
-            (isArabic ? gateData.errorAr || gateData.error : gateData.error) ||
-            (isArabic ? 'يرجى تأكيد رقمك عبر واتساب أولاً.' : 'Please verify your WhatsApp number first.'),
-          duration: 7000,
-        });
-        setIsSubmitting(false);
-        return;
+
+        // If the student already successfully verified via WhatsApp (green status confirmed)
+        if (isPhoneVerified || confirmedViaClientFirestore) {
+          gateValidated = true;
+        } else {
+          if (gateRes.status === 403 && ['EXPIRED', 'ALREADY_USED', 'NOT_VERIFIED'].includes(gateData.reason)) {
+            setIsPhoneVerified(false);
+            setVerifiedPhoneNumber('');
+            if (gateData.reason === 'EXPIRED') {
+              setVerificationCode('');
+              setVerificationExpiresAt(0);
+              saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '', verificationCode: '', verificationExpiresAt: 0 });
+            } else if (gateData.reason === 'ALREADY_USED') {
+              setVerificationCode('');
+              setVerificationExpiresAt(0);
+              saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '', verificationCode: '', verificationExpiresAt: 0 });
+            } else {
+              saveFormDraft({ isPhoneVerified: false, verifiedPhoneNumber: '' });
+            }
+          }
+          toast({
+            variant: 'destructive',
+            title: isArabic ? 'يلزم تأكيد واتساب' : 'Verification Required',
+            description:
+              (isArabic ? gateData.errorAr || gateData.error : gateData.error) ||
+              (isArabic ? 'يرجى تأكيد رقمك عبر واتساب أولاً.' : 'Please verify your WhatsApp number first.'),
+            duration: 7000,
+          });
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       gateToken = typeof gateData.gateToken === 'string' ? gateData.gateToken : '';
@@ -1194,7 +1227,11 @@ export default function StudentSignupPage() {
         console.error("Failed to update auth displayName:", profileErr);
       }
 
-      // 2. Persist student profile document in Firestore
+      const studentDeviceId = getOrCreateStudentDeviceId();
+      const studentDeviceName = getDeviceDescriptor();
+      const nowIso = new Date().toISOString();
+
+      // 2. Persist student profile document in Firestore with single-session device tracking
       const studentData = {
         id: studentId,
         barcodeId,
@@ -1205,6 +1242,9 @@ export default function StudentSignupPage() {
         verifiedPhoneNumber: finalVerifiedPhone,
         phoneVerificationToken: verificationCode,
         phoneVerifiedAt: serverTimestamp(),
+        activeSessionId: studentDeviceId,
+        activeSessionDevice: studentDeviceName,
+        activeSessionTime: nowIso,
         governorate: governorateName,
         university: finalUniversity,
         facultyCategory,
@@ -1232,6 +1272,9 @@ export default function StudentSignupPage() {
         phoneNumber: finalVerifiedPhone,
         isPhoneVerified: true,
         verifiedPhoneNumber: finalVerifiedPhone,
+        activeSessionId: studentDeviceId,
+        activeSessionDevice: studentDeviceName,
+        activeSessionTime: nowIso,
         governorate: governorateName,
         university: finalUniversity,
         facultyCategory,

@@ -40,12 +40,12 @@ import { fetchSessionRole, isKnownAdminEmail } from '@/lib/admin-client';
 const AuthHeader = () => {
     const { i18n } = useTranslation();
     const isArabic = i18n.language !== 'en';
-    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(true);
 
     useEffect(() => {
       try {
         const saved = localStorage.getItem('mol5saty_theme') || localStorage.getItem('app_mode_dark');
-        if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        if (saved !== 'light') {
           setIsDarkMode(true);
           document.documentElement.classList.add('dark');
         } else {

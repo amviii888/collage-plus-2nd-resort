@@ -207,8 +207,12 @@ export async function registerStudentDeviceSessionInCloud(
   try {
     let fs = firestoreInstance;
     if (!fs) {
-      const { getFirebaseServices } = await import('@/lib/firebase');
-      fs = getFirebaseServices().firestore;
+      const { getApps, getApp } = await import('firebase/app');
+      const { getFirestore } = await import('firebase/firestore');
+      const apps = getApps();
+      if (apps.length > 0) {
+        fs = getFirestore(getApp());
+      }
     }
     if (!fs) return;
 
@@ -242,8 +246,12 @@ export async function clearStudentDeviceSessionInCloud(
   try {
     let fs = firestoreInstance;
     if (!fs) {
-      const { getFirebaseServices } = await import('@/lib/firebase');
-      fs = getFirebaseServices().firestore;
+      const { getApps, getApp } = await import('firebase/app');
+      const { getFirestore } = await import('firebase/firestore');
+      const apps = getApps();
+      if (apps.length > 0) {
+        fs = getFirestore(getApp());
+      }
     }
     if (!fs) return;
 

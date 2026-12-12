@@ -47,7 +47,8 @@ export function UnlockCollectionDialog({
   courses = [],
   onUnlocked
 }: UnlockCollectionDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isArabic = i18n.language !== 'en';
   const { toast } = useToast();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'request' | 'code'>('request');
@@ -129,14 +130,14 @@ export function UnlockCollectionDialog({
     setError(null);
     
     if (!firestore || !auth) {
-      setError("System not ready. Please try again in a moment.");
+      setError(isArabic ? "النظام غير جاهز حالياً. يرجى المحاولة مرة أخرى بعد لحظة." : "System not ready. Please try again in a moment.");
       setIsSubmitting(false);
       return;
     }
 
     const cleanCode = code.toUpperCase().trim();
     if (!cleanCode) {
-      setError("Please enter a valid share code.");
+      setError(isArabic ? "يرجى إدخال كود تفعيل صحيح." : "Please enter a valid share code.");
       setIsSubmitting(false);
       return;
     }
@@ -192,7 +193,7 @@ export function UnlockCollectionDialog({
       }
 
       if (querySnapshot.empty) {
-        setError("Invalid, expired, or already used share code for this collection.");
+        setError(isArabic ? "كود التفعيل غير صحيح أو منتهي الصلاحية أو تم استخدامه مسبقاً لهذه المجموعة." : "Invalid, expired, or already used share code for this collection.");
         setIsSubmitting(false);
         return;
       }
@@ -301,8 +302,10 @@ export function UnlockCollectionDialog({
       }
 
       toast({ 
-        title: "🔓 Collection Unlocked! (+70 XP)", 
-        description: `All courses and materials in "${collectionData.title}" are now fully accessible.` 
+        title: isArabic ? "🔓 تم فتح المجموعة بنجاح! (+70 نقطة)" : "🔓 Collection Unlocked! (+70 XP)", 
+        description: isArabic
+          ? `أصبحت جميع الكورسات والمحتويات في "${collectionData.title}" متاحة لك الآن.`
+          : `All courses and materials in "${collectionData.title}" are now fully accessible.`
       });
 
       if (onUnlocked) {
@@ -313,8 +316,12 @@ export function UnlockCollectionDialog({
 
     } catch (e: any) {
       console.error("Collection unlock error:", e);
-      setError("An error occurred while unlocking the collection.");
-      toast({ variant: 'destructive', title: 'Error', description: e.message || "Could not unlock collection." });
+      setError(isArabic ? "حدث خطأ أثناء فتح المجموعة. يرجى المحاولة مرة أخرى." : "An error occurred while unlocking the collection.");
+      toast({
+        variant: 'destructive',
+        title: isArabic ? 'خطأ' : 'Error',
+        description: e.message || (isArabic ? 'تعذر فتح المجموعة.' : 'Could not unlock collection.')
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -327,13 +334,13 @@ export function UnlockCollectionDialog({
     setError(null);
 
     if (!studentName.trim() || !studentPhone.trim()) {
-      setError("Please provide your name and phone number so your professor can verify your request.");
+      setError(isArabic ? "يرجى إدخال الاسم ورقم الهاتف حتى يتمكن الأستاذ من مراجعة طلبك." : "Please provide your name and phone number so your professor can verify your request.");
       setIsSubmitting(false);
       return;
     }
 
     if (!firestore || !auth) {
-      setError("System not ready. Please try again.");
+      setError(isArabic ? "النظام غير جاهز حالياً. يرجى المحاولة مرة أخرى." : "System not ready. Please try again.");
       setIsSubmitting(false);
       return;
     }
@@ -448,13 +455,15 @@ export function UnlockCollectionDialog({
 
       setIsRequestSent(true);
       toast({
-        title: "📬 Request Submitted Successfully!",
-        description: `Your access request for "${collectionData.title}" has been sent to your professor.`,
+        title: isArabic ? "📬 تم إرسال الطلب بنجاح!" : "📬 Request Submitted Successfully!",
+        description: isArabic
+          ? `تم إرسال طلبك للوصول إلى "${collectionData.title}" إلى أستاذ المادة.`
+          : `Your access request for "${collectionData.title}" has been sent to your professor.`,
       });
     } catch (e: any) {
       console.error("Request submit error:", e);
-      setError("Failed to submit request. Please try again.");
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+      setError(isArabic ? "تعذر إرسال الطلب. يرجى المحاولة مرة أخرى." : "Failed to submit request. Please try again.");
+      toast({ variant: 'destructive', title: isArabic ? 'خطأ' : 'Error', description: e.message });
     } finally {
       setIsSubmitting(false);
     }
@@ -535,36 +544,38 @@ export function UnlockCollectionDialog({
               <form onSubmit={handleSendRequest} className="space-y-4">
                 {/* Scope Selection */}
                 {hasSpecificItems && (
-                  <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
-                    <Label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Choose Request Scope</Label>
+                  <div className="space-y-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B]">
+                    <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {isArabic ? 'اختر نطاق الطلب' : 'Choose Request Scope'}
+                    </Label>
                     <RadioGroup 
                       value={requestScope} 
                       onValueChange={(val: any) => setRequestScope(val)}
                       className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
                     >
                       <div className={cn(
-                        "flex items-center space-x-2 border rounded-xl p-2.5 cursor-pointer transition-all",
+                        "flex items-center gap-2.5 border rounded-xl p-2.5 cursor-pointer transition-all",
                         requestScope === 'full' 
-                          ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300" 
-                          : "border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
+                          ? "border-[#2563EB] bg-blue-50/70 dark:bg-[#2563EB]/15 text-blue-900 dark:text-blue-200" 
+                          : "border-slate-200 dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
                       )}>
                         <RadioGroupItem value="full" id="scope-full" />
                         <Label htmlFor="scope-full" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
-                          <Library className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>Full Collection Bundle</span>
+                          <Library className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          <span>{isArabic ? 'المجموعة كاملة' : 'Full Collection Bundle'}</span>
                         </Label>
                       </div>
 
                       <div className={cn(
-                        "flex items-center space-x-2 border rounded-xl p-2.5 cursor-pointer transition-all",
+                        "flex items-center gap-2.5 border rounded-xl p-2.5 cursor-pointer transition-all",
                         requestScope === 'item' 
-                          ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-300" 
-                          : "border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
+                          ? "border-[#2563EB] bg-blue-50/70 dark:bg-[#2563EB]/15 text-blue-900 dark:text-blue-200" 
+                          : "border-slate-200 dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
                       )}>
                         <RadioGroupItem value="item" id="scope-item" />
                         <Label htmlFor="scope-item" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                          <span>Specific Item / Course</span>
+                          <Layers className="w-3.5 h-3.5 text-[#3B82F6]" />
+                          <span>{isArabic ? 'كورس أو عنصر محدد' : 'Specific Item / Course'}</span>
                         </Label>
                       </div>
                     </RadioGroup>
@@ -572,24 +583,24 @@ export function UnlockCollectionDialog({
                     {/* Specific Item dropdown if item scope chosen */}
                     {requestScope === 'item' && (
                       <div className="pt-2 animate-in fade-in-50 duration-150">
-                        <Label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1 block">
-                          Select Specific Course, Unit, or Resource
+                        <Label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 block">
+                          {isArabic ? 'اختر المقرر أو الوحدة أو الملف المطلوب' : 'Select Specific Course, Unit, or Resource'}
                         </Label>
                         <Select value={selectedItemId} onValueChange={setSelectedItemId}>
-                          <SelectTrigger className="h-9 text-xs bg-white dark:bg-zinc-950 border-slate-300 dark:border-zinc-800 rounded-xl">
-                            <SelectValue placeholder="Choose an item..." />
+                          <SelectTrigger className="h-9 text-xs bg-white dark:bg-[#131C2E] border-slate-300 dark:border-[#1E293B] rounded-xl">
+                            <SelectValue placeholder={isArabic ? 'اختر عنصراً...' : 'Choose an item...'} />
                           </SelectTrigger>
-                          <SelectContent className="bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 max-h-56">
+                          <SelectContent className="bg-white dark:bg-[#131C2E] border-slate-200 dark:border-[#1E293B] max-h-56">
                             {courses.map(course => (
                               <SelectItem key={course.id} value={course.id} className="text-xs">
-                                📚 Course: {course.title}
+                                📚 {isArabic ? 'كورس:' : 'Course:'} {course.title}
                               </SelectItem>
                             ))}
                             {customItems.map(item => (
                               <SelectItem key={item.id} value={item.id} className="text-xs">
-                                {item.type === 'lesson' ? `🎬 Lesson: ${item.videoTitle}` :
-                                 item.type === 'unit' ? `📑 Unit: ${item.unitTitle}` :
-                                 `📄 File: ${item.fileTitle}`}
+                                {item.type === 'lesson' ? `🎬 ${isArabic ? 'درس:' : 'Lesson:'} ${item.videoTitle}` :
+                                 item.type === 'unit' ? `📑 ${isArabic ? 'وحدة:' : 'Unit:'} ${item.unitTitle}` :
+                                 `📄 ${isArabic ? 'ملف:' : 'File:'} ${item.fileTitle}`}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -602,23 +613,23 @@ export function UnlockCollectionDialog({
                 {/* Student Verification Info */}
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="req-name" className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                      Full Student Name <span className="text-rose-500">*</span>
+                    <Label htmlFor="req-name" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {isArabic ? 'اسم الطالب بالكامل' : 'Full Student Name'} <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       id="req-name"
                       value={studentName}
                       onChange={(e) => setStudentName(e.target.value)}
-                      placeholder="e.g., Mohamed Ahmed"
+                      placeholder={isArabic ? 'مثال: محمد أحمد' : 'e.g., Mohamed Ahmed'}
                       required
-                      className="bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-xl text-xs h-9"
+                      className="bg-slate-50 dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] rounded-xl text-xs h-9"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <Label htmlFor="req-phone" className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                        Phone / WhatsApp <span className="text-rose-500">*</span>
+                      <Label htmlFor="req-phone" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {isArabic ? 'رقم الهاتف / واتساب' : 'Phone / WhatsApp'} <span className="text-rose-500">*</span>
                       </Label>
                       <Input
                         id="req-phone"
@@ -626,20 +637,20 @@ export function UnlockCollectionDialog({
                         onChange={(e) => setStudentPhone(e.target.value)}
                         placeholder="010XXXXXXXX"
                         required
-                        className="bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-xl text-xs h-9 font-mono"
+                        className="bg-slate-50 dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] rounded-xl text-xs h-9 font-mono"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor="req-barcode" className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                        Student ID / Barcode
+                      <Label htmlFor="req-barcode" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {isArabic ? 'كود الطالب / الباركود' : 'Student ID / Barcode'}
                       </Label>
                       <Input
                         id="req-barcode"
                         value={studentBarcode}
                         onChange={(e) => setStudentBarcode(e.target.value)}
-                        placeholder="Optional Barcode or Center ID"
-                        className="bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 rounded-xl text-xs h-9 font-mono"
+                        placeholder={isArabic ? 'اختياري (كود السنتر أو الباركود)' : 'Optional Barcode or Center ID'}
+                        className="bg-slate-50 dark:bg-[#0F172A] border-slate-200 dark:border-[#1E293B] rounded-xl text-xs h-9 font-mono"
                       />
                     </div>
                   </div>

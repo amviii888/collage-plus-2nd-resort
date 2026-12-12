@@ -32,7 +32,8 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isArabic = i18n.language !== 'en';
 
     const ratingRef = useMemoFirebase(() => {
         if (!firestore || !user?.uid || !courseId || !teacherId) return null;
@@ -44,7 +45,7 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
     
     const handleRate = async (rating: number) => {
         if (!user || !firestore || !teacherId || !courseId) {
-            toast({ title: t("You must be logged in to rate."), variant: "destructive" });
+            toast({ title: isArabic ? 'يجب تسجيل الدخول للتقييم.' : t('You must be logged in to rate.'), variant: 'destructive' });
             return;
         }
         setIsSubmitting(true);
@@ -54,7 +55,7 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
             await runTransaction(firestore, async (transaction) => {
                 const courseDoc = await transaction.get(courseRef);
                 if (!courseDoc.exists()) {
-                    throw new Error("Course not found");
+                    throw new Error('Course not found');
                 }
 
                 const currentCourseData = courseDoc.data() as Course;
@@ -82,10 +83,13 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
                     averageRating: newAverageRating
                 });
             });
-             toast({ title: t("Thank you for your feedback!"), description: `${t('You rated this course')} ${rating} ${t('star(s).')}` });
+             toast({
+                title: isArabic ? 'شكراً لتقييمك!' : t('Thank you for your feedback!'),
+                description: isArabic ? `تم تقييم هذا المقرر بـ ${rating} نجوم.` : `${t('You rated this course')} ${rating} ${t('star(s).')}`
+             });
         } catch (e: any) {
-            console.error("Course rating submission failed: ", e);
-            toast({ title: t("Rating Failed"), description: e.message, variant: "destructive" });
+            console.error('Course rating submission failed: ', e);
+            toast({ title: isArabic ? 'فشل إرسال التقييم' : t('Rating Failed'), description: e.message, variant: 'destructive' });
         } finally {
             setIsSubmitting(false);
         }
@@ -97,9 +101,9 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
     
     return (
         <div className="flex flex-col items-center gap-2">
-            <h3 className="text-sm font-medium text-text-secondary">{t('Rate this course', {lng: 'ar'})}</h3>
+            <h3 className="text-sm font-medium text-slate-300">{isArabic ? 'قيّم هذا المقرر' : 'Rate this course'}</h3>
             {isRatingLoading ? (
-                <Skeleton className="h-7 w-40 bg-zinc-800" />
+                <Skeleton className="h-7 w-40 bg-[#131C2E]" />
             ) : (
                 <div className="flex items-center gap-1">
                     {[...Array(5)].map((_, index) => {
@@ -109,10 +113,10 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
                             key={ratingValue}
                             onClick={() => handleRate(ratingValue)}
                             disabled={isSubmitting}
-                            className="transition-colors disabled:cursor-not-allowed text-muted-foreground/50 hover:text-brand-gold"
+                            className="transition-colors disabled:cursor-not-allowed text-slate-500 hover:text-[#F59E0B] cursor-pointer"
                         >
                             <Star
-                            className={cn("h-7 w-7 transition-all", ratingValue <= (userRating?.rating || 0) ? 'fill-amber-400 text-amber-400' : 'fill-muted-foreground/20')}
+                            className={cn("h-7 w-7 transition-all", ratingValue <= (userRating?.rating || 0) ? 'fill-[#F59E0B] text-[#F59E0B]' : 'fill-slate-700/40')}
                             />
                         </button>
                         );
@@ -176,7 +180,8 @@ const CourseContentList = ({
     onUnlockUnit: (unitId: string) => void,
     onOpenUnitMaterials?: (unit: Unit) => void
 }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isArabic = i18n.language !== 'en';
 
     const allVideos = useMemo(() => units?.flatMap((unit) => unit.videos) || [], [units]);
     const progress = allVideos.length > 0 ? (watchedVideoIds.size / allVideos.length) * 100 : 0;
@@ -189,66 +194,70 @@ const CourseContentList = ({
     }, [units, currentVideoId]);
 
     return (
-        <div className="flex flex-col h-full bg-background/50">
-            <div className="p-4 border-b border-border">
-                <h3 className="font-semibold text-lg">{t('Course Content', {lng: 'ar'})}</h3>
-                <div className="space-y-1 mt-2">
-                    <Label className="text-xs">{t('Your Progress', {lng: 'ar'})}</Label>
+        <div className="flex flex-col h-full bg-[#0F172A] border-s border-[#1E293B]">
+            <div className="p-4 border-b border-[#1E293B]">
+                <h3 className="font-bold text-lg text-white">{isArabic ? 'محتوى المقرر' : 'Course Content'}</h3>
+                <div className="space-y-1.5 mt-2">
+                    <Label className="text-xs text-slate-400">{isArabic ? 'نسبة الإنجاز' : 'Your Progress'}</Label>
                     <Progress value={progress} />
-                    <p className="text-xs text-muted-foreground text-right">{Math.round(progress)}% complete</p>
+                    <p className="text-xs text-slate-400 text-end tabular-nums">
+                        {isArabic ? `تم إنجاز ${Math.round(progress)}%` : `${Math.round(progress)}% complete`}
+                    </p>
                 </div>
             </div>
             <ScrollArea className="flex-grow">
                <Accordion type="multiple" defaultValue={defaultOpenUnit} className="w-full p-2">
-                 {units?.map((unit, unitIndex) => {
+                 {units?.map((unit) => {
                     const isUnitUnlocked = hasFullAccess || !isCourseLocked || unlockedUnitIds.has(unit.id);
                     return (
-                    <AccordionItem value={unit.id} key={unit.id} className="border-b border-border/60">
-                        <AccordionTrigger className="font-semibold hover:no-underline py-3 px-2">
-                            <div className="flex items-center justify-between gap-2 w-full pr-2">
-                                <span className="text-left">{unit.title}</span>
+                    <AccordionItem value={unit.id} key={unit.id} className="border-b border-[#1E293B]">
+                        <AccordionTrigger className="font-semibold hover:no-underline py-3 px-2 text-slate-100">
+                            <div className="flex items-center justify-between gap-2 w-full pe-2">
+                                <span className="text-start">{unit.title}</span>
                                 {!isUnitUnlocked ? (
-                                    <Badge variant="outline" className="bg-amber-500/10 text-amber-400 border-amber-500/30 text-[10px] font-bold shrink-0 flex items-center gap-1">
-                                        <Lock className="w-3 h-3" /> Locked Unit
+                                    <Badge variant="outline" className="bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30 text-[10px] font-bold shrink-0 flex items-center gap-1">
+                                        <Lock className="w-3 h-3" /> {isArabic ? 'وحدة مغلقة' : 'Locked Unit'}
                                     </Badge>
                                 ) : (
-                                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-[10px] shrink-0">
-                                        {unit.videos?.length || 0} Lessons
+                                    <Badge variant="outline" className="bg-[#2563EB]/15 text-[#3B82F6] border-[#3B82F6]/30 text-[10px] shrink-0 tabular-nums">
+                                        {isArabic ? `${unit.videos?.length || 0} دروس` : `${unit.videos?.length || 0} Lessons`}
                                     </Badge>
                                 )}
                             </div>
                         </AccordionTrigger>
                         <AccordionContent>
-                           <div className="space-y-1 pl-4 pr-1">
+                           <div className="space-y-1 ps-3 pe-1">
                                 {!isUnitUnlocked && (
-                                    <div className="p-3 mb-2 rounded-xl bg-amber-500/5 border border-amber-500/20 text-center space-y-2">
-                                        <p className="text-xs text-amber-300/90">
-                                            This unit is locked. Unlock this unit to access all its {unit.videos?.length || 0} lessons.
+                                    <div className="p-3 mb-2 rounded-xl bg-[#F59E0B]/5 border border-[#F59E0B]/25 text-center space-y-2">
+                                        <p className="text-xs text-amber-200/90">
+                                            {isArabic
+                                                ? `هذه الوحدة مغلقة. قم بتفعيل الوحدة للوصول إلى جميع دروسها (${unit.videos?.length || 0}).`
+                                                : `This unit is locked. Unlock this unit to access all ${unit.videos?.length || 0} lessons.`}
                                         </p>
                                         <Button 
                                             size="sm" 
                                             onClick={() => onUnlockUnit(unit.id)}
-                                            className="h-8 bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs rounded-xl w-full"
+                                            className="h-8 bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-bold text-xs rounded-xl w-full cursor-pointer"
                                         >
-                                            <Lock className="w-3.5 h-3.5 mr-1.5" /> Unlock Unit
+                                            <Lock className="w-3.5 h-3.5 me-1.5" /> {isArabic ? 'فتح الوحدة' : 'Unlock Unit'}
                                         </Button>
                                     </div>
                                 )}
 
                                 {Boolean((unit.attachmentPages && unit.attachmentPages.length > 0) || unit.attachmentUrl) && isUnitUnlocked && (
-                                    <div className="mb-2.5 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                                    <div className="mb-2.5 p-2 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/25">
                                         <Button 
                                             type="button" 
                                             size="sm" 
                                             variant="outline"
                                             onClick={() => onOpenUnitMaterials?.(unit)}
-                                            className="w-full h-8 text-xs font-bold gap-1.5 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 rounded-xl cursor-pointer"
+                                            className="w-full h-8 text-xs font-bold gap-1.5 border-[#F59E0B]/40 text-[#F59E0B] bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 rounded-xl cursor-pointer"
                                         >
-                                            <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
-                                            <span className="truncate">عرض مذكرات وسلايدات {unit.title}</span>
+                                            <BookOpen className="w-3.5 h-3.5 text-[#F59E0B]" />
+                                            <span className="truncate">{isArabic ? `عرض مذكرات وسلايدات ${unit.title}` : `View notes for ${unit.title}`}</span>
                                             {unit.attachmentPages && unit.attachmentPages.length > 0 && (
-                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">
-                                                    {unit.attachmentPages.length} صفحة
+                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#F59E0B]/20 text-amber-300 shrink-0 tabular-nums">
+                                                    {isArabic ? `${unit.attachmentPages.length} صفحة` : `${unit.attachmentPages.length}p`}
                                                 </span>
                                             )}
                                         </Button>
@@ -259,7 +268,7 @@ const CourseContentList = ({
                                     const isWatched = watchedVideoIds.has(video.id);
                                     const isActive = video.id === currentVideoId;
                                     return (
-                                        <div key={video.id} className={cn("p-2 rounded-lg hover:bg-muted/80 transition-colors", !isUnitUnlocked && "opacity-60")}>
+                                        <div key={video.id} className={cn("p-2 rounded-xl hover:bg-[#131C2E] transition-colors", isActive && "bg-[#131C2E] border border-[#3B82F6]/30", !isUnitUnlocked && "opacity-60")}>
                                             <button
                                                 onClick={() => {
                                                     if (!isUnitUnlocked) {
@@ -268,27 +277,32 @@ const CourseContentList = ({
                                                         setCurrentVideoId(video.id);
                                                     }
                                                 }}
-                                                className={cn("w-full text-left flex items-start gap-3 cursor-pointer", isActive ? "font-bold text-primary" : "text-foreground")}
+                                                className={cn("w-full text-start flex items-start gap-3 cursor-pointer", isActive ? "font-bold text-[#3B82F6]" : "text-slate-200")}
                                             >
-                                                <span className="text-sm font-mono mt-1">{String(videoIndex + 1).padStart(2, '0')}</span>
+                                                <span className="text-sm font-mono mt-0.5 tabular-nums text-slate-400">{String(videoIndex + 1).padStart(2, '0')}</span>
                                                 <span className="flex-grow flex items-center gap-1.5">
                                                     {video.title}
-                                                    {!isUnitUnlocked && <Lock className="w-3 h-3 text-amber-400 shrink-0 inline ml-1" />}
+                                                    {!isUnitUnlocked && <Lock className="w-3 h-3 text-[#F59E0B] shrink-0 inline ms-1" />}
                                                 </span>
                                             </button>
                                             {isUnitUnlocked && (
-                                                <div className="pl-8 mt-2">
+                                                <div className="ps-8 mt-2">
                                                     <Button 
                                                         size="sm" 
                                                         variant={isWatched ? 'secondary' : 'outline'} 
-                                                        className="h-8 w-full cursor-pointer" 
+                                                        className={cn(
+                                                            "h-8 w-full cursor-pointer text-xs rounded-xl",
+                                                            isWatched
+                                                                ? "bg-[#2563EB]/20 text-blue-300 border border-[#3B82F6]/40 hover:bg-[#2563EB]/30"
+                                                                : "bg-[#0F172A] border-[#1E293B] text-slate-300 hover:bg-[#131C2E]"
+                                                        )}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             handleMarkAsComplete(video.id);
                                                         }}
                                                     >
-                                                        <CheckCircle className={cn("mr-2 h-4 w-4", isWatched ? "text-emerald-500" : "text-muted-foreground")} />
-                                                        {isWatched ? t('Completed', {lng: 'ar'}) : t('Mark as Complete', {lng: 'ar'})}
+                                                        <CheckCircle className={cn("me-2 h-3.5 w-3.5", isWatched ? "text-[#3B82F6]" : "text-slate-500")} />
+                                                        {isWatched ? (isArabic ? 'مكتمل' : 'Completed') : (isArabic ? 'تحديد كمكتمل' : 'Mark as Complete')}
                                                     </Button>
                                                 </div>
                                             )}
@@ -303,11 +317,11 @@ const CourseContentList = ({
                </Accordion>
             </ScrollArea>
             {videoNote && (
-                <div className="p-4 border-t border-border mt-auto">
-                    <Alert className="bg-muted/50 border-border">
-                        <Info className="h-4 w-4 text-primary" />
-                        <AlertTitle className="text-foreground">{t('Note from your teacher', {lng: 'ar'})}</AlertTitle>
-                        <AlertDescription className="whitespace-pre-wrap text-muted-foreground">{videoNote}</AlertDescription>
+                <div className="p-4 border-t border-[#1E293B] mt-auto">
+                    <Alert className="bg-[#131C2E] border-[#1E293B]">
+                        <Info className="h-4 w-4 text-[#F59E0B]" />
+                        <AlertTitle className="text-white font-bold">{isArabic ? 'ملاحظة من أستاذ المادة' : 'Note from your teacher'}</AlertTitle>
+                        <AlertDescription className="whitespace-pre-wrap text-slate-300 text-xs mt-1">{videoNote}</AlertDescription>
                     </Alert>
                 </div>
             )}
@@ -357,7 +371,8 @@ function VideoWatermark({ studentId }: { studentId: string }) {
 
 // Main component
 export default function CoursePlayerClient({ teacherId, courseId }: { teacherId: string, courseId: string }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isArabic = i18n.language !== 'en';
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -475,6 +490,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [isMuted, setIsMuted] = useState(false);
     const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
     const pendingSpeedRef = useRef<number>(1);
+    const playerReadyRef = useRef<boolean>(false);
+    const speedRetryTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
     const [showControls, setShowControls] = useState(true);
     const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
     const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -526,18 +543,19 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         if (!iframeRef.current?.contentWindow) return;
         try {
             const cw = iframeRef.current.contentWindow;
-            // 1. Standard Player.js spec (value must be number/primitive, e.g. 45 for seek)
+            // 1. Standard Player.js spec with explicit version for Bunny Stream / Plyr compatibility
             cw.postMessage(JSON.stringify({
                 context: 'player.js',
+                version: '0.0.11',
                 method: method,
                 value: value
             }), '*');
 
-            // 2. Multi-protocol fallbacks for Bunny Stream, Plyr, and HTML5 video containers
+            // 2. Multi-protocol fallbacks for Bunny Stream, Plyr, YouTube, and HTML5 containers
             if (method === 'setCurrentTime' || method === 'seek') {
                 const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
-                cw.postMessage(JSON.stringify({ context: 'player.js', method: 'setCurrentTime', value: targetSec }), '*');
-                cw.postMessage(JSON.stringify({ context: 'player.js', method: 'seek', value: targetSec }), '*');
+                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'setCurrentTime', value: targetSec }), '*');
+                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'seek', value: targetSec }), '*');
                 cw.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [targetSec, true] }), '*');
                 cw.postMessage(JSON.stringify({ method: 'setCurrentTime', value: targetSec }), '*');
                 cw.postMessage(JSON.stringify({ method: 'seek', value: targetSec }), '*');
@@ -548,7 +566,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 cw.postMessage(JSON.stringify({ method: method }), '*');
             } else if (method === 'setPlaybackRate' || method === 'playbackRate') {
                 const rate = Number(value) || 1;
-                cw.postMessage(JSON.stringify({ context: 'player.js', method: 'setPlaybackRate', value: rate }), '*');
+                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'setPlaybackRate', value: rate }), '*');
+                cw.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'playbackRate', value: rate }), '*');
                 cw.postMessage(JSON.stringify({ method: 'setPlaybackRate', value: rate }), '*');
                 cw.postMessage(JSON.stringify({ method: 'playbackRate', value: rate }), '*');
                 cw.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [rate] }), '*');
@@ -556,9 +575,13 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         } catch (err) {}
     }, []);
 
-    const applyPlaybackSpeed = useCallback((speed: number) => {
+    const clearSpeedRetryTimers = useCallback(() => {
+        speedRetryTimersRef.current.forEach(t => clearTimeout(t));
+        speedRetryTimersRef.current = [];
+    }, []);
+
+    const dispatchSpeedOnce = useCallback((speed: number) => {
         sendPlayerCommand('setPlaybackRate', speed);
-        sendPlayerCommand('playbackRate', speed);
         const videoEl = playerContainerRef.current?.querySelector('video');
         if (videoEl) {
             try {
@@ -567,6 +590,19 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
     }, [sendPlayerCommand]);
 
+    const applyPlaybackSpeed = useCallback((speed: number) => {
+        clearSpeedRetryTimers();
+        dispatchSpeedOnce(speed);
+        // Short retry sync ensures Bunny Stream Player.js / Plyr locks speed after buffering/ready handshake
+        const t1 = setTimeout(() => dispatchSpeedOnce(speed), 150);
+        const t2 = setTimeout(() => dispatchSpeedOnce(speed), 450);
+        speedRetryTimersRef.current = [t1, t2];
+    }, [clearSpeedRetryTimers, dispatchSpeedOnce]);
+
+    useEffect(() => {
+        return () => clearSpeedRetryTimers();
+    }, [clearSpeedRetryTimers]);
+
     const handleSpeedChange = useCallback((speed: number) => {
         pendingSpeedRef.current = speed;
         setPlaybackSpeed(speed);
@@ -574,18 +610,43 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
+    const handleIframeLoad = useCallback(() => {
+        playerReadyRef.current = true;
+        sendPlayerCommand('addEventListener', 'ready');
+        sendPlayerCommand('addEventListener', 'play');
+        sendPlayerCommand('addEventListener', 'pause');
+        sendPlayerCommand('addEventListener', 'timeupdate');
+        sendPlayerCommand('addEventListener', 'seeked');
+        sendPlayerCommand('addEventListener', 'ended');
+        sendPlayerCommand('addEventListener', 'ratechange');
+        if (pendingSpeedRef.current !== 1) {
+            applyPlaybackSpeed(pendingSpeedRef.current);
+        }
+    }, [sendPlayerCommand, applyPlaybackSpeed]);
+
     useEffect(() => {
+        playerReadyRef.current = false;
+        clearSpeedRetryTimers();
         setIsPlaying(false);
         setHasStarted(false);
         setCurrentTime(0);
         setDuration(0);
         setShowControls(true);
-    }, [currentVideoId]);
+    }, [currentVideoId, clearSpeedRetryTimers]);
 
     const togglePlayPause = useCallback(() => {
         const next = !isPlaying;
         setIsPlaying(next);
         setHasStarted(true);
+        if (next && typeof window !== 'undefined') {
+            // Prime speechSynthesis inside the user Play tap so iOS/Android allows watermark TTS
+            try {
+                if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+                    window.speechSynthesis.resume();
+                }
+                window.dispatchEvent(new Event('mol5saty_tts_unlock'));
+            } catch {}
+        }
         sendPlayerCommand(next ? 'play' : 'pause');
         if (next && pendingSpeedRef.current !== 1) {
             applyPlaybackSpeed(pendingSpeedRef.current);
@@ -626,11 +687,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 if (!data || typeof data !== 'object') return;
 
                 const evtName = data.event || data.method || data.type;
-                if (evtName === 'ready' || data.context === 'player.js') {
+                if (evtName === 'ready' || (data.context === 'player.js' && !playerReadyRef.current)) {
+                    playerReadyRef.current = true;
                     sendPlayerCommand('addEventListener', 'play');
                     sendPlayerCommand('addEventListener', 'pause');
                     sendPlayerCommand('addEventListener', 'timeupdate');
+                    sendPlayerCommand('addEventListener', 'seeked');
                     sendPlayerCommand('addEventListener', 'ended');
+                    sendPlayerCommand('addEventListener', 'ratechange');
                     if (pendingSpeedRef.current !== 1) {
                         applyPlaybackSpeed(pendingSpeedRef.current);
                     }
@@ -638,6 +702,10 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 if (evtName === 'play' || evtName === 'playing') {
                     setIsPlaying(true);
                     setHasStarted(true);
+                    if (pendingSpeedRef.current !== 1) {
+                        applyPlaybackSpeed(pendingSpeedRef.current);
+                    }
+                } else if (evtName === 'seeked') {
                     if (pendingSpeedRef.current !== 1) {
                         applyPlaybackSpeed(pendingSpeedRef.current);
                     }
@@ -674,11 +742,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         const interval = setInterval(() => {
             setCurrentTime(prev => {
                 if (duration > 0 && prev >= duration) return duration;
-                return prev + 1;
+                return prev + (playbackSpeed || 1);
             });
         }, 1000);
         return () => clearInterval(interval);
-    }, [isPlaying, duration]);
+    }, [isPlaying, duration, playbackSpeed]);
 
     useEffect(() => {
         const handleFsChange = () => {
@@ -1040,10 +1108,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 }, { merge: true }).catch(() => {});
             }
             
-            toast({ title: isAlreadyWatched ? "Progress Reset" : "Progress Saved!" });
+            toast({
+                title: isAlreadyWatched
+                    ? (isArabic ? 'تم إلغاء تحديد الدرس كمكتمل' : 'Progress Reset')
+                    : (isArabic ? 'تم حفظ تقدمك بنجاح!' : 'Progress Saved!')
+            });
         } catch (e: any) {
             console.error("Failed to update watch history:", e);
-            toast({ title: "Error saving progress", variant: "destructive"});
+            toast({ title: isArabic ? 'حدث خطأ أثناء حفظ التقدم' : 'Error saving progress', variant: "destructive"});
         }
     };
     
@@ -1051,11 +1123,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const isLoading = isLoadingInitialData || isHistoryLoading || isUserLoading;
 
     if (isLoadingInitialData) {
-        return <div className='h-screen w-full flex items-center justify-center'><p>Loading...</p></div>;
+        return <div className='h-screen w-full flex items-center justify-center bg-[#090D16] text-slate-300'><p>{isArabic ? 'جاري تحميل المقرر...' : 'Loading...'}</p></div>;
     }
 
     if (!displayCourse) {
-        return <div className='h-screen w-full flex items-center justify-center'><p>Course not found.</p></div>;
+        return <div className='h-screen w-full flex items-center justify-center bg-[#090D16] text-slate-300'><p>{isArabic ? 'لم يتم العثور على هذا المقرر.' : 'Course not found.'}</p></div>;
     }
 
     const { title, description, attachmentUrl, videoNote } = displayCourse;
@@ -1080,7 +1152,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 <Button variant="ghost" asChild className="text-slate-200 hover:text-white hover:bg-[#131C2E]">
                     <Link href={`/teacher?id=${teacherId}`} className="flex items-center">
                         <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
-                        <span>العودة إلى ملف المعلم</span>
+                        <span>{isArabic ? 'العودة إلى ملف الأستاذ' : 'Back to Professor Profile'}</span>
                     </Link>
                 </Button>
              </header>
@@ -1097,34 +1169,36 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 {/* Main content: Video player and details */}
                 <div className="lg:col-span-2 flex flex-col">
                     {displayCourse.locked && !hasAccess ? (
-                        <div className="w-full aspect-video bg-black flex flex-col items-center justify-center text-center p-4">
-                            <Lock className="w-16 h-16 text-emerald-400 mb-4 animate-pulse" />
-                            <h2 className="text-2xl font-bold text-white">
+                        <div className="w-full aspect-video bg-[#090D16] border-b border-[#1E293B] flex flex-col items-center justify-center text-center p-6">
+                            <div className="w-16 h-16 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 flex items-center justify-center mb-4">
+                                <Lock className="w-8 h-8 text-[#F59E0B] animate-pulse" />
+                            </div>
+                            <h2 className="text-xl sm:text-2xl font-bold text-white">
                                 {isViewsExhausted 
-                                    ? 'انتهت عدد المشاهدات المتاحة لك لهذا المحتوى' 
-                                    : activeVideoUnit ? `الوحدة مغلقة: ${activeVideoUnit.title}` : 'هذا الكورس مغلق برمز وصول'}
+                                    ? 'انتهى عدد المشاهدات المتاحة لك لهذا المحتوى' 
+                                    : activeVideoUnit ? `الوحدة مغلقة: ${activeVideoUnit.title}` : 'هذا المقرر مغلق بكود تفعيل'}
                             </h2>
-                            <p className="text-muted-foreground mt-2 max-w-md text-xs sm:text-sm">
+                            <p className="text-slate-400 mt-2 max-w-md text-xs sm:text-sm leading-relaxed">
                                 {isViewsExhausted 
-                                    ? 'لقد استنفدت جميع المشاهدات المسموح بها كود الوصول الخاص بك. يرجى الحصول على كود وصول جديد من الأستاذ لتجديد المشاهدة.' 
-                                    : 'يتطلب فتح هذا المحتوى إدخال كود وصول (Share Code) المكون من أرقام وحروف الصادر من الأستاذ.'}
+                                    ? 'لقد استنفدت جميع المشاهدات المسموح بها لهذا الكود. يرجى الحصول على كود وصول جديد من أستاذ المادة لتجديد المشاهدة.' 
+                                    : 'يتطلب فتح هذا المحتوى إدخال كود التفعيل الصادر من أستاذ المادة أو إرسال طلب انضمام.'}
                             </p>
                              <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
                                 {unlockedUnitIdsSet.size > 0 && (
                                     <Button 
                                         onClick={handleSwitchToUnlockedUnits}
-                                        className="font-bold text-xs sm:text-sm h-11 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+                                        className="font-bold text-xs sm:text-sm h-11 px-5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 shadow-lg shadow-amber-500/20 flex items-center gap-2 cursor-pointer"
                                     >
                                         <Layers className="w-4 h-4" />
-                                        <span>مشاهدة الوحدات المفتوحة لك (View Unlocked Units)</span>
+                                        <span>{isArabic ? 'مشاهدة الوحدات المفتوحة لك' : 'View Unlocked Units'}</span>
                                     </Button>
                                 )}
                                 <Button 
                                     onClick={() => { setSelectedUnitForUnlock(undefined); setUnlockOpen(true); }}
-                                    className="font-bold text-xs sm:text-sm h-12 px-7 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-black shadow-xl shadow-emerald-500/20 flex items-center gap-2.5 active:scale-95 transition-all"
+                                    className="font-bold text-xs sm:text-sm h-12 px-7 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white shadow-xl shadow-blue-600/25 flex items-center gap-2.5 active:scale-95 transition-all cursor-pointer"
                                 >
-                                    <KeyRound className="w-5 h-5 text-black" />
-                                    <span>إدخال كود الوصول لتفعيل الكورس (Redeem Code)</span>
+                                    <KeyRound className="w-5 h-5 text-white" />
+                                    <span>{isArabic ? 'إدخال كود التفعيل أو طلب الوصول' : 'Redeem Code or Request Access'}</span>
                                 </Button>
                              </div>
                         </div>
@@ -1134,17 +1208,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                             <div className="flex items-center justify-between px-4 py-2.5 bg-[#0F172A] border-b border-[#1E293B] text-xs text-slate-300">
                                 <div className="flex items-center gap-2">
                                     <span className="flex h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
-                                    <span className="font-bold text-amber-400">مشاهدة المحاضرة الآن</span>
+                                    <span className="font-bold text-amber-400">{isArabic ? 'مشاهدة المحاضرة الآن' : 'Now Watching'}</span>
                                     <span className="text-slate-600">|</span>
                                     <span className="font-medium text-white truncate max-w-[200px] sm:max-w-md">{currentVideo?.title}</span>
                                 </div>
                                 {displayCourse.price && displayCourse.price > 0 ? (
                                     <Badge variant="outline" className="border-blue-500/40 text-blue-300 bg-blue-500/10 font-mono text-[10px]">
-                                        {hasFullAccess ? 'مفتوح بالكامل' : `وحدة مفعلة (${activeVideoUnit?.title || 'الوحدة'})`}
+                                        {hasFullAccess ? (isArabic ? 'مفتوح بالكامل' : 'Full Access') : (isArabic ? `وحدة مفعلة (${activeVideoUnit?.title || 'الوحدة'})` : `Unit (${activeVideoUnit?.title || 'Unit'})`)}
                                     </Badge>
                                 ) : (
                                     <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 font-mono text-[10px]">
-                                        مجاني
+                                        {isArabic ? 'مجاني' : 'Free'}
                                     </Badge>
                                 )}
                             </div>
@@ -1154,6 +1228,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                     "relative w-full aspect-video bg-black flex-shrink-0 overflow-hidden select-none protected-media no-capture group",
                                     isPlayerFullscreen && "fixed inset-0 z-[2147483646] w-screen h-screen aspect-auto"
                                 )}
+                                onPointerMove={scheduleControlsHide}
                                 onMouseMove={scheduleControlsHide}
                                 onMouseEnter={scheduleControlsHide}
                                 onTouchStart={scheduleControlsHide}
@@ -1170,6 +1245,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         {/* Native Video Player - Interactive with direct playback & controls */}
                                         <iframe
                                             ref={iframeRef}
+                                            onLoad={handleIframeLoad}
                                             className="relative z-10 w-full h-full pointer-events-auto"
                                             width="100%"
                                             height="100%"
@@ -1196,14 +1272,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             }}
                                         />
 
-                                        {/* Quick-Action Controls Bar: auto-hides after 3s idle while playing, softer resting opacity */}
+                                        {/* Quick-Action Controls Bar: auto-hides after 3s idle while playing, ~55% resting opacity */}
                                         <div 
                                             className={cn(
                                                 "absolute bottom-3 left-3 right-3 z-50 flex flex-col gap-2 select-none transition-all duration-300",
                                                 (showControls || !isPlaying || isSpeedMenuOpen)
-                                                    ? "opacity-100 translate-y-0 pointer-events-auto"
+                                                    ? "opacity-75 hover:opacity-100 focus-within:opacity-100 translate-y-0 pointer-events-auto"
                                                     : "opacity-0 translate-y-2 pointer-events-none"
                                             )}
+                                            onPointerMove={scheduleControlsHide}
                                             onMouseMove={scheduleControlsHide}
                                             onTouchStart={scheduleControlsHide}
                                             onContextMenu={(e) => {
@@ -1214,7 +1291,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         >
                                             {/* Scrubbable Timeline Progress Bar */}
                                             <div 
-                                                className="flex items-center gap-2.5 bg-[#0F172A]/65 hover:bg-[#0F172A]/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-[#1E293B]/80 shadow-xl transition-colors"
+                                                className="flex items-center gap-2.5 bg-[#0F172A]/55 hover:bg-[#0F172A]/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-[#1E293B]/75 shadow-xl transition-colors"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
                                                 <span className="text-[11px] font-mono text-amber-400 font-bold min-w-[40px] tabular-nums">
@@ -1236,7 +1313,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     onTouchStart={(e) => e.stopPropagation()}
                                                     onClick={(e) => e.stopPropagation()}
                                                     className="flex-1 h-1.5 accent-blue-500 bg-slate-800 rounded-lg cursor-pointer transition-all hover:h-2"
-                                                    title="شريط تقدم الفيديو"
+                                                    title={isArabic ? 'شريط تقدم الفيديو' : 'Video timeline'}
                                                 />
                                                 <span className="text-[11px] font-mono text-slate-300 font-medium min-w-[40px] text-end tabular-nums">
                                                     {duration > 0 ? formatFormattedTime(duration) : '--:--'}
@@ -1245,7 +1322,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                                             {/* Buttons & Speed Controls Row */}
                                             <div className="flex items-center justify-between gap-2">
-                                                <div className="flex items-center gap-1 sm:gap-2 bg-[#0F172A]/65 hover:bg-[#0F172A]/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#1E293B]/80 text-xs text-slate-200 shadow-xl transition-colors">
+                                                <div className="flex items-center gap-1 sm:gap-2 bg-[#0F172A]/55 hover:bg-[#0F172A]/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#1E293B]/75 text-xs text-slate-200 shadow-xl transition-colors">
                                                     {/* Play / Pause button */}
                                                     <button
                                                         type="button"
@@ -1254,14 +1331,14 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             togglePlayPause();
                                                         }}
                                                         className="flex items-center gap-1 font-bold text-white hover:text-blue-400 transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5"
-                                                        title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                                                        title={isPlaying ? (isArabic ? 'إيقاف مؤقت' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}
                                                     >
                                                         {isPlaying ? (
                                                             <Pause className="w-4 h-4 text-blue-400" />
                                                         ) : (
                                                             <Play className="w-4 h-4 text-blue-400 fill-blue-400" />
                                                         )}
-                                                        <span className="hidden sm:inline text-xs">{isPlaying ? "إيقاف" : "تشغيل"}</span>
+                                                        <span className="hidden sm:inline text-xs">{isPlaying ? (isArabic ? 'إيقاف' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}</span>
                                                     </button>
 
                                                     <span className="text-slate-700">|</span>
@@ -1349,25 +1426,25 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     </DropdownMenu>
                                                 </div>
 
-                                                {/* Protected Fullscreen Toggle Button (soft resting opacity) */}
+                                                {/* Protected Fullscreen Toggle Button (~55% resting opacity) */}
                                                 <button
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         togglePlayerFullscreen();
                                                     }}
-                                                    className="bg-[#0F172A]/65 hover:bg-[#0F172A]/95 text-blue-300 hover:text-white border border-blue-500/40 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xl transition-all active:scale-95 cursor-pointer"
-                                                    title="تفعيل العرض بالشاشة الكاملة مع العلامة المائية للحماية"
+                                                    className="bg-[#0F172A]/55 hover:bg-[#0F172A]/95 text-blue-300 hover:text-white border border-blue-500/35 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xl transition-all active:scale-95 cursor-pointer"
+                                                    title={isArabic ? 'تفعيل العرض بالشاشة الكاملة مع العلامة المائية للحماية' : 'Toggle protected fullscreen'}
                                                 >
                                                     {isPlayerFullscreen ? (
                                                         <>
                                                             <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
-                                                            <span>خروج</span>
+                                                            <span>{isArabic ? 'خروج' : 'Exit'}</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
-                                                            <span>شاشة كاملة محمية</span>
+                                                            <span>{isArabic ? 'شاشة كاملة محمية' : 'Protected Fullscreen'}</span>
                                                         </>
                                                     )}
                                                 </button>
@@ -1525,13 +1602,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             size="sm" 
                                             variant="outline"
                                             onClick={() => setIsAttachmentReaderOpen(true)}
-                                            className="font-bold text-xs gap-1.5 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer shadow-xs bg-emerald-500/5 px-3 py-2 rounded-xl transition-all hover:scale-105"
+                                            className="font-bold text-xs gap-1.5 border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#F59E0B]/15 cursor-pointer shadow-xs bg-[#F59E0B]/10 px-3 py-2 rounded-xl transition-all hover:scale-105"
                                         >
-                                            <BookOpen className="mr-1.5 h-4 w-4 text-emerald-500" />
-                                            <span>{t('عرض مذكرات وملخصات المحاضرة المحمية', {lng: 'ar'})}</span>
+                                            <BookOpen className="me-1.5 h-4 w-4 text-[#F59E0B]" />
+                                            <span>{isArabic ? 'عرض مذكرات وملخصات المحاضرة المحمية' : 'View Protected Lecture Notes'}</span>
                                             {displayCourse.attachmentPages && displayCourse.attachmentPages.length > 0 && (
-                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-mono font-bold">
-                                                    {displayCourse.attachmentPages.length} {displayCourse.attachmentPages.length === 1 ? 'صفحة' : 'صفحات'}
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#F59E0B]/20 text-amber-300 font-mono font-bold tabular-nums">
+                                                    {isArabic
+                                                        ? `${displayCourse.attachmentPages.length} ${displayCourse.attachmentPages.length === 1 ? 'صفحة' : 'صفحات'}`
+                                                        : `${displayCourse.attachmentPages.length}p`}
                                                 </span>
                                             )}
                                         </Button>
@@ -1539,29 +1618,29 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 </div>
                             )}
                             <div>
-                                <h3 className="font-semibold mb-2">{t('About this course', {lng: 'ar'})}</h3>
-                                <p className="text-sm text-muted-foreground">{description}</p>
+                                <h3 className="font-semibold mb-2 text-white">{isArabic ? 'عن هذا المقرر' : 'About this course'}</h3>
+                                <p className="text-sm text-slate-400 leading-relaxed">{description}</p>
                             </div>
                             {(displayCourse.testId || displayCourse.homeworkId) && (
-                                <div className="flex items-center gap-4 pt-4 border-t border-border">
+                                <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[#1E293B]">
                                     {displayCourse.testId && (
-                                        <Button asChild>
-                                            <Link href={`/test?id=${displayCourse.testId}`}><FileText className="mr-2 h-4 w-4"/> Go to Test</Link>
+                                        <Button asChild className="bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold text-xs">
+                                            <Link href={`/test?id=${displayCourse.testId}`}><FileText className="me-2 h-4 w-4"/> {isArabic ? 'الذهاب للاختبار' : 'Go to Test'}</Link>
                                         </Button>
                                     )}
                                     {displayCourse.homeworkId && (
-                                        <Button variant="secondary" onClick={() => setIsHomeworkOpen(true)}>
-                                            <ClipboardList className="mr-2 h-4 w-4" /> View Homework
+                                        <Button variant="outline" onClick={() => setIsHomeworkOpen(true)} className="border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B] text-slate-200 rounded-xl font-bold text-xs cursor-pointer">
+                                            <ClipboardList className="me-2 h-4 w-4 text-[#F59E0B]" /> {isArabic ? 'عرض الواجب المنزلي' : 'View Homework'}
                                         </Button>
                                     )}
                                 </div>
                             )}
                         </div>
-                        <div className="lg:hidden border-t border-b">
+                        <div className="lg:hidden border-t border-b border-[#1E293B]">
                            <CourseContentList {...courseContentProps} />
                         </div>
                         <div className='p-6'>
-                            <Separator/>
+                            <Separator className="bg-[#1E293B]" />
                             {courseId && teacherId && (
                                 <CourseComments 
                                     courseId={courseId} 
@@ -1571,7 +1650,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 />
                             )}
                         </div>
-                        <div className="p-6 border-t border-border bg-card/50">
+                        <div className="p-6 border-t border-[#1E293B] bg-[#0F172A]/60">
                             {courseId && teacherId && <CourseRatingSection courseId={courseId} teacherId={teacherId} />}
                         </div>
                     </div>
@@ -1588,34 +1667,37 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 <Dialog open={isHomeworkOpen} onOpenChange={setIsHomeworkOpen}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>{homework.title || "Homework"}</DialogTitle>
+                            <DialogTitle>{homework.title || (isArabic ? 'الواجب المنزلي' : 'Homework')}</DialogTitle>
                             <DialogDescription>
                                 {homework.planName} {homework.grade ? `- ${homework.grade}` : ''}
                                 {(() => {
                                   const expDate = toJsDate(homework.expiresAt);
-                                  return expDate ? <p className="text-destructive text-sm mt-1">Expires: {format(expDate, "PPP")}</p> : null;
+                                  return expDate ? <p className="text-rose-400 text-sm mt-1">{isArabic ? 'ينتهي في:' : 'Expires:'} {format(expDate, "PPP")}</p> : null;
                                 })()}
                             </DialogDescription>
                         </DialogHeader>
                         <div className="py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-                            <p className="whitespace-pre-wrap">{homework.content}</p>
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed">{homework.content}</p>
                             {homework.resourceLink && (
-                                <Button asChild variant="outline" className="mt-4 w-full">
-                                    <Link href={homework.resourceLink} target="_blank" rel="noopener noreferrer"><Download className="mr-2 h-4 w-4"/> View Resource</Link>
+                                <Button asChild variant="outline" className="mt-4 w-full border-[#1E293B] bg-[#0F172A] hover:bg-[#1E293B]">
+                                    <Link href={homework.resourceLink} target="_blank" rel="noopener noreferrer"><Download className="me-2 h-4 w-4 text-[#F59E0B]"/> {isArabic ? 'فتح الملف المرفق' : 'View Resource'}</Link>
                                 </Button>
                             )}
                             
-                            <div className="pt-4 border-t border-border">
+                            <div className="pt-4 border-t border-[#1E293B]">
                                 <Button 
-                                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                    className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
                                     onClick={() => {
                                         if (!user?.uid) {
-                                            toast({ title: "Please sign in to submit homework", variant: "destructive" });
+                                            toast({ title: isArabic ? 'يرجى تسجيل الدخول لتسليم الواجب' : 'Please sign in to submit homework', variant: "destructive" });
                                             return;
                                         }
                                         const hwKey = `claimed_homework_xp_${user.uid}_${homework.id}`;
                                         if (localStorage.getItem(hwKey) === 'true') {
-                                            toast({ title: "Already Submitted", description: "You have already completed this homework and received your +15 XP!" });
+                                            toast({
+                                                title: isArabic ? 'تم التسليم مسبقاً' : 'Already Submitted',
+                                                description: isArabic ? 'لقد أتممت هذا الواجب وحصلت على +15 نقطة بالفعل!' : 'You have already completed this homework and received your +15 XP!'
+                                            });
                                             setIsHomeworkOpen(false);
                                             return;
                                         }
@@ -1630,12 +1712,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         const curXp = parseInt(localStorage.getItem('student-xp-' + user.uid) || '0', 10);
                                         localStorage.setItem('student-xp-' + user.uid, (curXp + 15).toString());
 
-                                        toast({ title: "📝 Homework Completed! (+15 XP)", description: "Great job! You earned +15 XP for finishing your assignment." });
+                                        toast({
+                                            title: isArabic ? '📝 تم إتمام الواجب! (+15 نقطة)' : '📝 Homework Completed! (+15 XP)',
+                                            description: isArabic ? 'أحسنت! حصلت على +15 نقطة لإتمام الواجب.' : 'Great job! You earned +15 XP for finishing your assignment.'
+                                        });
                                         setIsHomeworkOpen(false);
                                     }}
                                 >
-                                    <CheckCircle className="mr-2 h-4 w-4" />
-                                    Submit & Claim Homework (+15 XP)
+                                    <CheckCircle className="me-2 h-4 w-4" />
+                                    {isArabic ? 'تسليم الواجب والحصول على (+15 نقطة)' : 'Submit & Claim Homework (+15 XP)'}
                                 </Button>
                             </div>
                         </div>
