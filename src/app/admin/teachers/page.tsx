@@ -77,11 +77,12 @@ const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  initialCode: z.string().max(4, { message: 'Code must be 2 to 4 letters/numbers.' }).optional().or(z.literal('')),
   bio: z.string().max(300, { message: 'Bio cannot be longer than 300 characters.' }).optional(),
   profilePictureUrl: z.string().optional().or(z.literal('')),
   heroImageUrl: z.string().optional().or(z.literal('')),
-  subjects: z.array(z.string()).min(1, 'Please select or enter at least one subject.'),
-  gradesTaught: z.array(z.string()).min(1, 'Please select at least one university year.'),
+  subjects: z.array(z.string()).optional(),
+  gradesTaught: z.array(z.string()).optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -116,6 +117,22 @@ export default function AdminTeacherManagementPage() {
     const [extendAmount, setExtendAmount] = useState<number>(100);
     const [extendNotes, setExtendNotes] = useState<string>('');
     const [isExtending, setIsExtending] = useState(false);
+
+    // Confirmation modals for Teacher Creation & Full Cascade Deletion
+    const [createdTeacherConfirm, setCreatedTeacherConfirm] = useState<{
+        id: string;
+        name: string;
+        email: string;
+        code?: string;
+        hasPicture: boolean;
+    } | null>(null);
+    const [pendingDeleteTeacher, setPendingDeleteTeacher] = useState<{
+        code: string;
+        teacherId?: string;
+        teacherName?: string;
+        teacherEmail?: string;
+    } | null>(null);
+    const [isDeletingTeacher, setIsDeletingTeacher] = useState(false);
 
     const handleOpenExtendModal = (teacher: any) => {
         setSelectedTeacherForExtend(teacher);
@@ -464,8 +481,11 @@ export default function AdminTeacherManagementPage() {
             return;
         }
 
-        const effectiveIconPath = normalizeImagePath(mappingSelectedIconPath) || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+        const effectiveIconPath = normalizeImagePath(mappingSelectedIconPath);
         const teacherSubject = selectedTeacherForMapping?.subject || 'التخصص الجامعي';
+        const previousMappedCode = Object.values(customCodes).find(
+            (c) => c.id === selectedTeacherForMapping?.id || c.name === selectedTeacherForMapping?.name
+        )?.code || selectedTeacherForMapping?.code || null;
 
         const updatedItem: ProfessorItem = {
             id: selectedTeacherForMapping?.id || `teacher_${cleanCode.toLowerCase()}`,
@@ -477,22 +497,22 @@ export default function AdminTeacherManagementPage() {
             subjectEn: teacherSubject,
             facultyAr: 'الكلية والجامعة',
             facultyEn: 'Faculty Department',
-            avatarUrl: effectiveIconPath || normalizeImagePath(selectedTeacherForMapping?.pfp) || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-            heroImageUrl: normalizeImagePath(mappingHeroUrl) || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
+            avatarUrl: effectiveIconPath || normalizeImagePath(selectedTeacherForMapping?.pfp) || '',
+            heroImageUrl: normalizeImagePath(mappingHeroUrl) || '',
             appIconPath: effectiveIconPath,
             appIconEmoji: '',
             appNameAr: mappingAppNameAr || `منصة ${selectedTeacherForMapping?.name} [${cleanCode}]`,
             appNameEn: mappingAppNameEn || `${selectedTeacherForMapping?.name} Portal [${cleanCode}]`,
             themeColor: '#2563eb',
-            coursesCount: 3,
-            studentsCount: 150,
+            coursesCount: 0,
+            studentsCount: 0,
             descriptionAr: `البوابة الأكاديمية الرسمية لمحاضرات وبنوك أسئلة ${selectedTeacherForMapping?.name}.`,
             descriptionEn: `Official academic portal for ${selectedTeacherForMapping?.name}.`,
-            assignedThemeId: mappingAssignedThemeId // Store assigned theme
+            assignedThemeId: mappingAssignedThemeId
         };
 
         try {
-            await saveTeacherCodeMappingToCloudAndLocal(updatedItem, firestore);
+            await saveTeacherCodeMappingToCloudAndLocal(updatedItem, firestore, { previousCode: previousMappedCode });
             const current = getAdminCustomTeacherCodes();
             setCustomCodes(current);
             setRefreshKey(prev => prev + 1);
@@ -504,8 +524,8 @@ export default function AdminTeacherManagementPage() {
             }
 
             toast({
-                title: 'تم ربط الكود والأيقونة بنجاح! 🎓',
-                description: `تم ربط الدكتور ${updatedItem.name} بالكود [${cleanCode}] وحفظه في السحابة ليعمل في التسجيل فوراً.`,
+                title: 'تم ربط الكود بنجاح! 🎓',
+                description: `تم ربط الدكتور ${updatedItem.name} بالكود [${cleanCode}] وحفظه في السحابة فوراً.`,
             });
 
             setIsMappingModalOpen(false);
@@ -519,8 +539,38 @@ export default function AdminTeacherManagementPage() {
         }
     };
 
-    const handleDeleteMapping = async (code: string, teacherId?: string, teacherName?: string) => {
+    const handleDeleteMapping = (code: string, teacherId?: string, teacherName?: string, teacherEmail?: string) => {
+        setPendingDeleteTeacher({ code, teacherId, teacherName, teacherEmail });
+    };
+
+    const executeConfirmDeleteTeacher = async () => {
+        if (!pendingDeleteTeacher) return;
+        const { code, teacherId, teacherName, teacherEmail } = pendingDeleteTeacher;
+        setIsDeletingTeacher(true);
         try {
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'Mol5satyClient',
+            };
+            try {
+                const token = await auth?.currentUser?.getIdToken();
+                if (token) headers.Authorization = `Bearer ${token}`;
+            } catch {}
+
+            const res = await fetch('/api/admin/delete-teacher', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    teacherId: teacherId || '',
+                    teacherCode: code || '',
+                    teacherEmail: teacherEmail || '',
+                }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data?.error || 'Failed to cascade-delete teacher.');
+            }
+
             await deleteProfessorCompletely(code, firestore);
             if (teacherId && teacherId !== code) {
                 await deleteProfessorCompletely(teacherId, firestore);
@@ -528,19 +578,24 @@ export default function AdminTeacherManagementPage() {
             if (teacherName) {
                 await deleteProfessorCompletely(teacherName, firestore);
             }
+
             const current = getAdminCustomTeacherCodes();
             setCustomCodes({ ...current });
             setRefreshKey(prev => prev + 1);
+            setPendingDeleteTeacher(null);
+
             toast({
-                title: 'تم حذف الدكتور والكود نهائياً 🗑️',
-                description: `تم إزالة الدكتور وكوده [${code}] من النظام وقاعدة البيانات.`,
+                title: 'تم حذف حساب الأستاذ وكافة بياناته نهائياً 🗑️',
+                description: `تم مسح حساب ${teacherName || code} مع جميع الكورسات والأكواد والملفات المرتبطة به بالكامل.`,
             });
         } catch (e: any) {
             toast({
-                title: 'خطأ أثناء الحذف',
-                description: e.message || 'فشل حذف الدكتور.',
+                title: 'خطأ أثناء الحذف الكامل',
+                description: e.message || 'فشل حذف الأستاذ وبياناته.',
                 variant: 'destructive',
             });
+        } finally {
+            setIsDeletingTeacher(false);
         }
     };
 
@@ -555,7 +610,7 @@ export default function AdminTeacherManagementPage() {
     const form = useForm<ProfileFormValues>({
         resolver: zodResolver(profileFormSchema),
         defaultValues: {
-            name: '', email: '', password: '', bio: '', profilePictureUrl: '', heroImageUrl: '', subjects: [], gradesTaught: [],
+            name: '', email: '', password: '', initialCode: '', bio: '', profilePictureUrl: '', heroImageUrl: '', subjects: [], gradesTaught: [],
         },
     });
 
@@ -564,12 +619,20 @@ export default function AdminTeacherManagementPage() {
             toast({ variant: 'destructive', title: t('Error'), description: t('Firebase not available.') });
             return;
         }
+        const cleanInitialCode = (data.initialCode || '').trim().toUpperCase();
+        if (cleanInitialCode && !/^[A-Z0-9]{2,4}$/.test(cleanInitialCode)) {
+            toast({
+                variant: 'destructive',
+                title: 'كود الانضمام غير صالح',
+                description: 'يجب أن يكون الكود من 2 إلى 4 أحرف إنجليزية أو أرقام (أو اتركه فارغاً ليضبطه الأستاذ بنفسه).',
+            });
+            return;
+        }
+
         setIsSubmitting(true);
         const basicPlan = teacherPlans.find(p => p.id === 'basic');
 
         try {
-            // To prevent signing out the current S-Admin user on the client,
-            // we initialize a temporary secondary Firebase app instance to register the teacher account.
             const { initializeApp, deleteApp } = await import('firebase/app');
             const { getAuth, createUserWithEmailAndPassword, signOut } = await import('firebase/auth');
             const { firebaseConfig } = await import('@/firebase/config');
@@ -597,8 +660,11 @@ export default function AdminTeacherManagementPage() {
             }
 
             const assistantCode = 'ASST' + Math.random().toString(36).substring(2, 8).toUpperCase();
-            const defaultPfp = PlaceHolderImages.find(p => p.id === 'teacher-profile')?.imageUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400';
-            const defaultHero = PlaceHolderImages.find(p => p.id === 'teacher-hero')?.imageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200';
+            // No default picture: stay blank unless explicitly uploaded so the teacher sets up their own profile
+            const finalPfp = normalizeImagePath(data.profilePictureUrl || '');
+            const finalHero = normalizeImagePath(data.heroImageUrl || '');
+            const finalSubjects = (data.subjects || []).map(s => s.trim()).filter(Boolean);
+            const finalGrades = (data.gradesTaught || []).filter(Boolean);
 
             const teacherRef = doc(firestore, 'teachers', teacherId);
             await setDoc(teacherRef, {
@@ -606,10 +672,13 @@ export default function AdminTeacherManagementPage() {
                 name: data.name, 
                 email: data.email, 
                 bio: data.bio || '',
-                profilePictureUrl: data.profilePictureUrl || defaultPfp,
-                heroImageUrl: data.heroImageUrl || defaultHero,
-                subjects: data.subjects || ['General'], 
-                gradesTaught: data.gradesTaught || ['Year 1'],
+                profilePictureUrl: finalPfp,
+                avatarUrl: finalPfp,
+                heroImageUrl: finalHero,
+                code: cleanInitialCode || '',
+                teacherCode: cleanInitialCode || '',
+                subjects: finalSubjects,
+                gradesTaught: finalGrades,
                 approved: true,
                 assistantCode,
                 planId: basicPlan?.id || 'basic', 
@@ -617,33 +686,66 @@ export default function AdminTeacherManagementPage() {
                 createdAt: new Date().toISOString()
             });
 
-            // Set role in users collection for role check
             const userRef = doc(firestore, 'users', teacherId);
             await setDoc(userRef, {
                 uid: teacherId,
                 email: data.email,
                 name: data.name,
                 role: 'teacher',
+                profilePictureUrl: finalPfp,
                 createdAt: new Date().toISOString()
             });
 
-            // Sync sanitized zero-PII record to public_teachers
             await setDoc(doc(firestore, 'public_teachers', teacherId), {
                 id: teacherId,
                 name: data.name,
-                subject: (data.subjects && data.subjects[0]) || 'General',
-                subjectAr: (data.subjects && data.subjects[0]) || 'General',
-                avatarUrl: data.profilePictureUrl || defaultPfp,
-                heroImageUrl: data.heroImageUrl || defaultHero,
-                gradesTaught: data.gradesTaught || ['Year 1'],
+                code: cleanInitialCode || '',
+                teacherCode: cleanInitialCode || '',
+                subject: finalSubjects[0] || '',
+                subjectAr: finalSubjects[0] || '',
+                avatarUrl: finalPfp,
+                heroImageUrl: finalHero,
+                gradesTaught: finalGrades,
                 coursesCount: 0,
                 studentsCount: 0,
                 updatedAt: new Date().toISOString(),
             }, { merge: true }).catch(() => {});
 
-            // Plaintext passwords are never stored in Firestore (managed solely by Firebase Auth).
-            
-            toast({ title: t('Success'), description: `${t('Teacher account created successfully:')} ${data.name}` });
+            if (cleanInitialCode) {
+                await saveTeacherCodeMappingToCloudAndLocal({
+                    id: teacherId,
+                    code: cleanInitialCode,
+                    name: data.name,
+                    titleAr: finalSubjects[0] ? `أستاذ ${finalSubjects[0]}` : 'أستاذ جامعي',
+                    titleEn: finalSubjects[0] ? `Professor of ${finalSubjects[0]}` : 'Professor',
+                    subjectAr: finalSubjects[0] || '',
+                    subjectEn: finalSubjects[0] || '',
+                    facultyAr: '',
+                    facultyEn: '',
+                    avatarUrl: finalPfp,
+                    heroImageUrl: finalHero,
+                    appIconPath: finalPfp,
+                    appIconEmoji: '',
+                    appNameAr: `منصة ${data.name} [${cleanInitialCode}]`,
+                    appNameEn: `${data.name} Portal [${cleanInitialCode}]`,
+                    themeColor: '#2563eb',
+                    coursesCount: 0,
+                    studentsCount: 0,
+                    descriptionAr: data.bio || '',
+                    descriptionEn: '',
+                    assignedThemeId: 'default',
+                }, firestore).catch(() => {});
+            }
+
+            setCreatedTeacherConfirm({
+                id: teacherId,
+                name: data.name,
+                email: data.email,
+                code: cleanInitialCode || undefined,
+                hasPicture: Boolean(finalPfp),
+            });
+
+            toast({ title: 'تم إنشاء حساب الأستاذ بنجاح ✓', description: `${data.name} (${data.email})` });
             form.reset();
             setActiveTab('codes');
         } catch (error: any) {
@@ -741,8 +843,14 @@ export default function AdminTeacherManagementPage() {
                                         <CardContent className="p-4 space-y-3">
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-[#1E293B] shrink-0 bg-slate-100 dark:bg-[#131C2E]">
-                                                        <img src={prof.avatarUrl} alt={prof.name} className="w-full h-full object-cover" />
+                                                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-[#1E293B] shrink-0 bg-slate-100 dark:bg-[#131C2E] flex items-center justify-center">
+                                                        {prof.avatarUrl ? (
+                                                            <img src={prof.avatarUrl} alt={prof.name} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <span className="font-black text-sm text-blue-600 dark:text-blue-400">
+                                                                {(prof.name || code || 'T').slice(0, 2)}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     <div>
                                                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{prof.name}</h3>
@@ -939,7 +1047,7 @@ export default function AdminTeacherManagementPage() {
 
                                                 <Button
                                                     variant="ghost"
-                                                    onClick={() => handleDeleteMapping(linkedCode || tItem.id, tItem.id, tItem.name)}
+                                                    onClick={() => handleDeleteMapping(linkedCode || tItem.id, tItem.id, tItem.name, tItem.email)}
                                                     className="h-9 px-2.5 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-xl transition-colors cursor-pointer"
                                                     title={t('Delete Doctor & Facility Account')}
                                                     aria-label={t('Delete Doctor & Facility Account')}
@@ -983,13 +1091,33 @@ export default function AdminTeacherManagementPage() {
                                         {form.formState.errors.password && <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>}
                                     </div>
 
-                                    {/* Profile Picture & Hero Cover Image Inputs */}
+                                    {/* Optional Initial Join Code (teacher can change anytime from their own account) */}
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Profile Picture (URL or Upload)')}</Label>
+                                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                            كود انضمام الطلاب المبدئي (اختياري — يمكن للأستاذ تعديله بنفسه لاحقاً)
+                                        </Label>
+                                        <Input
+                                            {...form.register('initialCode')}
+                                            maxLength={4}
+                                            placeholder="مثال: PHYS أو VV (اختياري)"
+                                            className="h-10 text-xs font-mono uppercase tracking-widest"
+                                            dir="ltr"
+                                        />
+                                        {form.formState.errors.initialCode && <p className="text-xs text-destructive">{form.formState.errors.initialCode.message}</p>}
+                                    </div>
+
+                                    {/* Optional Profile Picture (No default picture forced) */}
+                                    <div className="space-y-2 md:col-span-2">
+                                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                            الصورة الشخصية (اختياري — بدون صورة افتراضية، يرفعها الأستاذ بنفسه)
+                                        </Label>
                                         <div className="flex items-center gap-3">
-                                            <Avatar className="h-11 w-11 rounded-xl border border-slate-200 shrink-0"><AvatarImage src={pfpUrl} /><AvatarFallback>PFP</AvatarFallback></Avatar>
+                                            <Avatar className="h-11 w-11 rounded-xl border border-slate-200 shrink-0">
+                                                {pfpUrl ? <AvatarImage src={pfpUrl} /> : null}
+                                                <AvatarFallback className="text-xs font-bold">بدون</AvatarFallback>
+                                            </Avatar>
                                             <Input 
-                                                value={pfpUrl} 
+                                                value={pfpUrl || ''} 
                                                 onChange={(e) => {
                                                     form.setValue('profilePictureUrl', e.target.value, { shouldValidate: true });
                                                 }}
@@ -997,7 +1125,7 @@ export default function AdminTeacherManagementPage() {
                                                     const clean = normalizeImagePath(e.target.value);
                                                     form.setValue('profilePictureUrl', clean, { shouldValidate: true });
                                                 }}
-                                                placeholder="/professors-custom/photo.png or https://..."
+                                                placeholder="اتركه فارغاً لإنشاء الحساب بدون صورة افتراضية"
                                                 className="h-10 text-xs font-mono"
                                                 dir="ltr"
                                             />
@@ -1010,53 +1138,56 @@ export default function AdminTeacherManagementPage() {
 
                                 {/* Hero Cover Banner */}
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Hero Cover Banner (URL)')}</Label>
+                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">صورة الغلاف / البانر (اختياري)</Label>
                                     <Input 
                                         {...form.register('heroImageUrl')}
-                                        placeholder="/professors-custom/hero-banner.png or https://images.unsplash.com/..."
+                                        placeholder="اتركه فارغاً ليضبطه الأستاذ بنفسه لاحقاً"
                                         className="h-10 text-xs font-mono"
                                         dir="ltr"
                                     />
                                 </div>
                                 
-                                {/* Custom Subject */}
+                                {/* Custom Subject (Optional) */}
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Subject & Specialization')}</Label>
+                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Subject & Specialization')} (اختياري)</Label>
                                     <Controller name="subjects" control={form.control} render={({ field }) => (
                                         <div className="space-y-2">
                                             <Input
-                                                value={field.value.join(', ')}
+                                                value={(field.value || []).join(', ')}
                                                 onChange={(e) => {
                                                     const vals = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-                                                    field.onChange(vals.length > 0 ? vals : [e.target.value]);
+                                                    field.onChange(vals);
                                                 }}
-                                                placeholder="e.g. Biophysics, Medical Anatomy..."
+                                                placeholder="مثال: الفيزياء، التشريح... (اختياري)"
                                                 className="h-10 text-xs"
                                             />
                                         </div>
                                     )} />
                                 </div>
 
-                                {/* University Academic Stage / Year */}
+                                {/* University Academic Stage / Year (Optional) */}
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Target University Years / Grades')}</Label>
-                                    <Controller name="gradesTaught" control={form.control} render={({ field }) => (
+                                    <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">{t('Target University Years / Grades')} (اختياري)</Label>
+                                    <Controller name="gradesTaught" control={form.control} render={({ field }) => {
+                                        const selectedGrades = field.value || [];
+                                        return (
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="outline" className="w-full justify-start text-xs border-slate-200 dark:border-slate-800">
-                                                    {field.value.length > 0 ? `${field.value.length} selected` : t('Target University Years / Grades')}
+                                                    {selectedGrades.length > 0 ? `${selectedGrades.length} selected` : t('Target University Years / Grades')}
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent className="w-72 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" align="start">
                                                 {UNIVERSITY_GRADES.map(g => (
-                                                    <DropdownMenuCheckboxItem key={g} checked={field.value.includes(g)} onCheckedChange={(c) => {
-                                                        const newVals = c ? [...field.value, g] : field.value.filter(v => v !== g);
+                                                    <DropdownMenuCheckboxItem key={g} checked={selectedGrades.includes(g)} onCheckedChange={(c) => {
+                                                        const newVals = c ? [...selectedGrades, g] : selectedGrades.filter(v => v !== g);
                                                         field.onChange(newVals);
                                                     }}>{g}</DropdownMenuCheckboxItem>
                                                 ))}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
-                                    )} />
+                                        );
+                                    }} />
                                 </div>
 
                                 <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-11 text-sm rounded-xl shadow-md shadow-blue-600/20" disabled={isSubmitting}>
@@ -1274,6 +1405,95 @@ export default function AdminTeacherManagementPage() {
                 teacher={infoTeacher}
                 allStudents={cloudStudents || []}
             />
+
+            {/* CONFIRMATION MODAL: Teacher Account Created */}
+            <Dialog open={Boolean(createdTeacherConfirm)} onOpenChange={(open) => !open && setCreatedTeacherConfirm(null)}>
+                <DialogContent className="bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 max-w-md" dir="rtl">
+                    <DialogHeader className="space-y-2 text-start">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-1">
+                            <CheckCircle className="w-7 h-7 text-emerald-500" />
+                        </div>
+                        <DialogTitle className="text-lg font-black text-slate-900 dark:text-white">
+                            تم إنشاء وتأكيد حساب الأستاذ بنجاح
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-slate-600 dark:text-slate-400">
+                            الحساب مفعّل الآن ويمكن للأستاذ تسجيل الدخول من هاتفه وتعديل بياناته وصورته وكود الطلاب بالكامل.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {createdTeacherConfirm && (
+                        <div className="space-y-2.5 p-4 rounded-2xl bg-slate-50 dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">الاسم:</span>
+                                <span className="font-bold text-slate-900 dark:text-white">{createdTeacherConfirm.name}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">البريد الإلكتروني:</span>
+                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400" dir="ltr">{createdTeacherConfirm.email}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">كود الانضمام للطلاب:</span>
+                                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                    {createdTeacherConfirm.code ? `[${createdTeacherConfirm.code}]` : 'يضبطه الأستاذ بنفسه من حسابه'}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">الصورة الشخصية:</span>
+                                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                    {createdTeacherConfirm.hasPicture ? 'تم رفع صورة' : 'بدون صورة افتراضية (يرفعها الأستاذ بنفسه)'}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    <DialogFooter className="pt-2">
+                        <Button
+                            type="button"
+                            onClick={() => setCreatedTeacherConfirm(null)}
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl h-11 cursor-pointer"
+                        >
+                            تم التأكيد
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* CONFIRMATION MODAL: Full Cascade Delete Teacher */}
+            <Dialog open={Boolean(pendingDeleteTeacher)} onOpenChange={(open) => !open && !isDeletingTeacher && setPendingDeleteTeacher(null)}>
+                <DialogContent className="bg-white dark:bg-[#0F172A] border border-red-200 dark:border-red-900/60 rounded-3xl p-6 max-w-md" dir="rtl">
+                    <DialogHeader className="space-y-2 text-start">
+                        <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center mb-1">
+                            <Trash2 className="w-6 h-6 text-red-500" />
+                        </div>
+                        <DialogTitle className="text-lg font-black text-slate-900 dark:text-white">
+                            تأكيد الحذف الكامل لحساب الأستاذ
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                            سيتم حذف الأستاذ <strong className="text-slate-900 dark:text-white">{pendingDeleteTeacher?.teacherName || pendingDeleteTeacher?.code}</strong> نهائياً مع <strong className="text-red-500">جميع كورساته، مجموعاته، أكواده، ملفاته، كود الانضمام، وحساب الدخول الخاص به</strong> ولا يمكن التراجع عن هذا الإجراء.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <DialogFooter className="pt-3 gap-2 flex-col-reverse sm:flex-row">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isDeletingTeacher}
+                            onClick={() => setPendingDeleteTeacher(null)}
+                            className="rounded-xl h-11 text-xs cursor-pointer"
+                        >
+                            إلغاء
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={isDeletingTeacher}
+                            onClick={executeConfirmDeleteTeacher}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl h-11 px-5 text-xs cursor-pointer"
+                        >
+                            {isDeletingTeacher ? 'جارٍ مسح جميع بيانات الأستاذ...' : 'نعم، احذف الأستاذ وجميع بياناته نهائياً'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

@@ -11,6 +11,57 @@ import {
   isSuspiciousBotUserAgent,
 } from '@/lib/rate-limit';
 
+const MAX_ACCOUNTS_PER_PHONE = 2;
+
+function getPhoneLookupVariants(rawPhone: string, normalizedPhone: string): string[] {
+  const set = new Set<string>();
+  const cleanRaw = rawPhone.trim();
+  if (cleanRaw) set.add(cleanRaw);
+  if (normalizedPhone) {
+    set.add(normalizedPhone);
+    set.add(`+${normalizedPhone}`);
+    if (normalizedPhone.startsWith('20') && normalizedPhone.length === 12) {
+      set.add(`0${normalizedPhone.slice(2)}`);
+      set.add(`+20 ${normalizedPhone.slice(2)}`);
+    }
+  }
+  return Array.from(set).slice(0, 10);
+}
+
+async function countAccountsForPhone(db: any, rawPhone: string, normalizedPhone: string): Promise<number> {
+  const uniqueIds = new Set<string>();
+  let registryCount = 0;
+
+  try {
+    const regSnap = await db.collection('phone_account_registry').doc(normalizedPhone).get();
+    if (regSnap.exists) {
+      const data = regSnap.data() || {};
+      if (Array.isArray(data.studentIds)) {
+        for (const id of data.studentIds) if (typeof id === 'string' && id) uniqueIds.add(id);
+      }
+      if (typeof data.count === 'number' && data.count > registryCount) registryCount = data.count;
+    }
+  } catch {}
+
+  const variants = getPhoneLookupVariants(rawPhone, normalizedPhone);
+  const queries: Promise<any>[] = [
+    db.collection('students').where('normalizedPhone', '==', normalizedPhone).limit(5).get().catch(() => null),
+  ];
+  if (variants.length > 0) {
+    queries.push(
+      db.collection('students').where('phoneNumber', 'in', variants).limit(5).get().catch(() => null),
+      db.collection('students').where('verifiedPhoneNumber', 'in', variants).limit(5).get().catch(() => null)
+    );
+  }
+  const snaps = await Promise.all(queries);
+  for (const snap of snaps) {
+    if (snap && Array.isArray(snap.docs)) {
+      for (const d of snap.docs) uniqueIds.add(d.id);
+    }
+  }
+  return Math.max(registryCount, uniqueIds.size);
+}
+
 function getGateSigningSecret(): string {
   return (
     process.env.SESSION_SIGNING_SECRET ||
@@ -189,6 +240,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const studentId = typeof body.studentId === 'string' ? body.studentId.trim() : '';
+
       if (adminApp) {
         const db = adminApp.db();
         const sessionRef = db.collection('signup_verification_sessions').doc(verificationCode);
@@ -202,6 +255,19 @@ export async function POST(req: NextRequest) {
           },
           { merge: true }
         ).catch(() => {});
+
+        const regRef = db.collection('phone_account_registry').doc(normalizedPhone);
+        await db.runTransaction(async (tx) => {
+          const snap = await tx.get(regRef);
+          const prev = snap.exists ? snap.data() || {} : {};
+          const prevIds: string[] = Array.isArray(prev.studentIds) ? prev.studentIds : [];
+          const nextIds = studentId && !prevIds.includes(studentId) ? [...prevIds, studentId] : prevIds;
+          const prevCount = typeof prev.count === 'number' ? prev.count : prevIds.length;
+          const nextCount = studentId
+            ? Math.max(prevCount + (prevIds.includes(studentId) ? 0 : 1), nextIds.length)
+            : Math.max(prevCount + 1, nextIds.length);
+          tx.set(regRef, { normalizedPhone, count: nextCount, studentIds: nextIds, updatedAt: Date.now() }, { merge: true });
+        }).catch(() => {});
       }
 
       return NextResponse.json({ success: true, consumed: true });
@@ -247,6 +313,23 @@ export async function POST(req: NextRequest) {
 
     if (adminApp) {
       const db = adminApp.db();
+      try {
+        const existingAccountCount = await Promise.race([
+          countAccountsForPhone(db, rawPhone, normalizedPhone),
+          new Promise<number>((resolve) => setTimeout(() => resolve(0), 2500)),
+        ]);
+        if (existingAccountCount >= MAX_ACCOUNTS_PER_PHONE) {
+          return NextResponse.json(
+            {
+              reason: 'MAX_ACCOUNTS_PER_PHONE',
+              error: `This phone number has already reached the maximum limit of ${MAX_ACCOUNTS_PER_PHONE} student accounts.`,
+              errorAr: `لقد وصل هذا الرقم إلى الحد الأقصى المسموح به وهو (${MAX_ACCOUNTS_PER_PHONE}) حسابين فقط لكل رقم هاتف.`,
+              maxAccounts: MAX_ACCOUNTS_PER_PHONE,
+            },
+            { status: 403 }
+          );
+        }
+      } catch {}
       const verifRef = db.collection('phone_verifications').doc(verificationCode);
       const sessionRef = db.collection('signup_verification_sessions').doc(verificationCode);
 

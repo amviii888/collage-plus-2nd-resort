@@ -204,18 +204,39 @@ const EGYPTIAN_UNIVERSITIES = [
 const FACULTY_DISCIPLINES = [
   { id: 'medicine', nameAr: 'الطب البشري (Human Medicine)', nameEn: 'Human Medicine' },
   { id: 'dentistry', nameAr: 'طب وجراحة الفم والأسنان (Dentistry)', nameEn: 'Dentistry' },
-  { id: 'pharmacy', nameAr: 'الصيدلة الإكلينيكية والدوائية (Clinical Pharmacy)', nameEn: 'Pharmacy' },
+  { id: 'pharmacy', nameAr: 'الصيدلة الإكلينيكية والدوائية (Pharmacy)', nameEn: 'Pharmacy' },
   { id: 'physical_therapy', nameAr: 'العلاج الطبيعي (Physical Therapy)', nameEn: 'Physical Therapy' },
-  { id: 'nursing_health', nameAr: 'التمريض وتكنولوجيا العلوم الصحية (Nursing & Health Tech)', nameEn: 'Nursing & Health' },
+  { id: 'veterinary_medicine', nameAr: 'الطب البيطري (Veterinary Medicine)', nameEn: 'Veterinary Medicine' },
+  { id: 'nursing', nameAr: 'التمريض (Faculty of Nursing)', nameEn: 'Nursing' },
+  { id: 'applied_health_sciences', nameAr: 'تكنولوجيا العلوم الصحية التطبيقية (Applied Health Sciences)', nameEn: 'Applied Health Sciences' },
   { id: 'engineering', nameAr: 'الهندسة (Engineering)', nameEn: 'Engineering' },
-  { id: 'computer_science', nameAr: 'الحاسبات والمعلومات والذكاء الاصطناعي (CS & AI)', nameEn: 'Computer Science' },
-  { id: 'business_commerce', nameAr: 'التجارة وإدارة الأعمال والاقتصاد (Business & Commerce)', nameEn: 'Business' },
-  { id: 'law', nameAr: 'الحقوق والشريعة والقانون (Law & Jurisprudence)', nameEn: 'Law' },
+  { id: 'petroleum_engineering', nameAr: 'هندسة البترول والتعدين (Petroleum & Mining Engineering)', nameEn: 'Petroleum & Mining Engineering' },
+  { id: 'urban_planning', nameAr: 'التخطيط العمراني والإقليمي (Urban & Regional Planning)', nameEn: 'Urban Planning' },
+  { id: 'computer_science', nameAr: 'الحاسبات والمعلومات والذكاء الاصطناعي (CS & AI)', nameEn: 'Computer Science & AI' },
+  { id: 'data_cybersecurity', nameAr: 'علوم البيانات والأمن السيبراني (Data Science & Cybersecurity)', nameEn: 'Data Science & Cybersecurity' },
   { id: 'science', nameAr: 'العلوم (Faculty of Science)', nameEn: 'Science' },
-  { id: 'arts_languages', nameAr: 'الآداب واللغات والترجمة (Arts & Humanities)', nameEn: 'Arts & Languages' },
-  { id: 'applied_arts', nameAr: 'الفنون التطبيقية والجميلة (Applied & Fine Arts)', nameEn: 'Applied Arts' },
-  { id: 'mass_comm', nameAr: 'الإعلام والاتصال الرقمي (Mass Communication)', nameEn: 'Media' },
-  { id: 'other_faculty', nameAr: 'كلية أو معهد عالٍ آخر (Other Faculty)', nameEn: 'Other Faculty' },
+  { id: 'biotechnology', nameAr: 'التكنولوجيا الحيوية (Biotechnology)', nameEn: 'Biotechnology' },
+  { id: 'agriculture', nameAr: 'الزراعة (Faculty of Agriculture)', nameEn: 'Agriculture' },
+  { id: 'business_commerce', nameAr: 'التجارة وإدارة الأعمال (Commerce & Business)', nameEn: 'Commerce & Business' },
+  { id: 'economics_politics', nameAr: 'الاقتصاد والعلوم السياسية (Economics & Political Science)', nameEn: 'Economics & Political Science' },
+  { id: 'law', nameAr: 'الحقوق والشريعة والقانون (Law & Jurisprudence)', nameEn: 'Law & Jurisprudence' },
+  { id: 'mass_comm', nameAr: 'الإعلام والاتصال الرقمي (Mass Communication)', nameEn: 'Mass Communication' },
+  { id: 'alsun_languages', nameAr: 'الألسن واللغات والترجمة (Al-Alsun & Translation)', nameEn: 'Languages & Translation' },
+  { id: 'arts_humanities', nameAr: 'الآداب والعلوم الإنسانية (Arts & Humanities)', nameEn: 'Arts & Humanities' },
+  { id: 'education', nameAr: 'التربية (Faculty of Education)', nameEn: 'Education' },
+  { id: 'specific_education', nameAr: 'التربية النوعية (Specific Education)', nameEn: 'Specific Education' },
+  { id: 'early_childhood', nameAr: 'التربية للطفولة المبكرة (Early Childhood Education)', nameEn: 'Early Childhood Education' },
+  { id: 'physical_education', nameAr: 'التربية الرياضية وعلوم الرياضة (Sports Science)', nameEn: 'Physical Education' },
+  { id: 'dar_alulum', nameAr: 'دار العلوم والدراسات الإسلامية (Dar Al-Ulum & Islamic Studies)', nameEn: 'Dar Al-Ulum & Islamic Studies' },
+  { id: 'fine_arts', nameAr: 'الفنون الجميلة (Fine Arts)', nameEn: 'Fine Arts' },
+  { id: 'applied_arts', nameAr: 'الفنون التطبيقية (Applied Arts)', nameEn: 'Applied Arts' },
+  { id: 'archaeology', nameAr: 'الآثار (Faculty of Archaeology)', nameEn: 'Archaeology' },
+  { id: 'tourism_hotels', nameAr: 'السياحة والفنادق (Tourism & Hotels)', nameEn: 'Tourism & Hotels' },
+  { id: 'social_work', nameAr: 'الخدمة الاجتماعية (Social Work)', nameEn: 'Social Work' },
+  { id: 'home_economics', nameAr: 'الاقتصاد المنزلي (Home Economics)', nameEn: 'Home Economics' },
+  { id: 'space_navigation', nameAr: 'الملاحة وعلوم الفضاء (Navigation & Space Technology)', nameEn: 'Navigation & Space Technology' },
+  { id: 'disability_sciences', nameAr: 'علوم ذوي الإعاقة والتأهيل (Disability & Rehabilitation)', nameEn: 'Disability & Rehabilitation' },
+  { id: 'technical_institutes', nameAr: 'المعاهد الفنية الصحية والهندسية والتجارية (Technical Institutes)', nameEn: 'Technical Institutes' },
 ];
 
 const ACADEMIC_YEARS = [
@@ -335,6 +356,8 @@ export default function StudentSignupPage() {
   const [customUniversity, setCustomUniversity] = useState<string>('');
   const [isCustomUniversityMode, setIsCustomUniversityMode] = useState<boolean>(false);
   const [facultyCategory, setFacultyCategory] = useState<string>('');
+  const [customFaculty, setCustomFaculty] = useState<string>('');
+  const [isCustomFacultyMode, setIsCustomFacultyMode] = useState<boolean>(false);
   const [academicYear, setAcademicYear] = useState<string>('');
   const [professorCodeInput, setProfessorCodeInput] = useState<string>('');
   const [resolvedProfessor, setResolvedProfessor] = useState<any | null>(null);
@@ -381,6 +404,8 @@ export default function StudentSignupPage() {
         customUniversity: overrides.customUniversity !== undefined ? overrides.customUniversity : customUniversity,
         isCustomUniversityMode: overrides.isCustomUniversityMode !== undefined ? overrides.isCustomUniversityMode : isCustomUniversityMode,
         facultyCategory: overrides.facultyCategory !== undefined ? overrides.facultyCategory : facultyCategory,
+        customFaculty: overrides.customFaculty !== undefined ? overrides.customFaculty : customFaculty,
+        isCustomFacultyMode: overrides.isCustomFacultyMode !== undefined ? overrides.isCustomFacultyMode : isCustomFacultyMode,
         academicYear: overrides.academicYear !== undefined ? overrides.academicYear : academicYear,
         professorCode: overrides.professorCode !== undefined ? overrides.professorCode : professorCodeInput,
         agreed: overrides.agreed !== undefined ? overrides.agreed : agreed,
@@ -395,7 +420,7 @@ export default function StudentSignupPage() {
   }, [
     nameInput, ageInput, passwordInput, governorate, phoneInput, isPhoneLocked, lockedPhone,
     isPhoneVerified, verifiedPhoneNumber, verificationCode, verificationExpiresAt, university, customUniversity,
-    isCustomUniversityMode, facultyCategory, academicYear, professorCodeInput, agreed
+    isCustomUniversityMode, facultyCategory, customFaculty, isCustomFacultyMode, academicYear, professorCodeInput, agreed
   ]);
 
   // Restore Form Draft on Mount & Setup
@@ -460,6 +485,8 @@ export default function StudentSignupPage() {
         if (d.customUniversity) setCustomUniversity(d.customUniversity);
         if (d.isCustomUniversityMode) setIsCustomUniversityMode(true);
         if (d.facultyCategory) setFacultyCategory(d.facultyCategory);
+        if (d.customFaculty) setCustomFaculty(d.customFaculty);
+        if (d.isCustomFacultyMode) setIsCustomFacultyMode(true);
         if (d.academicYear) setAcademicYear(d.academicYear);
         if (d.professorCode) setProfessorCodeInput(d.professorCode);
         if (d.agreed) setAgreed(true);
@@ -560,7 +587,7 @@ export default function StudentSignupPage() {
   }, [
     nameInput, ageInput, passwordInput, governorate, phoneInput, isPhoneLocked, lockedPhone,
     isPhoneVerified, verifiedPhoneNumber, verificationCode, verificationExpiresAt, university, customUniversity,
-    isCustomUniversityMode, facultyCategory, academicYear, professorCodeInput, agreed,
+    isCustomUniversityMode, facultyCategory, customFaculty, isCustomFacultyMode, academicYear, professorCodeInput, agreed,
     hasMounted, saveFormDraft
   ]);
 
@@ -986,8 +1013,11 @@ export default function StudentSignupPage() {
     if (!finalUniversity || (isCustomUni && customUniversity.trim().length < 2)) {
       currentErrors.university = [isArabic ? 'يرجى اختيار أو كتابة اسم جامعتك في مصر.' : 'Please select or type your university.'];
     }
-    if (!facultyCategory) {
-      currentErrors.facultyCategory = [isArabic ? 'يرجى اختيار الكلية أو التخصص الأكاديمي.' : 'Please select your faculty.'];
+    const isCustomFac = facultyCategory === '__custom__' || isCustomFacultyMode;
+    const finalCustomFaculty = customFaculty.trim();
+    const finalFacultyCategory = isCustomFac ? 'custom_faculty' : facultyCategory;
+    if ((!isCustomFac && !facultyCategory) || (isCustomFac && finalCustomFaculty.length < 2)) {
+      currentErrors.facultyCategory = [isArabic ? 'يرجى اختيار أو كتابة اسم الكلية أو التخصص الأكاديمي.' : 'Please select or type your faculty.'];
     }
     if (!academicYear) {
       currentErrors.academicYear = [isArabic ? 'يرجى اختيار الفرقة الدراسية.' : 'Please select your academic year.'];
@@ -1024,7 +1054,9 @@ export default function StudentSignupPage() {
     const governorateObj = EGYPTIAN_GOVERNORATES.find(g => g.id === governorate);
     const governorateName = governorateObj ? (isArabic ? governorateObj.nameAr : governorateObj.nameEn) : governorate;
     const academicYearLabel = ACADEMIC_YEARS.find(y => y.id === academicYear)?.nameAr || academicYear;
-    const facultyLabel = FACULTY_DISCIPLINES.find(f => f.id === facultyCategory)?.nameAr || facultyCategory;
+    const facultyLabel = isCustomFac
+      ? finalCustomFaculty
+      : (FACULTY_DISCIPLINES.find(f => f.id === facultyCategory)?.nameAr || facultyCategory);
     const finalVerifiedPhone = (lockedPhone || verifiedPhoneNumber || phone || phoneInput).trim();
 
     // Offline registration fallback if network is down
@@ -1043,7 +1075,7 @@ export default function StudentSignupPage() {
           isPhoneVerified: true,
           governorate: governorateName,
           university: finalUniversity,
-          facultyCategory,
+          facultyCategory: finalFacultyCategory,
           facultyLabel,
           academicYear,
           academicYearLabel,
@@ -1127,6 +1159,19 @@ export default function StudentSignupPage() {
           variant: 'destructive',
           title: isArabic ? 'تم الوصول للحد الأقصى للتسجيل (2/ساعة)' : 'Signup Rate Limit Reached (2/hour)',
           description: isArabic ? gateData.errorAr || gateData.error : gateData.error,
+          duration: 8000,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (gateRes.status === 403 && gateData.reason === 'MAX_ACCOUNTS_PER_PHONE') {
+        toast({
+          variant: 'destructive',
+          title: isArabic ? 'الحد الأقصى للحسابات (حسابين فقط)' : 'Account Limit Reached (Max 2)',
+          description:
+            (isArabic ? gateData.errorAr || gateData.error : gateData.error) ||
+            (isArabic ? 'لا يمكن إنشاء أكثر من حسابين بنفس رقم الهاتف.' : 'You can only create up to 2 student accounts with the same phone number.'),
           duration: 8000,
         });
         setIsSubmitting(false);
@@ -1228,6 +1273,15 @@ export default function StudentSignupPage() {
       const studentDeviceName = getDeviceDescriptor();
       const nowIso = new Date().toISOString();
 
+      const normalizedPhoneDigits = (() => {
+        let digits = String(finalVerifiedPhone || '').replace(/\D/g, '');
+        if (digits.startsWith('00')) digits = digits.slice(2);
+        if (digits.startsWith('200') && digits.length === 13) digits = '20' + digits.slice(3);
+        else if (digits.startsWith('01') && digits.length === 11) digits = '20' + digits.slice(1);
+        else if (digits.startsWith('1') && digits.length === 10) digits = '20' + digits;
+        return digits;
+      })();
+
       // 2. Persist student profile document in Firestore with single-session device tracking
       const studentData = {
         id: studentId,
@@ -1235,6 +1289,7 @@ export default function StudentSignupPage() {
         name,
         age: Number(age),
         phoneNumber: finalVerifiedPhone,
+        normalizedPhone: normalizedPhoneDigits,
         isPhoneVerified: true,
         verifiedPhoneNumber: finalVerifiedPhone,
         phoneVerificationToken: verificationCode,
@@ -1244,7 +1299,7 @@ export default function StudentSignupPage() {
         activeSessionTime: nowIso,
         governorate: governorateName,
         university: finalUniversity,
-        facultyCategory,
+        facultyCategory: finalFacultyCategory,
         facultyLabel,
         academicYear,
         academicYearLabel,
@@ -1267,6 +1322,7 @@ export default function StudentSignupPage() {
         role: 'student',
         barcodeId,
         phoneNumber: finalVerifiedPhone,
+        normalizedPhone: normalizedPhoneDigits,
         isPhoneVerified: true,
         verifiedPhoneNumber: finalVerifiedPhone,
         activeSessionId: studentDeviceId,
@@ -1274,14 +1330,15 @@ export default function StudentSignupPage() {
         activeSessionTime: nowIso,
         governorate: governorateName,
         university: finalUniversity,
-        facultyCategory,
+        facultyCategory: finalFacultyCategory,
+        facultyLabel,
         academicYear: academicYearLabel,
         professorCode,
         connectedProfessors: [professorCode],
         createdAt: serverTimestamp()
       }, { merge: true });
 
-      // Mark WhatsApp verification code consumed ONLY after account creation succeeded
+      // Mark WhatsApp verification code consumed & increment phone registry ONLY after account creation succeeded
       await fetch('/api/students/signup-gate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1291,6 +1348,7 @@ export default function StudentSignupPage() {
           phoneNumber: finalVerifiedPhone,
           verificationCode,
           gateToken,
+          studentId,
         }),
       }).catch(() => {});
 
@@ -1783,6 +1841,8 @@ export default function StudentSignupPage() {
                               customUniversity,
                               isCustomUniversityMode,
                               facultyCategory,
+                              customFaculty,
+                              isCustomFacultyMode,
                               academicYear,
                               professorCode: professorCodeInput,
                               agreed
@@ -1993,21 +2053,72 @@ export default function StudentSignupPage() {
                 <BookOpen className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
                 <span>{isArabic ? 'الكلية / التخصص الأكاديمي *' : 'Faculty / Discipline *'}</span>
               </Label>
-              <Select value={facultyCategory} onValueChange={(val) => {
-                setFacultyCategory(val);
-                if (errors.facultyCategory) setErrors((prev: any) => ({ ...prev, facultyCategory: undefined }));
-              }}>
-                <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
-                  <SelectValue placeholder={isArabic ? 'اختر كليتك (طب، أسنان، صيدلة، هندسة...)' : 'Select your faculty discipline'} />
-                </SelectTrigger>
-                <SelectContent className="max-h-64 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-w-[calc(100vw-2rem)]">
-                  {FACULTY_DISCIPLINES.map(f => (
-                    <SelectItem key={f.id} value={f.id}>
-                      {isArabic ? f.nameAr : f.nameEn}
+              {!isCustomFacultyMode ? (
+                <Select value={facultyCategory} onValueChange={(val) => {
+                  if (val === '__custom__') {
+                    setIsCustomFacultyMode(true);
+                    setFacultyCategory('__custom__');
+                  } else {
+                    setIsCustomFacultyMode(false);
+                    setFacultyCategory(val);
+                  }
+                  if (errors.facultyCategory) setErrors((prev: any) => ({ ...prev, facultyCategory: undefined }));
+                }}>
+                  <SelectTrigger className="h-11 w-full min-w-0 overflow-hidden text-start [&>span]:truncate rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0f172a] dark:text-white text-sm">
+                    <SelectValue placeholder={isArabic ? 'اختر كليتك أو اكتبها يدوياً (طب، هندسة، حاسبات...)' : 'Select or type your faculty discipline'} />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 max-w-[calc(100vw-2rem)]">
+                    <SelectItem value="__custom__" className="font-extrabold text-[#2563eb] dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/40 border-b border-blue-100 dark:border-blue-900/50 mb-1 py-2 cursor-pointer">
+                      {isArabic ? '✏️ أخرى - كتابة اسم الكلية أو التخصص يدوياً (اكتب كليتك)' : '✏️ Other - Type Your Custom Faculty Name'}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    {FACULTY_DISCIPLINES.map(f => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {isArabic ? f.nameAr : f.nameEn}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 animate-in fade-in slide-in-from-top-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-blue-900 dark:text-blue-200">
+                    <span className="flex items-center gap-1.5">
+                      <Edit2 className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
+                      <span>{isArabic ? 'اسم الكلية أو التخصص الأكاديمي (كتابة يدوية):' : 'Custom Faculty or Discipline Name:'}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomFacultyMode(false);
+                        setFacultyCategory('');
+                        setCustomFaculty('');
+                      }}
+                      className="text-[10px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer shrink-0"
+                    >
+                      {isArabic ? 'إلغاء والعودة للقائمة' : 'Back to list'}
+                    </button>
+                  </div>
+
+                  <Input
+                    type="text"
+                    required
+                    value={customFaculty}
+                    onChange={(e) => {
+                      setCustomFaculty(e.target.value);
+                      if (errors.facultyCategory) {
+                        setErrors((prev: any) => ({ ...prev, facultyCategory: undefined }));
+                      }
+                    }}
+                    placeholder={isArabic ? 'مثال: كلية الذكاء الاصطناعي، المعهد الفني الصحي، كلية الدراسات العليا...' : 'e.g. Faculty of AI, Technical Health Institute, etc.'}
+                    className="h-11 rounded-xl border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-sm font-medium focus:border-blue-500 text-[#0f172a] dark:text-white"
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300 leading-relaxed">
+                    {isArabic
+                      ? '💡 سيتم حفظ اسم كليتك وعرضه في ملفك الشخصي وكارنيه الطالب.'
+                      : '💡 This custom faculty name will appear on your student profile and pass.'}
+                  </p>
+                </div>
+              )}
               {errors.facultyCategory && <p className="text-xs text-red-500">{errors.facultyCategory[0]}</p>}
             </div>
 

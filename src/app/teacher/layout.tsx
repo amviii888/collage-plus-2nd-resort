@@ -19,8 +19,7 @@ export default function TeacherFeatureLayout({
   const hasTeacherSession = typeof window !== 'undefined' && (
     (user && !user.isAnonymous) ||
     !!localStorage.getItem('teacherId') ||
-    !!localStorage.getItem('teacher_session') ||
-    !!localStorage.getItem('teacher_accounts')
+    localStorage.getItem('teacher_session') === 'true'
   );
 
   const effectiveTeacherId = (user && !user.isAnonymous ? user.uid : null) || (typeof window !== 'undefined' ? localStorage.getItem('teacherId') : null) || 'guest_teacher';
@@ -31,8 +30,7 @@ export default function TeacherFeatureLayout({
     const currentTeacherSession = (user && !user.isAnonymous) ||
       (typeof window !== 'undefined' && (
         !!localStorage.getItem('teacherId') ||
-        !!localStorage.getItem('teacher_session') ||
-        !!localStorage.getItem('teacher_accounts')
+        localStorage.getItem('teacher_session') === 'true'
       ));
 
     if (!currentTeacherSession) {

@@ -19,7 +19,8 @@ import {
   Users,
   TrendingUp,
   Sun,
-  Moon
+  Moon,
+  LogIn
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isStudentEmail } from '@/lib/auth-helpers';
@@ -39,8 +40,7 @@ export default function LandingPage() {
         localStorage.getItem('mol5saty_active_student_profile') ||
         localStorage.getItem('student_logged_in') ||
         localStorage.getItem('teacherId') ||
-        localStorage.getItem('teacher_session') ||
-        localStorage.getItem('teacher_accounts') ||
+        localStorage.getItem('teacher_session') === 'true' ||
         localStorage.getItem('assistantTeacherName') ||
         localStorage.getItem('admin-session')
       );
@@ -57,7 +57,6 @@ export default function LandingPage() {
     const studentLoggedIn = localStorage.getItem('student_logged_in');
     const teacherId = localStorage.getItem('teacherId');
     const teacherSess = localStorage.getItem('teacher_session');
-    const teacherAccounts = localStorage.getItem('teacher_accounts');
     const assistant = localStorage.getItem('assistantTeacherName');
     const admin = localStorage.getItem('admin-session');
 
@@ -71,7 +70,7 @@ export default function LandingPage() {
       window.location.replace('/admin/dashboard');
       return;
     }
-    if (teacherId || teacherSess === 'true' || teacherAccounts) {
+    if (teacherId || teacherSess === 'true') {
       setIsRedirecting(true);
       window.location.replace('/profile');
       return;
@@ -398,13 +397,14 @@ export default function LandingPage() {
 
             <Link
               href="/login"
-              className={`px-2 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-all shadow-xs shrink-0 whitespace-nowrap ${
+              className={`relative z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-all shadow-xs shrink-0 whitespace-nowrap cursor-pointer ${
                 isDarkMode 
-                  ? 'border-white/10 bg-white/5 hover:bg-white/10 text-white' 
+                  ? 'border-white/15 bg-white/10 hover:bg-white/15 text-white' 
                   : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-900 font-bold'
               }`}
             >
-              {isArabic ? 'دخول' : 'Sign In'}
+              <LogIn className="w-3.5 h-3.5 shrink-0 text-[#2563eb] dark:text-blue-400" />
+              <span>{isArabic ? 'تسجيل الدخول' : 'Sign In'}</span>
             </Link>
 
             <Link

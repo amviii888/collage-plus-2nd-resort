@@ -419,47 +419,9 @@ export function BiometricAppLock() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const lockForReopen = () => {
-      if (isAuthenticatingRef.current) return;
-      const biometricEnabled = localStorage.getItem('mol5saty_biometric_enabled') !== 'false';
-      if (!biometricEnabled) return;
-      if (isExemptRoute() || !hasActiveSession()) return;
-
-      clearSessionUnlocked();
-      setIsLocked(true);
-      setScanSuccess(false);
-      setErrorMessage(null);
-      setShowPasscodeField(false);
-      hasAutoTriggeredRef.current = false;
-    };
-
-    const handleVisibilityChange = () => {
-      // Ignore visibility flickers caused by the native OS fingerprint / Face ID prompt itself
-      if (isAuthenticatingRef.current) return;
-
-      if (document.visibilityState === 'hidden') {
-        lastHiddenTimeRef.current = Date.now();
-      } else if (document.visibilityState === 'visible') {
-        const lastHidden = lastHiddenTimeRef.current;
-        lastHiddenTimeRef.current = null;
-        if (lastHidden) {
-          const elapsedMs = Date.now() - lastHidden;
-          // Re-lock whenever the user left the app and reopened it (>= 10 seconds in background)
-          if (elapsedMs >= 10 * 1000) {
-            lockForReopen();
-          }
-        }
-      }
-    };
-
-    // Handle mobile browser / PWA bfcache restore when reopening the app
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        lockForReopen();
-      }
-    };
-
     // Handle explicit manual trigger from Settings / Login buttons (runs inside user click gesture!)
+    // NOTE: We intentionally do NOT re-lock on tab switches (visibilitychange) or app resume (pageshow).
+    // Biometric verification runs once at initial app startup per session.
     const handleManualTrigger = () => {
       if (!hasActiveSession()) return;
       clearSessionUnlocked();
@@ -471,15 +433,11 @@ export function BiometricAppLock() {
       handleAuthorizeAndUnlock(true);
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('trigger_biometric_lock_prompt', handleManualTrigger);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('trigger_biometric_lock_prompt', handleManualTrigger);
     };
-  }, [isExemptRoute, hasActiveSession, clearSessionUnlocked, handleAuthorizeAndUnlock]);
+  }, [hasActiveSession, clearSessionUnlocked, handleAuthorizeAndUnlock]);
 
   // Auto-trigger biometric sheet on native Capacitor app launch (browsers block non-gesture WebAuthn)
   useEffect(() => {

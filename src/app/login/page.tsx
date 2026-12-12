@@ -325,11 +325,11 @@ function LoginFormContent() {
                 localStorage.setItem('viewingStudentId', userCredential.user.uid);
 
                 if (firestore) {
-                    const { doc, getDoc } = await import('firebase/firestore');
+                    const { doc, getDoc, getDocFromServer } = await import('firebase/firestore');
                     const studentRef = doc(firestore, 'students', userCredential.user.uid);
                     let studentSnap: any = null;
                     try {
-                        studentSnap = await getDoc(studentRef);
+                        studentSnap = await getDocFromServer(studentRef).catch(() => getDoc(studentRef));
                     } catch (snapErr) {
                         console.warn("Direct student doc lookup notice:", snapErr);
                     }

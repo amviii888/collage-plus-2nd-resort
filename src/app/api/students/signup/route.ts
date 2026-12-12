@@ -10,6 +10,20 @@ import {
   isSuspiciousBotUserAgent,
 } from '@/lib/rate-limit';
 
+const MAX_ACCOUNTS_PER_PHONE = 2;
+
+function getPhoneLookupVariants(rawPhone: string, normalizedPhone: string): string[] {
+  const set = new Set<string>();
+  const cleanRaw = rawPhone.trim();
+  if (cleanRaw) set.add(cleanRaw);
+  if (normalizedPhone) {
+    set.add(normalizedPhone);
+    set.add(`+${normalizedPhone}`);
+    if (normalizedPhone.startsWith('20') && normalizedPhone.length === 12) set.add(`0${normalizedPhone.slice(2)}`);
+  }
+  return Array.from(set).slice(0, 10);
+}
+
 async function generateUniqueBarcodeOnServer(db: any): Promise<string> {
   let barcode = '';
   let isUnique = false;
@@ -124,6 +138,34 @@ export async function POST(req: NextRequest) {
     const auth = adminApp.auth();
     const db = adminApp.db();
 
+    if (normalizedPhone.length >= 8) {
+      const uniqueIds = new Set<string>();
+      let regCount = 0;
+      const regSnap = await db.collection('phone_account_registry').doc(normalizedPhone).get().catch(() => null);
+      if (regSnap?.exists) {
+        const rData = regSnap.data() || {};
+        if (Array.isArray(rData.studentIds)) for (const id of rData.studentIds) if (typeof id === 'string') uniqueIds.add(id);
+        if (typeof rData.count === 'number') regCount = rData.count;
+      }
+      const variants = getPhoneLookupVariants(String(phoneNumber), normalizedPhone);
+      const [s1, s2, s3] = await Promise.all([
+        db.collection('students').where('normalizedPhone', '==', normalizedPhone).limit(5).get().catch(() => null),
+        db.collection('students').where('phoneNumber', 'in', variants).limit(5).get().catch(() => null),
+        db.collection('students').where('verifiedPhoneNumber', 'in', variants).limit(5).get().catch(() => null),
+      ]);
+      for (const s of [s1, s2, s3]) if (s && Array.isArray(s.docs)) for (const d of s.docs) uniqueIds.add(d.id);
+      if (Math.max(regCount, uniqueIds.size) >= MAX_ACCOUNTS_PER_PHONE) {
+        return NextResponse.json(
+          {
+            reason: 'MAX_ACCOUNTS_PER_PHONE',
+            error: `This phone number has already reached the maximum limit of ${MAX_ACCOUNTS_PER_PHONE} student accounts.`,
+            errorAr: `لقد وصل هذا الرقم إلى الحد الأقصى المسموح به وهو (${MAX_ACCOUNTS_PER_PHONE}) حسابين فقط لكل رقم هاتف.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     // Check if barcodeId is provided (from offline signup) and unique, otherwise generate one.
     if (barcodeId) {
       const existingQuery = await db.collection('students').where('barcodeId', '==', barcodeId).limit(1).get();
@@ -167,6 +209,7 @@ export async function POST(req: NextRequest) {
       name,
       age: Number(age),
       phoneNumber,
+      normalizedPhone,
       parentPhoneNumber,
       schoolName,
       grade: grade || 'Not specified',
@@ -178,6 +221,18 @@ export async function POST(req: NextRequest) {
     };
 
     await studentRef.set(studentData);
+
+    if (normalizedPhone.length >= 8) {
+      const regRef = db.collection('phone_account_registry').doc(normalizedPhone);
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(regRef);
+        const prev = snap.exists ? snap.data() || {} : {};
+        const prevIds: string[] = Array.isArray(prev.studentIds) ? prev.studentIds : [];
+        const nextIds = prevIds.includes(studentId) ? prevIds : [...prevIds, studentId];
+        const prevCount = typeof prev.count === 'number' ? prev.count : prevIds.length;
+        tx.set(regRef, { normalizedPhone, count: Math.max(prevCount + 1, nextIds.length), studentIds: nextIds, updatedAt: Date.now() }, { merge: true });
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

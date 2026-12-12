@@ -209,28 +209,21 @@ export async function registerStudentDeviceSessionInCloud(
     if (!fs) {
       const { getApps, getApp } = await import('firebase/app');
       const { getFirestore } = await import('firebase/firestore');
-      const apps = getApps();
-      if (apps.length > 0) {
-        fs = getFirestore(getApp());
-      }
+      if (getApps().length > 0) fs = getFirestore(getApp());
     }
     if (!fs) return;
-
     const { doc, setDoc } = await import('firebase/firestore');
-    const deviceId = getOrCreateStudentDeviceId();
-    const deviceName = getDeviceDescriptor();
-    const nowIso = new Date().toISOString();
-
     const payload = {
-      activeSessionId: deviceId,
-      activeSessionDevice: deviceName,
-      activeSessionTime: nowIso,
+      activeSessionId: getOrCreateStudentDeviceId(),
+      activeSessionDevice: getDeviceDescriptor(),
+      activeSessionTime: new Date().toISOString(),
     };
-
-    const studentRef = doc(fs, 'students', studentUid);
     await Promise.race([
-      setDoc(studentRef, payload, { merge: true }),
-      new Promise((res) => setTimeout(res, 2000)),
+      Promise.allSettled([
+        setDoc(doc(fs, 'students', studentUid), payload, { merge: true }),
+        setDoc(doc(fs, 'users', studentUid), payload, { merge: true }),
+      ]),
+      new Promise((res) => setTimeout(res, 2500)),
     ]).catch(() => {});
   } catch (err) {
     console.warn('[Session] Notice registering student session in cloud:', err);
@@ -239,53 +232,85 @@ export async function registerStudentDeviceSessionInCloud(
 
 export async function clearStudentDeviceSessionInCloud(
   studentUid?: string | null,
-  firestoreInstance?: any
+  firestoreInstance?: any,
+  authInstance?: any
 ): Promise<void> {
   const uid = studentUid || (typeof window !== 'undefined' ? localStorage.getItem('viewingStudentId') : null);
   if (!uid) return;
-  try {
-    let fs = firestoreInstance;
-    if (!fs) {
-      const { getApps, getApp } = await import('firebase/app');
-      const { getFirestore } = await import('firebase/firestore');
-      const apps = getApps();
-      if (apps.length > 0) {
-        fs = getFirestore(getApp());
-      }
-    }
-    if (!fs) return;
 
-    const { doc, setDoc } = await import('firebase/firestore');
-    const studentRef = doc(fs, 'students', uid);
-    await Promise.race([
-      setDoc(
-        studentRef,
-        {
-          activeSessionId: null,
-          activeSessionDevice: null,
-          activeSessionTime: null,
-        },
-        { merge: true }
-      ),
-      new Promise((res) => setTimeout(res, 1800)),
-    ]).catch(() => {});
-  } catch (err) {
-    console.warn('[Session] Notice clearing student session in cloud:', err);
-  }
+  const clearPayload = {
+    activeSessionId: null,
+    activeSessionDevice: null,
+    activeSessionTime: null,
+    lastLogoutAt: new Date().toISOString(),
+  };
+
+  const tasks: Promise<unknown>[] = [
+    (async () => {
+      try {
+        let currentUser = authInstance?.currentUser;
+        if (!currentUser) {
+          const { getApps, getApp } = await import('firebase/app');
+          if (getApps().length > 0) {
+            const { getAuth } = await import('firebase/auth');
+            currentUser = getAuth(getApp()).currentUser;
+          }
+        }
+        if (currentUser && typeof currentUser.getIdToken === 'function' && !currentUser.isAnonymous) {
+          const idToken = await currentUser.getIdToken();
+          if (idToken) {
+            await fetch('/api/students/logout-session', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              keepalive: true,
+              body: JSON.stringify({}),
+            });
+          }
+        }
+      } catch {}
+    })(),
+    (async () => {
+      try {
+        let fs = firestoreInstance;
+        if (!fs) {
+          const { getApps, getApp } = await import('firebase/app');
+          const { getFirestore } = await import('firebase/firestore');
+          if (getApps().length > 0) fs = getFirestore(getApp());
+        }
+        if (!fs) return;
+        const { doc, setDoc } = await import('firebase/firestore');
+        await Promise.allSettled([
+          setDoc(doc(fs, 'students', uid), clearPayload, { merge: true }),
+          setDoc(doc(fs, 'users', uid), clearPayload, { merge: true }),
+        ]);
+      } catch {}
+    })(),
+  ];
+
+  await Promise.race([
+    Promise.allSettled(tasks),
+    new Promise((res) => setTimeout(res, 3800)),
+  ]).catch(() => {});
 }
 
-/**
- * Executes a complete, reliable sign-out from Firebase Auth and purges local storage.
- * Works across both web and mobile environments.
- */
 export async function performFullLogout(authInstance?: any, studentCodeForLockout?: string) {
-  // Clear cloud session record before sign out so the student can log in on another device
   try {
+    let resolvedAuth = authInstance;
+    if (!resolvedAuth) {
+      const { getApps, getApp } = await import('firebase/app');
+      if (getApps().length > 0) {
+        const { getAuth } = await import('firebase/auth');
+        resolvedAuth = getAuth(getApp());
+      }
+    }
     const studentUid =
-      authInstance?.currentUser?.uid ||
+      resolvedAuth?.currentUser?.uid ||
       (typeof window !== 'undefined' ? localStorage.getItem('viewingStudentId') : null);
     if (studentUid) {
-      await clearStudentDeviceSessionInCloud(studentUid);
+      await clearStudentDeviceSessionInCloud(studentUid, undefined, resolvedAuth);
     }
   } catch (cloudErr) {
     console.warn('[Auth] Pre-logout session clearance notice:', cloudErr);
@@ -298,23 +323,21 @@ export async function performFullLogout(authInstance?: any, studentCodeForLockou
     } else {
       const { getAuth, signOut } = await import('firebase/auth');
       const auth = getAuth();
-      if (auth && auth.currentUser) {
-        await signOut(auth);
-      }
+      if (auth && auth.currentUser) await signOut(auth);
     }
-  } catch (err) {
-    console.warn('[Auth] Primary signOut notice:', err);
+  } catch {
     try {
       const { getAuth, signOut } = await import('firebase/auth');
       const fallbackAuth = getAuth();
-      if (fallbackAuth && fallbackAuth.currentUser) {
-        await signOut(fallbackAuth);
-      }
-    } catch (fallbackErr) {
-      console.warn('[Auth] Fallback signOut notice:', fallbackErr);
-    }
+      if (fallbackAuth && fallbackAuth.currentUser) await signOut(fallbackAuth);
+    } catch {}
   }
 
-  // Purge all student/session keys
+  if (typeof window !== 'undefined') {
+    ['teacher_session', 'teacherId', 'current_teacher_id', 'admin-session', 'admin_session', 'is_librarian'].forEach((k) => {
+      try { localStorage.removeItem(k); } catch {}
+    });
+  }
+
   clearAllStudentAuthSessions(studentCodeForLockout);
 }

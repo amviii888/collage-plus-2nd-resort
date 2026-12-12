@@ -91,8 +91,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     if (typeof window !== 'undefined') {
       return !!(
         localStorage.getItem('teacher_session') === 'true' || 
-        localStorage.getItem('teacherId') || 
-        localStorage.getItem('teacher_accounts')
+        localStorage.getItem('teacherId')
       );
     }
     return false;
@@ -106,8 +105,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
         setIsAssistantSession(!!(localStorage.getItem('assistantForTeacherId') || localStorage.getItem('assistantTeacherName')));
         setIsTeacherSession(
           localStorage.getItem('teacher_session') === 'true' || 
-          !!localStorage.getItem('teacherId') || 
-          !!localStorage.getItem('teacher_accounts')
+          !!localStorage.getItem('teacherId')
         );
     } catch(e) {
         setIsStudentSession(false);

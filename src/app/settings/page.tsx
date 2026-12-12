@@ -626,7 +626,7 @@ export default function SettingsPage() {
     });
     const [hasLocalTeacherSession, setHasLocalTeacherSession] = useState(() => {
         if (typeof window !== 'undefined') {
-            return localStorage.getItem('teacher_session') === 'true' || !!localStorage.getItem('teacherId') || !!localStorage.getItem('teacher_accounts');
+            return localStorage.getItem('teacher_session') === 'true' || !!localStorage.getItem('teacherId');
         }
         return false;
     });
@@ -643,7 +643,7 @@ export default function SettingsPage() {
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
-            const hasSess = localStorage.getItem('teacher_session') === 'true' || !!localStorage.getItem('teacherId') || !!localStorage.getItem('teacher_accounts');
+            const hasSess = localStorage.getItem('teacher_session') === 'true' || !!localStorage.getItem('teacherId');
             const tid = localStorage.getItem('teacherId');
             setHasLocalTeacherSession(hasSess);
             setLocalTeacherId(tid);

@@ -531,6 +531,8 @@ function CourseForm({
   teacher,
   tests,
   existingCourses = [],
+  draftBridgeRef,
+  onRequestClose,
 }: {
   onFinished: () => void;
   teacherId: string;
@@ -538,12 +540,20 @@ function CourseForm({
   teacher: Teacher;
   tests: Test[];
   existingCourses?: Course[];
+  draftBridgeRef?: React.MutableRefObject<{
+    hasUnsavedChanges: () => boolean;
+    saveDraft: () => void;
+    discardDraft: () => void;
+  } | null>;
+  onRequestClose?: () => void;
 }) {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<'info' | 'audience' | 'content' | 'access' | 'security'>('info');
+  const [restoredDraftAt, setRestoredDraftAt] = useState<string | null>(null);
+  const draftStorageKey = `mol5saty_course_draft_${teacherId}_${courseToEdit?.id || 'new'}`;
 
   // Custom subjects and grades state - NO generic default suggestions, only recent ones made by teacher
   const [allSubjects, setAllSubjects] = useState<string[]>(() => {
@@ -633,9 +643,34 @@ function CourseForm({
     defaultValues: defaultValues,
   });
 
-  const { register, handleSubmit, formState: { errors }, control, watch, setValue, reset } = form;
+  const { register, handleSubmit, formState: { errors, isDirty }, control, watch, setValue, reset, getValues } = form;
 
+  // Hydrate form from courseToEdit OR saved draft (if one exists)
   useEffect(() => {
+    let loadedDraft: any = null;
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(draftStorageKey);
+        if (raw) {
+          loadedDraft = JSON.parse(raw);
+        }
+      } catch {}
+    }
+
+    if (loadedDraft?.values) {
+      reset(loadedDraft.values);
+      if (Array.isArray(loadedDraft.values.subjects) && loadedDraft.values.subjects.length > 0) {
+        setAllSubjects((prev) => Array.from(new Set([...prev, ...loadedDraft.values.subjects])));
+      }
+      if (Array.isArray(loadedDraft.values.grades) && loadedDraft.values.grades.length > 0) {
+        setAllGrades((prev) => Array.from(new Set([...prev, ...loadedDraft.values.grades])));
+      }
+      setAttachmentPages(Array.isArray(loadedDraft.attachmentPages) ? loadedDraft.attachmentPages : []);
+      setRestoredDraftAt(loadedDraft.savedAt || new Date().toISOString());
+      return;
+    }
+
+    setRestoredDraftAt(null);
     if (courseToEdit) {
       reset({
         title: courseToEdit.title || '',
@@ -667,7 +702,60 @@ function CourseForm({
     } else {
       setAttachmentPages([]);
     }
-  }, [courseToEdit, reset]);
+  }, [courseToEdit, draftStorageKey, reset]);
+
+  const saveCurrentAsDraft = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const currentValues = getValues();
+      const payload = {
+        values: currentValues,
+        attachmentPages,
+        savedAt: new Date().toISOString(),
+        title: currentValues.title || (courseToEdit?.title || 'مسودة بدون عنوان'),
+      };
+      localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+      window.dispatchEvent(new Event('course_draft_updated'));
+      toast({
+        title: 'تم حفظ المسودة بنجاح',
+        description: 'يمكنك متابعة إنشاء الكورس في أي وقت دون فقدان أي بيانات.',
+      });
+    } catch (e) {
+      console.warn('Could not save course draft:', e);
+    }
+  };
+
+  const discardCurrentDraft = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(draftStorageKey);
+        window.dispatchEvent(new Event('course_draft_updated'));
+      } catch {}
+    }
+    setRestoredDraftAt(null);
+  };
+
+  useEffect(() => {
+    if (!draftBridgeRef) return;
+    draftBridgeRef.current = {
+      hasUnsavedChanges: () => {
+        const v = getValues();
+        const hasTypedNewContent = !courseToEdit && Boolean(
+          (v.title && v.title.trim()) ||
+          (v.description && v.description.trim()) ||
+          (v.subjects && v.subjects.length > 0) ||
+          (v.units && v.units.some((u: any) => u.videos?.some((vid: any) => vid.url && vid.url.trim()))) ||
+          attachmentPages.length > 0
+        );
+        return isDirty || hasTypedNewContent || Boolean(restoredDraftAt);
+      },
+      saveDraft: saveCurrentAsDraft,
+      discardDraft: discardCurrentDraft,
+    };
+    return () => {
+      if (draftBridgeRef) draftBridgeRef.current = null;
+    };
+  });
 
   const handleUploadMaterialImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -1023,6 +1111,8 @@ function CourseForm({
       AppCache.clear(`query_featuredCourses`);
       AppCache.clear(`doc_featuredCourses`);
 
+      // Clear saved draft once published
+      discardCurrentDraft();
       onFinished();
     } catch (error: any) {
       toast({ variant: 'destructive', title: t('Error saving course'), description: error.message });
@@ -1861,20 +1951,53 @@ function CourseForm({
             </div>
           </div>
 
+        {/* Restored Draft Notice */}
+        {restoredDraftAt && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 shrink-0" dir="rtl">
+            <span>تم استعادة المسودة المحفوظة تلقائياً — يمكنك متابعة التعديل أو النشر الآن.</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                discardCurrentDraft();
+                reset(defaultValues);
+                setAttachmentPages(courseToEdit?.attachmentPages || []);
+                toast({ title: 'تم مسح المسودة المحفوظة' });
+              }}
+              className="h-7 px-2.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+            >
+              مسح المسودة
+            </Button>
+          </div>
+        )}
+
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-zinc-800/80 mt-auto shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-zinc-800/80 mt-auto shrink-0">
           <div className="text-xs text-slate-500 dark:text-zinc-400">
             {isSubmitting ? 'Syncing...' : 'Changes will be immediately visible.'}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             <Button
               type="button"
               variant="ghost"
-              onClick={onFinished}
+              onClick={() => (onRequestClose ? onRequestClose() : onFinished())}
               className="text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
             >
               Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => {
+                saveCurrentAsDraft();
+                onFinished();
+              }}
+              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold"
+            >
+              حفظ كمسودة (Save Draft)
             </Button>
             <Button
               type="submit"
@@ -1895,6 +2018,63 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [courseToEdit, setCourseToEdit] = useState<Course | undefined>(undefined);
   const [deletingCourseId, setDeletingCourseId] = useState<string | null>(null);
+  const [showLeaveDraftConfirm, setShowLeaveDraftConfirm] = useState(false);
+  const [savedNewDraftTitle, setSavedNewDraftTitle] = useState<string | null>(null);
+  const draftBridgeRef = useRef<{
+    hasUnsavedChanges: () => boolean;
+    saveDraft: () => void;
+    discardDraft: () => void;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !teacherId) return;
+    const syncDraftIndicator = () => {
+      try {
+        const raw = localStorage.getItem(`mol5saty_course_draft_${teacherId}_new`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setSavedNewDraftTitle(parsed?.title || 'مسودة محفوظة');
+        } else {
+          setSavedNewDraftTitle(null);
+        }
+      } catch {
+        setSavedNewDraftTitle(null);
+      }
+    };
+    syncDraftIndicator();
+    window.addEventListener('course_draft_updated', syncDraftIndicator);
+    window.addEventListener('storage', syncDraftIndicator);
+    return () => {
+      window.removeEventListener('course_draft_updated', syncDraftIndicator);
+      window.removeEventListener('storage', syncDraftIndicator);
+    };
+  }, [teacherId, isFormOpen]);
+
+  // Auto-save draft silently if the browser tab is refreshed/closed mid-edit
+  useEffect(() => {
+    if (!isFormOpen || typeof window === 'undefined') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (draftBridgeRef.current?.hasUnsavedChanges()) {
+        draftBridgeRef.current.saveDraft();
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isFormOpen]);
+
+  const handleFormDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      if (draftBridgeRef.current?.hasUnsavedChanges()) {
+        setShowLeaveDraftConfirm(true);
+        return;
+      }
+      setIsFormOpen(false);
+    } else {
+      setIsFormOpen(true);
+    }
+  };
 
   // Repost & Bump state
   const [repostingCourse, setRepostingCourse] = useState<Course | null>(null);
@@ -2125,7 +2305,18 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
             Publish college lectures, units, DRM-secured videos, and assessments.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {savedNewDraftTitle && (
+            <Button
+              onClick={openNewCourseForm}
+              variant="outline"
+              size="sm"
+              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold"
+            >
+              <FileText className="mr-1.5 h-4 w-4 text-amber-500" />
+              استكمال المسودة ({savedNewDraftTitle.slice(0, 18)})
+            </Button>
+          )}
           <Button asChild variant="outline" size="sm" className="border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800">
             <Link href="/teacher/courses/analytics">
               <BarChart3 className="mr-2 h-4 w-4 text-emerald-500 dark:text-emerald-400" /> Course Analytics
@@ -2308,7 +2499,7 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
       </div>
 
       {/* Full-Screen Pop-Out Modal Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={handleFormDialogOpenChange}>
         <DialogContent className="max-w-6xl w-[98vw] sm:w-[95vw] h-[96vh] sm:h-[90vh] max-h-[96vh] sm:max-h-[90vh] flex flex-col p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl bg-white dark:bg-zinc-950/98 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white shadow-2xl overflow-hidden">
           <DialogHeader className="shrink-0 pb-4 border-b border-slate-200 dark:border-zinc-800/80">
             <DialogTitle className="text-xl md:text-2xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
@@ -2322,13 +2513,67 @@ export function ManageCourses({ teacherId, teacher }: { teacherId: string; teach
 
           <div className="flex-grow overflow-y-auto pt-4 pr-1">
             <CourseForm
-              onFinished={() => setIsFormOpen(false)}
+              onFinished={() => {
+                setShowLeaveDraftConfirm(false);
+                setIsFormOpen(false);
+              }}
+              onRequestClose={() => handleFormDialogOpenChange(false)}
+              draftBridgeRef={draftBridgeRef}
               teacherId={teacherId}
               teacher={teacher}
               courseToEdit={courseToEdit}
               tests={tests || []}
               existingCourses={courses || []}
             />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Unsaved Course Leave Confirmation Popup (Continue Editing / Save as Draft / Discard) */}
+      <Dialog open={showLeaveDraftConfirm} onOpenChange={setShowLeaveDraftConfirm}>
+        <DialogContent className="max-w-md w-[94vw] rounded-3xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white p-6 shadow-2xl space-y-5" dir="rtl">
+          <DialogHeader className="space-y-2 text-right">
+            <DialogTitle className="text-lg font-extrabold flex items-center gap-2 text-slate-900 dark:text-white">
+              <FileText className="w-5 h-5 text-amber-500 shrink-0" />
+              <span>هل تريد الخروج من إنشاء الكورس؟</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+              لديك تقدم غير محفوظ في هذا الكورس. يمكنك حفظه كمسودة للعودة إليه لاحقاً، أو متابعة التعديل، أو تجاهله وحذف المسودة.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2.5">
+            <Button
+              type="button"
+              onClick={() => setShowLeaveDraftConfirm(false)}
+              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer"
+            >
+              متابعة التعديل (Continue Editing)
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                draftBridgeRef.current?.saveDraft();
+                setShowLeaveDraftConfirm(false);
+                setIsFormOpen(false);
+              }}
+              className="w-full h-11 rounded-xl border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-bold text-sm cursor-pointer"
+            >
+              حفظ كمسودة والخروج (Save as Draft)
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                draftBridgeRef.current?.discardDraft();
+                setShowLeaveDraftConfirm(false);
+                setIsFormOpen(false);
+              }}
+              className="w-full h-10 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-bold text-sm cursor-pointer"
+            >
+              تجاهل وحذف (Discard)
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

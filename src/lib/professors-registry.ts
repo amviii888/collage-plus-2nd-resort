@@ -170,25 +170,23 @@ export const DEFAULT_CUSTOM_PROFESSOR_IMAGE = '/icons/professors/387869340_81787
  * Handles paths with 'public/', Windows backslashes, missing leading slashes, directory paths, or raw filenames.
  */
 export function normalizeImagePath(path: string | undefined | null): string {
-  if (!path || typeof path !== 'string') return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-  let clean = path.trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/'); // Strip quotes and normalize Windows backslashes
+  if (!path || typeof path !== 'string') return '';
+  let clean = path.trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/');
+  if (!clean) return '';
   if (clean.startsWith('file://')) clean = clean.replace('file://', '');
   if (clean.startsWith('/public/')) clean = clean.replace('/public/', '/');
   if (clean.startsWith('public/')) clean = clean.replace('public/', '/');
   if (clean.startsWith('./public/')) clean = clean.replace('./public/', '/');
-  
-  // If user entered only the directory path (e.g. "public/icons/professors" or "/icons/professors" or "icons/professors")
+
   const strippedDir = clean.replace(/^\/+|\/+$/g, '');
   if (strippedDir === 'icons/professors' || strippedDir === 'public/icons/professors' || strippedDir === 'professors') {
-    return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+    return '';
   }
 
-  // If path contains the uploaded professor image file
   if (clean.includes('387869340')) {
     return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
   }
 
-  // If the user entered just a filename (e.g. "my-photo.jpg") or relative path
   if (!clean.startsWith('http://') && !clean.startsWith('https://') && !clean.startsWith('data:') && !clean.startsWith('/')) {
     if (clean.startsWith('icons/') || clean.startsWith('professors-custom/')) {
       clean = '/' + clean;
@@ -197,57 +195,57 @@ export function normalizeImagePath(path: string | undefined | null): string {
     }
   }
 
-  // Ensure trailing slash removed if not empty
   if (clean.length > 1 && clean.endsWith('/')) {
     clean = clean.slice(0, -1);
   }
 
-  // If after normalization it ended up as just the folder
   if (clean === '/icons/professors' || clean === '/icons/professors/') {
-    return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+    return '';
   }
 
   return clean;
 }
 
 /**
- * Resolves the teacher's custom avatar or icon from local storage, custom codes, or registry
+ * Resolves the teacher's custom avatar or icon from local storage, custom codes, or registry.
+ * Returns '' when the teacher has not uploaded a picture yet (no forced default stock photo).
  */
 export function getTeacherCustomAvatar(identifier?: string | null): string {
-  if (typeof window === 'undefined') return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+  if (typeof window === 'undefined') return '';
   try {
-    if (!identifier) {
-      return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-    }
+    if (!identifier) return '';
 
     const clean = identifier.trim();
-    const stored = localStorage.getItem(`custom_teacher_avatar_${clean}`) || 
-                   localStorage.getItem(`custom_teacher_avatar_${clean.toUpperCase()}`);
+    const stored =
+      localStorage.getItem(`custom_teacher_avatar_${clean}`) ||
+      localStorage.getItem(`custom_teacher_avatar_${clean.toUpperCase()}`);
     if (stored) return normalizeImagePath(stored);
 
     const list = Object.values(getAdminCustomTeacherCodes());
     const isGenericName = clean === 'الأستاذ' || clean === 'New Teacher' || clean.length < 2;
-    const found = list.find(c => 
-      c.id === clean || 
-      (c.code && c.code.toUpperCase() === clean.toUpperCase()) || 
-      (!isGenericName && (c.name === clean || c.name.includes(clean) || clean.includes(c.name)))
+    const found = list.find(
+      (c) =>
+        c.id === clean ||
+        (c.code && c.code.toUpperCase() === clean.toUpperCase()) ||
+        (!isGenericName && (c.name === clean || c.name.includes(clean) || clean.includes(c.name)))
     );
     if (found?.avatarUrl || found?.appIconPath) {
       return normalizeImagePath(found.avatarUrl || found.appIconPath);
     }
 
-    const builtin = REGISTERED_PROFESSORS.find(p => 
-      p.id === clean || 
-      (p.code && p.code.toUpperCase() === clean.toUpperCase()) || 
-      (!isGenericName && (p.name === clean || p.name.includes(clean) || clean.includes(p.name)))
+    const builtin = REGISTERED_PROFESSORS.find(
+      (p) =>
+        p.id === clean ||
+        (p.code && p.code.toUpperCase() === clean.toUpperCase()) ||
+        (!isGenericName && (p.name === clean || p.name.includes(clean) || clean.includes(p.name)))
     );
     if (builtin?.avatarUrl || builtin?.appIconPath) {
       return normalizeImagePath(builtin.avatarUrl || builtin.appIconPath);
     }
 
-    return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+    return '';
   } catch {
-    return DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+    return '';
   }
 }
 
@@ -322,11 +320,25 @@ export function saveAdminTeacherCodeMapping(mapping: ProfessorItem) {
 /**
  * Saves teacher code mapping to both local storage AND Firestore cloud database
  */
-export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorItem, firestore?: any) {
+export async function saveTeacherCodeMappingToCloudAndLocal(
+  mapping: ProfessorItem,
+  firestore?: any,
+  options?: { previousCode?: string | null }
+) {
   const cleanIcon = normalizeImagePath(mapping.appIconPath);
   const cleanAvatar = normalizeImagePath(mapping.avatarUrl || cleanIcon);
   const cleanHero = normalizeImagePath(mapping.heroImageUrl);
   const cleanCode = mapping.code.trim().toUpperCase();
+  const prevCode = (options?.previousCode || '').trim().toUpperCase();
+
+  // If teacher changed their join code, purge old code locally first
+  if (prevCode && prevCode !== cleanCode && typeof window !== 'undefined') {
+    try {
+      const current = getAdminCustomTeacherCodes();
+      delete current[prevCode];
+      localStorage.setItem('admin_custom_teacher_codes', JSON.stringify(current));
+    } catch {}
+  }
 
   const normalizedMapping = {
     ...mapping,
@@ -340,7 +352,13 @@ export async function saveTeacherCodeMappingToCloudAndLocal(mapping: ProfessorIt
 
   if (firestore) {
     try {
-      const { doc, setDoc, serverTimestamp, collection, getDocs, query, where } = await import('firebase/firestore');
+      const { doc, setDoc, deleteDoc, serverTimestamp, collection, getDocs, query, where } = await import('firebase/firestore');
+
+      // Delete old teacher_codes doc when teacher renames their join code
+      if (prevCode && prevCode !== cleanCode) {
+        await deleteDoc(doc(firestore, 'teacher_codes', prevCode)).catch(() => {});
+        await deleteDoc(doc(firestore, 'teacher_codes', prevCode.toLowerCase())).catch(() => {});
+      }
 
       // 1. Save to central teacher_codes collection
       const codeRef = doc(firestore, 'teacher_codes', cleanCode);
@@ -549,9 +567,10 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
       await deleteDoc(doc(firestore, 'teacher_codes', cleanUpper)).catch(() => {});
       await deleteDoc(doc(firestore, 'teacher_codes', target)).catch(() => {});
       
-      // Delete from public_teachers & teachers collections
+      // Delete from public_teachers, teachers, and users collections
       await deleteDoc(doc(firestore, 'public_teachers', target)).catch(() => {});
       await deleteDoc(doc(firestore, 'teachers', target)).catch(() => {});
+      await deleteDoc(doc(firestore, 'users', target)).catch(() => {});
       if (cleanUpper !== target) {
         await deleteDoc(doc(firestore, 'public_teachers', cleanUpper)).catch(() => {});
         await deleteDoc(doc(firestore, 'teachers', cleanUpper)).catch(() => {});
@@ -569,6 +588,21 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
   }
 
   if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('teacher_accounts');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter(
+            (a: any) => a?.id !== target && a?.name !== target && (a?.code || '').toUpperCase() !== cleanUpper
+          );
+          localStorage.setItem('teacher_accounts', JSON.stringify(filtered));
+        }
+      }
+      localStorage.removeItem(`custom_teacher_avatar_${target}`);
+      localStorage.removeItem(`custom_teacher_avatar_${cleanUpper}`);
+      localStorage.removeItem(`custom_teacher_hero_${target}`);
+    } catch {}
     window.dispatchEvent(new Event('admin_teacher_codes_updated'));
     window.dispatchEvent(new Event('connected_professors_updated'));
   }
@@ -637,9 +671,9 @@ export async function resolveProfessorFromCloudOrLocal(
             subjectEn: data.subjectEn || data.subject || 'Faculty',
             facultyAr: data.facultyAr || 'الجامعة والكلية',
             facultyEn: data.facultyEn || 'Faculty & University',
-            avatarUrl: data.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400',
-            heroImageUrl: data.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
-            appIconPath: data.appIconPath || '/icons/professors/vv.svg',
+            avatarUrl: data.avatarUrl || '',
+            heroImageUrl: data.heroImageUrl || '',
+            appIconPath: data.appIconPath || '',
             appIconEmoji: data.appIconEmoji || '⚡',
             appNameAr: data.appNameAr || `منصة ${data.name} [${normalized}]`,
             appNameEn: data.appNameEn || `${data.name} Portal [${normalized}]`,
@@ -675,9 +709,9 @@ export async function resolveProfessorFromCloudOrLocal(
           subjectEn: data.subjectEn || 'Faculty',
           facultyAr: data.facultyAr || 'الجامعة والكلية',
           facultyEn: data.facultyEn || 'Faculty & University',
-          avatarUrl: data.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400',
-          heroImageUrl: data.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
-          appIconPath: data.appIconPath || '/icons/professors/vv.svg',
+          avatarUrl: data.avatarUrl || '',
+          heroImageUrl: data.heroImageUrl || '',
+          appIconPath: data.appIconPath || '',
           appIconEmoji: data.appIconEmoji || '⚡',
           appNameAr: data.appNameAr || `منصة ${data.name} [${normalized}]`,
           appNameEn: data.appNameEn || `${data.name} Portal [${normalized}]`,
@@ -731,9 +765,9 @@ export async function resolveProfessorFromCloudOrLocal(
           subjectEn: tDoc.subjects?.[0] || 'Faculty',
           facultyAr: 'الجامعة والكلية',
           facultyEn: 'Faculty & University',
-          avatarUrl: tDoc.profilePictureUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400',
-          heroImageUrl: tDoc.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
-          appIconPath: tDoc.appIconPath || '/icons/professors/vv.svg',
+          avatarUrl: tDoc.profilePictureUrl || '',
+          heroImageUrl: tDoc.heroImageUrl || '',
+          appIconPath: tDoc.appIconPath || '',
           appIconEmoji: tDoc.appIconEmoji || '⚡',
           appNameAr: tDoc.appNameAr || `منصة ${tDoc.name} [${normalized}]`,
           appNameEn: tDoc.appNameEn || `${tDoc.name} Portal [${normalized}]`,

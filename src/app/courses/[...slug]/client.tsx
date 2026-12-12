@@ -5,7 +5,7 @@ import { doc, runTransaction, serverTimestamp, setDoc, arrayUnion, Timestamp, in
 import type { Course, CourseRating, Teacher, WatchHistory, Video, CourseAccess, Unit, CourseRequest } from '@/lib/types';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Star, Download, FileText, Info, User, BookOpen, Clock, CheckCircle, ArrowLeft, Lock, ClipboardList, ShoppingCart, KeyRound, Play, Pause, ShieldCheck, Layers, Maximize2, Minimize2, RotateCcw, RotateCw, Volume2, VolumeX, Gauge } from 'lucide-react';
+import { Star, Download, FileText, Info, User, BookOpen, Clock, CheckCircle, ArrowLeft, Lock, ClipboardList, ShoppingCart, KeyRound, Play, Pause, ShieldCheck, Layers, Maximize2, Minimize2, RotateCcw, RotateCw, Volume2, VolumeX, Gauge, Settings2 } from 'lucide-react';
 import { cn, toJsDate } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -581,6 +581,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const ytReadyRef = useRef<boolean>(false);
     const bunnyPlayerRef = useRef<any>(null);
     const speedMenuRef = useRef<HTMLDivElement>(null);
+    const qualityMenuRef = useRef<HTMLDivElement>(null);
     const [useBunnyIframeFallback, setUseBunnyIframeFallback] = useState(false);
     const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -595,6 +596,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const speedRetryTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
     const [showControls, setShowControls] = useState(true);
     const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
+    const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
+    const [selectedQuality, setSelectedQuality] = useState<'auto' | number>('auto');
+    const [availableQualities, setAvailableQualities] = useState<number[]>([1080, 720, 480, 360]);
     const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const currentVideo = useMemo(() => flatVideos.find(v => v.id === currentVideoId) || flatVideos[0] || null, [flatVideos, currentVideoId]);
@@ -626,16 +630,22 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
     }, [embedUrl]);
 
-    // Close inline speed popover on outside click or Escape
+    // Close inline speed / quality popovers on outside click or Escape
     useEffect(() => {
-        if (!isSpeedMenuOpen) return;
+        if (!isSpeedMenuOpen && !isQualityMenuOpen) return;
         const onPointerDown = (e: PointerEvent) => {
-            if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+            if (isSpeedMenuOpen && speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
                 setIsSpeedMenuOpen(false);
+            }
+            if (isQualityMenuOpen && qualityMenuRef.current && !qualityMenuRef.current.contains(e.target as Node)) {
+                setIsQualityMenuOpen(false);
             }
         };
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsSpeedMenuOpen(false);
+            if (e.key === 'Escape') {
+                setIsSpeedMenuOpen(false);
+                setIsQualityMenuOpen(false);
+            }
         };
         document.addEventListener('pointerdown', onPointerDown);
         document.addEventListener('keydown', onKey);
@@ -643,7 +653,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             document.removeEventListener('pointerdown', onPointerDown);
             document.removeEventListener('keydown', onKey);
         };
-    }, [isSpeedMenuOpen]);
+    }, [isSpeedMenuOpen, isQualityMenuOpen]);
 
     const scheduleControlsHide = useCallback(() => {
         setShowControls(true);
@@ -651,12 +661,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             clearTimeout(hideControlsTimerRef.current);
             hideControlsTimerRef.current = null;
         }
-        if (isPlaying && !isSpeedMenuOpen) {
+        if (isPlaying && !isSpeedMenuOpen && !isQualityMenuOpen) {
             hideControlsTimerRef.current = setTimeout(() => {
                 setShowControls(false);
             }, 3000);
         }
-    }, [isPlaying, isSpeedMenuOpen]);
+    }, [isPlaying, isSpeedMenuOpen, isQualityMenuOpen]);
 
     useEffect(() => {
         if (!isPlaying || isSpeedMenuOpen) {
@@ -854,10 +864,83 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
-    // Attach HLS.js / native source for Bunny Stream & direct videos so playbackRate works 100% natively
+    const handleQualityChange = useCallback((quality: 'auto' | number) => {
+        const cappedQuality = quality === 'auto' ? 'auto' : Math.min(1080, quality);
+        setSelectedQuality(cappedQuality);
+        setIsQualityMenuOpen(false);
+
+        const hls = hlsInstanceRef.current;
+        if (hls && Array.isArray(hls.levels) && hls.levels.length > 0) {
+            if (cappedQuality === 'auto') {
+                // Keep auto mode capped at <= 1080p
+                let maxAllowedIdx = -1;
+                hls.levels.forEach((lvl, idx) => {
+                    if ((lvl.height || 0) <= 1080) {
+                        maxAllowedIdx = idx;
+                    }
+                });
+                hls.autoLevelCapping = maxAllowedIdx >= 0 ? maxAllowedIdx : -1;
+                hls.currentLevel = -1;
+                hls.nextLevel = -1;
+            } else {
+                // Pick exact height match or closest level <= cappedQuality (never above 1080p)
+                let bestIdx = -1;
+                let bestDiff = Infinity;
+                hls.levels.forEach((lvl, idx) => {
+                    const h = lvl.height || 0;
+                    if (h > 1080) return;
+                    const diff = Math.abs(h - cappedQuality);
+                    if (h === cappedQuality) {
+                        bestIdx = idx;
+                        bestDiff = -1;
+                    } else if (diff < bestDiff) {
+                        bestDiff = diff;
+                        bestIdx = idx;
+                    }
+                });
+                if (bestIdx >= 0) {
+                    hls.currentLevel = bestIdx;
+                    hls.nextLevel = bestIdx;
+                }
+            }
+        }
+
+        // YouTube IFrame API quality mapping (max hd1080)
+        if (isYouTubeVideo && ytPlayerRef.current) {
+            const ytMap: Record<string, string> = {
+                auto: 'default',
+                '1080': 'hd1080',
+                '720': 'hd720',
+                '480': 'large',
+                '360': 'medium',
+            };
+            const ytQuality = ytMap[String(cappedQuality)] || 'hd720';
+            try {
+                ytPlayerRef.current.setPlaybackQuality?.(ytQuality);
+                ytPlayerRef.current.setPlaybackQualityRange?.(ytQuality, 'hd1080');
+            } catch {}
+        }
+
+        // Bunny iframe fallback postMessage
+        if (isBunnyVideo && useBunnyIframeFallback) {
+            try {
+                iframeRef.current?.contentWindow?.postMessage(
+                    { event: 'setQuality', quality: cappedQuality === 'auto' ? 'auto' : `${cappedQuality}p` },
+                    iframeOrigin
+                );
+            } catch {}
+        }
+
+        scheduleControlsHide();
+    }, [isYouTubeVideo, isBunnyVideo, useBunnyIframeFallback, iframeOrigin, scheduleControlsHide]);
+
+    // Attach HLS.js / native source for Bunny Stream & direct videos so playbackRate & quality work natively
     useEffect(() => {
         if (!useNativeVideo || !nativeMediaUrl || !videoElement) return;
         const videoEl = videoElement;
+
+        setSelectedQuality('auto');
+        setAvailableQualities([1080, 720, 480, 360]);
 
         if (hlsInstanceRef.current) {
             hlsInstanceRef.current.destroy();
@@ -871,6 +954,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     enableWorker: true,
                     lowLatencyMode: false,
                     backBufferLength: 60,
+                    capLevelToPlayerSize: false,
                 });
                 hlsInstanceRef.current = hls;
                 hls.loadSource(nativeMediaUrl);
@@ -880,6 +964,27 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     try {
                         videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
                         videoEl.playbackRate = pendingSpeedRef.current || 1;
+                    } catch {}
+
+                    // Extract available resolutions strictly capped at 1080p max
+                    try {
+                        const heights = Array.from(
+                            new Set(
+                                (hls.levels || [])
+                                    .map((lvl) => Number(lvl.height || 0))
+                                    .filter((h) => h >= 144 && h <= 1080)
+                            )
+                        ).sort((a, b) => b - a);
+                        if (heights.length > 0) {
+                            setAvailableQualities(heights);
+                        }
+                        let maxIdx = -1;
+                        (hls.levels || []).forEach((lvl, idx) => {
+                            if ((lvl.height || 0) <= 1080) maxIdx = idx;
+                        });
+                        if (maxIdx >= 0) {
+                            hls.autoLevelCapping = maxIdx;
+                        }
                     } catch {}
                 });
 
@@ -1984,10 +2089,84 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         </div>
 
                                         <div className="flex items-center gap-2">
+                                            {/* Multi-Quality Selector (Max 1080p) */}
+                                            <div ref={qualityMenuRef} className="relative">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setIsQualityMenuOpen(prev => !prev);
+                                                        setIsSpeedMenuOpen(false);
+                                                    }}
+                                                    aria-expanded={isQualityMenuOpen}
+                                                    aria-haspopup="menu"
+                                                    className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-sky-400 font-mono font-bold hover:text-sky-300 hover:border-sky-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"
+                                                    title={isArabic ? 'تغيير جودة الفيديو (الحد الأقصى 1080p)' : 'Video quality (Max 1080p)'}
+                                                >
+                                                    <Settings2 className="w-3.5 h-3.5" />
+                                                    <span>{selectedQuality === 'auto' ? (isArabic ? 'تلقائي' : 'Auto') : `${selectedQuality}p`}</span>
+                                                </button>
+
+                                                {isQualityMenuOpen && (
+                                                    <div
+                                                        role="menu"
+                                                        className="absolute bottom-full end-0 mb-2 min-w-[144px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            role="menuitem"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleQualityChange('auto');
+                                                            }}
+                                                            className={cn(
+                                                                "w-full cursor-pointer text-xs font-bold flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors text-start",
+                                                                selectedQuality === 'auto'
+                                                                    ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                                                    : "hover:bg-[#0F172A] text-slate-300"
+                                                            )}
+                                                        >
+                                                            <span>{isArabic ? 'تلقائي (Auto)' : 'Auto (Max 1080p)'}</span>
+                                                            {selectedQuality === 'auto' && (
+                                                                <span className="text-[10px] text-amber-400">
+                                                                    {isArabic ? 'نشط' : 'On'}
+                                                                </span>
+                                                            )}
+                                                        </button>
+                                                        {availableQualities.filter((q) => q <= 1080).map((q) => (
+                                                            <button
+                                                                key={q}
+                                                                type="button"
+                                                                role="menuitem"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleQualityChange(q);
+                                                                }}
+                                                                className={cn(
+                                                                    "w-full cursor-pointer text-xs font-mono font-bold flex items-center justify-between px-2.5 py-2 rounded-lg tabular-nums transition-colors text-start",
+                                                                    selectedQuality === q
+                                                                        ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                                                        : "hover:bg-[#0F172A] text-slate-300"
+                                                                )}
+                                                            >
+                                                                <span>{q}p{q >= 720 ? ' HD' : ''}</span>
+                                                                {selectedQuality === q && (
+                                                                    <span className="text-[10px] text-amber-400 font-sans">
+                                                                        {isArabic ? 'نشط' : 'On'}
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
                                             <div ref={speedMenuRef} className="relative">
                                                 <button
                                                     type="button"
-                                                    onClick={() => setIsSpeedMenuOpen(prev => !prev)}
+                                                    onClick={() => {
+                                                        setIsSpeedMenuOpen(prev => !prev);
+                                                        setIsQualityMenuOpen(false);
+                                                    }}
                                                     aria-expanded={isSpeedMenuOpen}
                                                     aria-haspopup="menu"
                                                     className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-amber-400 font-mono font-bold hover:text-amber-300 hover:border-amber-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"

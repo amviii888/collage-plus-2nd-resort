@@ -8,29 +8,30 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useFirestore, useUser, updateDocumentNonBlocking } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { AppCache } from '@/lib/cache';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import type { Teacher } from '@/lib/types';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { subjects as defaultSubjects } from '@/lib/subjects';
 import { grades as defaultGrades } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { CldUploadButton } from 'next-cloudinary';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { UploadCloud, Key, CheckCircle, ShieldCheck, Plus, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { saveTeacherCodeMappingToCloudAndLocal, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE, getTeacherCustomAvatar } from '@/lib/professors-registry';
+import { UploadCloud, Key, CheckCircle, ShieldCheck, Plus, BookOpen, GraduationCap, Trash2, Mail, Lock, Building2 } from 'lucide-react';
+import { saveTeacherCodeMappingToCloudAndLocal, normalizeImagePath, getTeacherCustomAvatar } from '@/lib/professors-registry';
 
 const profileFormSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  name: z.string().min(2, { message: 'الاسم يجب أن يكون حرفين على الأقل.' }),
   phoneNumber: z.string().optional(),
-  bio: z.string().max(500, { message: 'Bio cannot be longer than 500 characters.' }).optional(),
+  facultyAr: z.string().optional(),
+  bio: z.string().max(500, { message: 'النبذة التعريفية لا يمكن أن تتجاوز 500 حرف.' }).optional(),
   profilePictureUrl: z.string().optional().or(z.literal('')),
   heroImageUrl: z.string().optional().or(z.literal('')),
-  subjects: z.array(z.string()).min(1, 'Please select or add at least one subject.'),
-  gradesTaught: z.array(z.string()).min(1, 'Please select or add at least one grade.'),
+  subjects: z.array(z.string()).optional(),
+  gradesTaught: z.array(z.string()).optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -40,13 +41,16 @@ interface TeacherProfileFormProps {
 }
 
 export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
+  const auth = useAuth();
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
   
-  // Doctor 2-4 Letter Code State
-  const initialDoctorCode = (teacher as any).code || (teacher as any).teacherCode || (teacher.id && teacher.id.length <= 4 ? teacher.id.toUpperCase() : '');
+  // Doctor 2-4 Letter Code State (editable anytime by the teacher)
+  const initialDoctorCode = ((teacher as any).code || (teacher as any).teacherCode || (teacher.id && teacher.id.length <= 4 ? teacher.id.toUpperCase() : '')).toUpperCase();
+  const [activeDoctorCode, setActiveDoctorCode] = useState(initialDoctorCode);
   const [doctorCodeInput, setDoctorCodeInput] = useState(initialDoctorCode);
   const [isSavingDoctorCode, setIsSavingDoctorCode] = useState(false);
   const [doctorCodeSaved, setDoctorCodeSaved] = useState(false);
@@ -57,13 +61,11 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
 
   // Dynamic Subjects & Grades Lists (Merging Defaults + Teacher Existing + Custom User Inputs)
   const [availableSubjects, setAvailableSubjects] = useState<string[]>(() => {
-    const combined = Array.from(new Set([...defaultSubjects, ...(teacher.subjects || [])]));
-    return combined;
+    return Array.from(new Set([...defaultSubjects, ...(teacher.subjects || [])]));
   });
 
   const [availableGrades, setAvailableGrades] = useState<string[]>(() => {
-    const combined = Array.from(new Set([...defaultGrades, ...(teacher.gradesTaught || [])]));
-    return combined;
+    return Array.from(new Set([...defaultGrades, ...(teacher.gradesTaught || [])]));
   });
 
   const form = useForm<ProfileFormValues>({
@@ -71,11 +73,12 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
     defaultValues: {
       name: teacher.name || '',
       phoneNumber: teacher.phoneNumber || '',
+      facultyAr: (teacher as any).facultyAr || '',
       bio: teacher.bio || '',
-      profilePictureUrl: normalizeImagePath(teacher.profilePictureUrl || (teacher as any).avatarUrl || (teacher as any).appIconPath || (teacher.id ? getTeacherCustomAvatar(teacher.id) : '')),
-      heroImageUrl: teacher.heroImageUrl || '',
-      subjects: teacher.subjects && teacher.subjects.length > 0 ? teacher.subjects : ['المقررات الجامعية'],
-      gradesTaught: teacher.gradesTaught && teacher.gradesTaught.length > 0 ? teacher.gradesTaught : ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
+      profilePictureUrl: normalizeImagePath(teacher.profilePictureUrl || (teacher as any).avatarUrl || (teacher.id ? getTeacherCustomAvatar(teacher.id) : '')),
+      heroImageUrl: normalizeImagePath(teacher.heroImageUrl || ''),
+      subjects: teacher.subjects || [],
+      gradesTaught: teacher.gradesTaught || [],
     },
     mode: 'onChange',
   });
@@ -87,7 +90,6 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
       const pfp = normalizeImagePath(
         teacher.profilePictureUrl || 
         (teacher as any).avatarUrl || 
-        (teacher as any).appIconPath || 
         (currentTeacherId ? localStorage.getItem(`custom_teacher_avatar_${currentTeacherId}`) : '') ||
         (teacher.id ? getTeacherCustomAvatar(teacher.id) : '')
       );
@@ -97,16 +99,16 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         ''
       );
 
-      const tSubjects = teacher.subjects && teacher.subjects.length > 0 ? teacher.subjects : ['المقررات الجامعية'];
-      const tGrades = teacher.gradesTaught && teacher.gradesTaught.length > 0 ? teacher.gradesTaught : ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'];
+      const tSubjects = teacher.subjects || [];
+      const tGrades = teacher.gradesTaught || [];
 
-      // Ensure lists contain all saved teacher subjects & grades
       setAvailableSubjects(prev => Array.from(new Set([...prev, ...tSubjects])));
       setAvailableGrades(prev => Array.from(new Set([...prev, ...tGrades])));
 
       form.reset({
         name: teacher.name || '',
         phoneNumber: teacher.phoneNumber || '',
+        facultyAr: (teacher as any).facultyAr || '',
         bio: teacher.bio || '',
         profilePictureUrl: pfp,
         heroImageUrl: hero,
@@ -114,8 +116,9 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         gradesTaught: tGrades,
       });
 
-      const code = (teacher as any).code || (teacher as any).teacherCode || (teacher.id && teacher.id.length <= 4 ? teacher.id.toUpperCase() : '');
+      const code = ((teacher as any).code || (teacher as any).teacherCode || (teacher.id && teacher.id.length <= 4 ? teacher.id.toUpperCase() : '')).toUpperCase();
       if (code) {
+        setActiveDoctorCode(code);
         setDoctorCodeInput(code);
       }
     }
@@ -157,19 +160,49 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
     });
   };
 
-  // Handle explicit doctor code save
+  const accountEmail = user?.email || teacher.email || '';
+
+  const handleSendPasswordReset = async () => {
+    if (!auth || !accountEmail) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذر إرسال الرابط',
+        description: 'لا يوجد بريد إلكتروني مرتبط بحسابك حالياً.',
+      });
+      return;
+    }
+    setIsSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, accountEmail);
+      toast({
+        title: 'تم إرسال رابط تغيير كلمة المرور',
+        description: `راجع بريدك الإلكتروني (${accountEmail}) لتعيين كلمة مرور جديدة.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'فشل إرسال الرابط',
+        description: err?.message || 'حدث خطأ أثناء إرسال رابط إعادة تعيين كلمة المرور.',
+      });
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
+
+  // Handle explicit doctor code save (with collision check + old code cleanup)
   const handleSaveDoctorCode = async () => {
     const cleanCode = (doctorCodeInput || '').trim().toUpperCase();
-    if (!cleanCode || cleanCode.length < 2 || cleanCode.length > 4) {
+    if (!/^[A-Z0-9]{2,4}$/.test(cleanCode)) {
       toast({
         variant: 'destructive',
         title: 'كود الدكتور غير صالح',
-        description: 'يجب أن يتكون كود الدكتور من 2 إلى 4 أحرف إنجليزية كبيرة (مثل VV أو PHYS أو MATH).',
+        description: 'يجب أن يتكون كود الدكتور من 2 إلى 4 أحرف إنجليزية أو أرقام (مثل VV أو PHYS أو MATH).',
       });
       return;
     }
 
-    if (!user || !firestore) {
+    const currentTeacherId = user?.uid || teacher.id || (typeof window !== 'undefined' ? localStorage.getItem('teacherId') : null);
+    if (!currentTeacherId || !firestore) {
       toast({
         variant: 'destructive',
         title: 'غير مسجل',
@@ -181,42 +214,64 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
     setIsSavingDoctorCode(true);
 
     try {
+      // Prevent hijacking another teacher's active join code
+      const existingCodeSnap = await getDoc(doc(firestore, 'teacher_codes', cleanCode));
+      if (existingCodeSnap.exists()) {
+        const existingData = existingCodeSnap.data();
+        if (existingData?.id && existingData.id !== currentTeacherId) {
+          toast({
+            variant: 'destructive',
+            title: 'هذا الكود مستخدم بالفعل',
+            description: 'هذا الكود مستخدم بالفعل لأستاذ آخر، يرجى اختيار كود مختلف.',
+          });
+          setIsSavingDoctorCode(false);
+          return;
+        }
+      }
+
       const teacherName = form.getValues('name') || teacher.name || 'أستاذ المادة';
       const teacherSubject = form.getValues('subjects')?.[0] || teacher.subjects?.[0] || 'المقررات الجامعية';
-      const teacherAvatar = form.getValues('profilePictureUrl') || teacher.profilePictureUrl || '';
-      const teacherHero = form.getValues('heroImageUrl') || teacher.heroImageUrl || '';
+      const teacherFaculty = form.getValues('facultyAr') || (teacher as any).facultyAr || 'الجامعة والكلية';
+      const teacherAvatar = normalizeImagePath(form.getValues('profilePictureUrl') || '');
+      const teacherHero = normalizeImagePath(form.getValues('heroImageUrl') || '');
       const teacherThemeId = (teacher as any).assignedThemeId || (teacher as any).customTheme?.themeClass || 'default';
 
-      await saveTeacherCodeMappingToCloudAndLocal({
-        id: user.uid,
-        code: cleanCode,
-        name: teacherName,
-        titleAr: `أستاذ ${teacherSubject}`,
-        titleEn: `Professor of ${teacherSubject}`,
-        subjectAr: teacherSubject,
-        subjectEn: 'University Courses',
-        facultyAr: 'الجامعة والكلية',
-        facultyEn: 'Faculty & University',
-        avatarUrl: teacherAvatar,
-        heroImageUrl: teacherHero,
-        appIconPath: (teacher as any).appIconPath || '/icons/professors/vv.svg',
-        appIconEmoji: (teacher as any).appIconEmoji || '⚡',
-        appNameAr: `منصة ${teacherName} [${cleanCode}]`,
-        appNameEn: `${teacherName} Portal [${cleanCode}]`,
-        themeColor: (teacher as any).themeColor || '#2563eb',
-        coursesCount: 4,
-        studentsCount: 200,
-        descriptionAr: form.getValues('bio') || teacher.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${teacherName}.`,
-        descriptionEn: `Official academic portal for ${teacherName}.`,
-        assignedThemeId: teacherThemeId,
-      }, firestore);
+      await saveTeacherCodeMappingToCloudAndLocal(
+        {
+          id: currentTeacherId,
+          code: cleanCode,
+          name: teacherName,
+          titleAr: `أستاذ ${teacherSubject}`,
+          titleEn: `Professor of ${teacherSubject}`,
+          subjectAr: teacherSubject,
+          subjectEn: 'University Courses',
+          facultyAr: teacherFaculty,
+          facultyEn: 'Faculty & University',
+          avatarUrl: teacherAvatar,
+          heroImageUrl: teacherHero,
+          appIconPath: (teacher as any).appIconPath || '',
+          appIconEmoji: (teacher as any).appIconEmoji || '🎓',
+          appNameAr: `منصة ${teacherName} [${cleanCode}]`,
+          appNameEn: `${teacherName} Portal [${cleanCode}]`,
+          themeColor: (teacher as any).themeColor || '#2563eb',
+          coursesCount: (teacher as any).coursesCount || 0,
+          studentsCount: (teacher as any).studentsCount || 0,
+          descriptionAr: form.getValues('bio') || teacher.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${teacherName}.`,
+          descriptionEn: `Official academic portal for ${teacherName}.`,
+          assignedThemeId: teacherThemeId,
+        },
+        firestore,
+        { previousCode: activeDoctorCode && activeDoctorCode !== cleanCode ? activeDoctorCode : null }
+      );
 
-      AppCache.clear(`doc_teachers/${user.uid}`);
+      setActiveDoctorCode(cleanCode);
+      setDoctorCodeInput(cleanCode);
+      AppCache.clear(`doc_teachers/${currentTeacherId}`);
       setDoctorCodeSaved(true);
 
       toast({
-        title: '🎉 تم حفظ واعتماد كود الدكتور بنجاح!',
-        description: `تم ربط حسابك بالكود [ ${cleanCode} ] في السحابة. يستطيع أي طالب الآن كتابة هذا الكود عند التسجيل وسيتم ربطه بك وتفعيل ثيمك فوراً.`,
+        title: 'تم تحديث كود الانضمام بنجاح!',
+        description: `الكود الجديد المعتمد لطلابك هو [ ${cleanCode} ]${activeDoctorCode && activeDoctorCode !== cleanCode ? ` وتم إلغاء الكود القديم [ ${activeDoctorCode} ]` : ''}.`,
       });
 
       setTimeout(() => setDoctorCodeSaved(false), 5000);
@@ -245,48 +300,88 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
     }
 
     setIsSubmitting(true);
-    const defaultPfp = PlaceHolderImages.find(p => p.id === 'teacher-profile')?.imageUrl || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-    const defaultHero = PlaceHolderImages.find(p => p.id === 'teacher-hero')?.imageUrl || '';
-
-    const finalPfp = normalizeImagePath(data.profilePictureUrl || defaultPfp);
-    const finalHero = normalizeImagePath(data.heroImageUrl || defaultHero);
+    const finalPfp = normalizeImagePath(data.profilePictureUrl || '');
+    const finalHero = normalizeImagePath(data.heroImageUrl || '');
+    const finalSubjects = data.subjects || [];
+    const finalGrades = data.gradesTaught || [];
+    const finalFaculty = (data.facultyAr || '').trim();
+    const nowIso = new Date().toISOString();
 
     const payload = {
-        ...data,
-        id: currentTeacherId,
-        profilePictureUrl: finalPfp,
-        avatarUrl: finalPfp,
-        heroImageUrl: finalHero,
-        updatedAt: new Date().toISOString(),
+      name: data.name.trim(),
+      phoneNumber: (data.phoneNumber || '').trim(),
+      facultyAr: finalFaculty,
+      bio: (data.bio || '').trim(),
+      subjects: finalSubjects,
+      gradesTaught: finalGrades,
+      id: currentTeacherId,
+      profilePictureUrl: finalPfp,
+      avatarUrl: finalPfp,
+      heroImageUrl: finalHero,
+      updatedAt: nowIso,
     };
 
     try {
       if (firestore) {
-        const teacherRef = doc(firestore, 'teachers', currentTeacherId);
-        await setDoc(teacherRef, payload, { merge: true });
+        await setDoc(doc(firestore, 'teachers', currentTeacherId), payload, { merge: true });
 
-        // Sync name & pfp to users collection as well
-        const userRef = doc(firestore, 'users', currentTeacherId);
-        await setDoc(userRef, {
-          name: data.name,
+        await setDoc(doc(firestore, 'public_teachers', currentTeacherId), {
+          id: currentTeacherId,
+          name: payload.name,
+          phoneNumber: payload.phoneNumber,
+          facultyAr: finalFaculty,
+          bio: payload.bio,
+          subjects: finalSubjects,
+          gradesTaught: finalGrades,
           profilePictureUrl: finalPfp,
-          updatedAt: new Date().toISOString(),
+          avatarUrl: finalPfp,
+          heroImageUrl: finalHero,
+          updatedAt: nowIso,
         }, { merge: true });
+
+        await setDoc(doc(firestore, 'users', currentTeacherId), {
+          name: payload.name,
+          phoneNumber: payload.phoneNumber,
+          profilePictureUrl: finalPfp,
+          updatedAt: nowIso,
+        }, { merge: true });
+
+        if (activeDoctorCode) {
+          await setDoc(doc(firestore, 'teacher_codes', activeDoctorCode), {
+            name: payload.name,
+            subjectAr: finalSubjects[0] || 'المقررات الجامعية',
+            titleAr: `أستاذ ${finalSubjects[0] || 'المقررات الجامعية'}`,
+            facultyAr: finalFaculty || 'الجامعة والكلية',
+            avatarUrl: finalPfp,
+            heroImageUrl: finalHero,
+            descriptionAr: payload.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${payload.name}.`,
+            appNameAr: `منصة ${payload.name} [${activeDoctorCode}]`,
+            updatedAt: nowIso,
+          }, { merge: true });
+        }
       }
 
       if (typeof window !== 'undefined') {
-        localStorage.setItem(`custom_teacher_avatar_${currentTeacherId}`, finalPfp);
-        localStorage.setItem(`custom_teacher_hero_${currentTeacherId}`, finalHero);
-        localStorage.setItem(`custom_teacher_icon_${currentTeacherId}`, finalPfp);
+        if (finalPfp) {
+          localStorage.setItem(`custom_teacher_avatar_${currentTeacherId}`, finalPfp);
+          localStorage.setItem(`custom_teacher_icon_${currentTeacherId}`, finalPfp);
+        } else {
+          localStorage.removeItem(`custom_teacher_avatar_${currentTeacherId}`);
+          localStorage.removeItem(`custom_teacher_icon_${currentTeacherId}`);
+        }
+        if (finalHero) {
+          localStorage.setItem(`custom_teacher_hero_${currentTeacherId}`, finalHero);
+        } else {
+          localStorage.removeItem(`custom_teacher_hero_${currentTeacherId}`);
+        }
 
-        // Update stored teacher accounts list for multi-account switcher
         const stored = localStorage.getItem('teacher_accounts');
         if (stored) {
           try {
             const accounts = JSON.parse(stored);
             const updatedAccs = accounts.map((acc: any) => {
               if (acc.id === currentTeacherId) {
-                return { ...acc, name: data.name, profilePictureUrl: finalPfp };
+                return { ...acc, name: payload.name, profilePictureUrl: finalPfp };
               }
               return acc;
             });
@@ -295,7 +390,6 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         }
       }
 
-      // Evict memory cache to reflect changes immediately
       AppCache.clear(`doc_teachers/${currentTeacherId}`);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('connected_professors_updated'));
@@ -303,7 +397,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
       }
 
       toast({
-        title: '🎉 تم تحديث الملف الأكاديمي بنجاح!',
+        title: 'تم تحديث الملف الأكاديمي بنجاح!',
         description: 'تم حفظ بياناتك وصورتك الشخصية والمواد بنجاح في السحابة.',
       });
     } catch (error: any) {
@@ -313,7 +407,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         description: error.message || 'حدث خطأ أثناء حفظ التغييرات.',
       });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   };
   
@@ -357,14 +451,8 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
 
   const watchedPfp = form.watch('profilePictureUrl');
   const watchedHero = form.watch('heroImageUrl');
-  const currentTeacherId = user?.uid || teacher.id;
-  const pfpUrl = normalizeImagePath(
-    watchedPfp || 
-    (teacher as any).avatarUrl || 
-    (teacher as any).appIconPath || 
-    (currentTeacherId ? localStorage.getItem(`custom_teacher_avatar_${currentTeacherId}`) : '') ||
-    DEFAULT_CUSTOM_PROFESSOR_IMAGE
-  );
+  const watchedName = form.watch('name') || teacher.name || 'أستاذ';
+  const pfpUrl = normalizeImagePath(watchedPfp || '');
 
   return (
     <Card className="profile-content-card border-border bg-card text-card-foreground backdrop-blur-xl shadow-xl rounded-3xl">
@@ -377,7 +465,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-6" dir="rtl">
-        {/* Doctor 2-4 Letter Code Section */}
+        {/* Doctor 2-4 Letter Code Section (Teacher can change anytime) */}
         <div className="mb-6 p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -386,16 +474,16 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
               </div>
               <div>
                 <Label className="text-sm font-bold text-foreground">
-                  كود الدكتور الأكاديمي للطلاب (من 2 إلى 4 أحرف)
+                  كود انضمام الطلاب الخاص بك (من 2 إلى 4 أحرف أو أرقام)
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
-                  الكود الذي يكتبه طلابك عند إنشاء حساباتهم لربطهم بمنصتك تلقائياً وتفعيل ثيمك المخصص.
+                  يمكنك تعديل كود الانضمام في أي وقت من الكود الأصلي الذي أُنشئ به الحساب؛ يكتبه طلابك للانضمام لمنصتك تلقائياً.
                 </p>
               </div>
             </div>
-            {initialDoctorCode && (
+            {activeDoctorCode && (
               <span className="text-xs font-mono font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-xl self-start sm:self-auto border border-blue-300 dark:border-blue-700/50">
-                الكود المعتمد: [{initialDoctorCode}]
+                الكود الحالي: [{activeDoctorCode}]
               </span>
             )}
           </div>
@@ -403,7 +491,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
             <Input 
               value={doctorCodeInput}
-              onChange={(e) => setDoctorCodeInput(e.target.value.toUpperCase())}
+              onChange={(e) => setDoctorCodeInput(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
               placeholder="مثال: VV أو PHYS أو MATH"
               maxLength={4}
               className="h-11 rounded-xl font-mono font-black text-sm uppercase tracking-widest text-center sm:text-right bg-background border-input text-foreground"
@@ -417,19 +505,44 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
               {doctorCodeSaved ? (
                 <>
                   <CheckCircle className="w-4 h-4 text-[#F59E0B]" />
-                  <span>تم الحفظ والاعتماد السحابي!</span>
+                  <span>تم التحديث السحابي!</span>
                 </>
               ) : isSavingDoctorCode ? (
                 <span>جارٍ الحفظ في السحابة...</span>
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>حفظ واعتماد كود الدكتور</span>
+                  <span>{activeDoctorCode ? 'تعديل وحفظ كود الانضمام' : 'حفظ واعتماد كود الانضمام'}</span>
                 </>
               )}
             </Button>
           </div>
         </div>
+
+        {/* Account Email & Password Control */}
+        {accountEmail && (
+          <div className="mb-6 p-4 rounded-2xl bg-muted/40 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Mail className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-foreground">بيانات تسجيل الدخول والأمان</p>
+                <p className="text-xs text-muted-foreground font-mono truncate" dir="ltr">{accountEmail}</p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSendPasswordReset}
+              disabled={isSendingReset}
+              className="h-10 rounded-xl text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{isSendingReset ? 'جارٍ الإرسال...' : 'تغيير كلمة المرور (إرسال رابط)'}</span>
+            </Button>
+          </div>
+        )}
 
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -451,6 +564,19 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="facultyAr" className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-primary" />
+                <span>الكلية / الجامعة / التخصص (اختياري)</span>
+              </Label>
+              <Input
+                id="facultyAr"
+                {...form.register('facultyAr')}
+                placeholder="مثال: كلية الهندسة - جامعة القاهرة"
+                className="bg-background border-input text-foreground h-11 text-sm rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="bio" className="text-xs font-bold text-foreground">النبذة التعريفية (Bio)</Label>
               <Textarea
                 id="bio"
@@ -463,15 +589,31 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
               )}
             </div>
 
-            {/* Profile Picture Section */}
+            {/* Profile Picture Section (Optional - no default picture forced) */}
             <div className="p-4 rounded-2xl bg-muted/40 border border-border space-y-4">
-              <Label className="text-sm font-bold text-foreground flex items-center gap-2">
-                <span>الصورة الشخصية للدكتور (Profile Picture)</span>
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <span>الصورة الشخصية للدكتور (اختياري)</span>
+                </Label>
+                {pfpUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => form.setValue('profilePictureUrl', '', { shouldDirty: true, shouldValidate: true })}
+                    className="h-8 px-2.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 ml-1" />
+                    حذف الصورة
+                  </Button>
+                )}
+              </div>
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <Avatar className="h-20 w-20 shrink-0 border-2 border-primary/50 shadow-md">
-                    <AvatarImage src={pfpUrl} />
-                    <AvatarFallback>{teacher.name?.charAt(0) || '👨‍🏫'}</AvatarFallback>
+                    {pfpUrl ? <AvatarImage src={pfpUrl} /> : null}
+                    <AvatarFallback className="bg-primary/10 text-primary text-2xl font-black">
+                      {watchedName.trim().charAt(0) || 'أ'}
+                    </AvatarFallback>
                 </Avatar>
                 <div className="space-y-3 w-full">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -488,7 +630,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
                       <Label className="text-xs text-muted-foreground mb-1 block">أو رابط صورة مباشرة (URL)</Label>
                       <Input
                         type="text"
-                        placeholder="https://..."
+                        placeholder="https://... (اتركه فارغاً بدون صورة)"
                         {...form.register('profilePictureUrl')}
                         className="bg-background text-xs border-input h-9 rounded-xl text-foreground"
                       />
@@ -509,9 +651,23 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
 
             {/* Hero Banner Section */}
             <div className="p-4 rounded-2xl bg-muted/40 border border-border space-y-4">
-              <Label className="text-sm font-bold text-foreground flex items-center gap-2">
-                <span>صورة البانر العلوي للمنصة (Hero Banner)</span>
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <span>صورة البانر العلوي للمنصة (اختياري)</span>
+                </Label>
+                {watchedHero && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => form.setValue('heroImageUrl', '', { shouldDirty: true, shouldValidate: true })}
+                    className="h-8 px-2.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 ml-1" />
+                    حذف البانر
+                  </Button>
+                )}
+              </div>
               {watchedHero && (
                 <img src={watchedHero} alt="Hero preview" className="rounded-xl mt-2 object-cover aspect-[3/1] w-full border border-border shadow-sm" />
               )}
@@ -529,7 +685,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
                   <Label className="text-xs text-muted-foreground mb-1 block">أو رابط صورة مباشرة (URL)</Label>
                   <Input
                     type="text"
-                    placeholder="https://..."
+                    placeholder="https://... (اتركه فارغاً بدون بانر)"
                     {...form.register('heroImageUrl')}
                     className="bg-background text-xs border-input h-9 rounded-xl text-foreground"
                   />

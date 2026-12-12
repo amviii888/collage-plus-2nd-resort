@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from './ui/button';
-import { Settings, WifiOff, Sun, Moon, Compass, BookOpen } from 'lucide-react';
+import { Settings, WifiOff, Sun, Moon, Compass, BookOpen, LogIn } from 'lucide-react';
 import { useUser, useAuth, useDoc, useMemoFirebase, useStudent } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { Teacher } from '@/lib/types';
@@ -184,22 +184,44 @@ function UserProfile() {
                         </p>
                     </div>
                 </Link>
-            ) : (
-                <>
-                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl">
+            ) : isTeacher ? (
+                <Link href="/profile" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'عرض الملف الأكاديمي للأستاذ' : 'View Teacher Profile'}>
+                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl group-hover:border-[#3B82F6] transition-colors">
                         {pfpUrl ? (
                             <AvatarImage src={pfpUrl} />
-                        ) : isTeacher ? (
-                            <AvatarFallback className="bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-bold">{name.charAt(0)}</AvatarFallback>
                         ) : (
-                            <Logo width={24} height={24} showText={false} />
+                            <AvatarFallback className="bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-bold">{name.charAt(0)}</AvatarFallback>
                         )}
+                    </Avatar>
+                    <div className="hidden sm:block text-start">
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{name}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[140px]">{detail}</p>
+                    </div>
+                </Link>
+            ) : isAssistant ? (
+                <Link href="/assistant/dashboard" className="flex items-center gap-2.5 group transition-transform hover:opacity-95">
+                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl">
+                        <AvatarFallback className="bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold">{name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="hidden sm:block text-start">
                         <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight">{name}</p>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[140px]">{detail}</p>
                     </div>
-                </>
+                </Link>
+            ) : (
+                <Link href="/login" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'تسجيل الدخول إلى حسابك' : 'Sign in to your account'}>
+                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl group-hover:border-[#3B82F6] transition-colors">
+                        {pfpUrl ? (
+                            <AvatarImage src={pfpUrl} />
+                        ) : (
+                            <Logo width={24} height={24} showText={false} />
+                        )}
+                    </Avatar>
+                    <div className="hidden sm:block text-start">
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{name}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[140px]">{detail}</p>
+                    </div>
+                </Link>
             )}
         </div>
     );
@@ -249,24 +271,30 @@ export function Header() {
         }
     }, []);
 
+    const [hasLocalTeacherSession, setHasLocalTeacherSession] = useState(false);
+
     useEffect(() => {
-        if (typeof window !== 'undefined') {
+        if (typeof window === 'undefined') return;
+        const syncLocalSessions = () => {
             const sid = localStorage.getItem('viewingStudentId') ||
                         localStorage.getItem('student_barcode') ||
                         localStorage.getItem('offline_student_id') ||
                         localStorage.getItem('app_student_auth_session');
             const asst = localStorage.getItem('assistantTeacherName') ||
                          localStorage.getItem('assistantForTeacherId');
+            const teacherSess = localStorage.getItem('teacher_session') === 'true' ||
+                                !!localStorage.getItem('teacherId');
+            const admin = localStorage.getItem('admin-session');
             setIsStudentSession(!!sid);
             setIsAssistantSession(!!asst);
-        }
+            setHasLocalTeacherSession(teacherSess);
+            setHasSession(!!(user || sid || asst || teacherSess || admin));
+        };
+        syncLocalSessions();
+        window.addEventListener('storage', syncLocalSessions);
+        return () => window.removeEventListener('storage', syncLocalSessions);
     }, [pathname, user]);
 
-    const hasLocalTeacherSession = typeof window !== 'undefined' && (
-        localStorage.getItem('teacher_session') === 'true' ||
-        !!localStorage.getItem('teacherId') ||
-        !!localStorage.getItem('teacher_accounts')
-    );
     const isTeacher = !!(user && !user.isAnonymous && (!user.email || !isStudentEmail(user.email))) || hasLocalTeacherSession;
     const isStudentUser = !isTeacher && !!(user && (user.isAnonymous || (user.email && isStudentEmail(user.email))));
     const isStudent = !isTeacher && (isStudentUser || isStudentSession);
@@ -282,11 +310,6 @@ export function Header() {
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
-            const sid = localStorage.getItem('viewingStudentId');
-            const asst = localStorage.getItem('assistantTeacherName');
-            const admin = localStorage.getItem('admin-session');
-            setHasSession(!!(user || sid || asst || admin));
-
             const updateBranding = () => {
                 if (isTeacher) {
                     setActiveProfBranding(null);
@@ -341,14 +364,20 @@ export function Header() {
                         {isStudent && !isTeacher && activeProfBranding ? (
                             <div className="flex items-center gap-2.5">
                                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-blue-500/30 bg-blue-50 dark:bg-slate-900 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center overflow-hidden">
-                                    <img 
-                                        src={normalizeImagePath(activeProfBranding.appIconPath || activeProfBranding.avatarUrl)} 
-                                        alt={activeProfBranding.name} 
-                                        className="w-full h-full object-cover rounded-[9px]" 
-                                        onError={(e) => {
-                                            (e.currentTarget as HTMLImageElement).src = DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-                                        }}
-                                    />
+                                    {normalizeImagePath(activeProfBranding.appIconPath || activeProfBranding.avatarUrl) ? (
+                                        <img 
+                                            src={normalizeImagePath(activeProfBranding.appIconPath || activeProfBranding.avatarUrl)} 
+                                            alt={activeProfBranding.name} 
+                                            className="w-full h-full object-cover rounded-[9px]" 
+                                            onError={(e) => {
+                                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                            }}
+                                        />
+                                    ) : (
+                                        <span className="font-black text-sm text-blue-600 dark:text-blue-400">
+                                            {(activeProfBranding.name || 'أ').trim().charAt(0)}
+                                        </span>
+                                    )}
                                 </div>
                                 <div className="flex flex-col text-start">
                                     <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-tight group-hover:text-[#2563EB] dark:group-hover:text-[#3B82F6] transition-colors">
@@ -419,11 +448,22 @@ export function Header() {
 
                     <InstallPwaButton />
 
-                    <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-50 dark:hover:bg-[#1E293B] text-slate-700 dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors">
-                        <Link href="/settings" title={isArabic ? 'الإعدادات' : 'Settings'}>
-                            <Settings className="w-5 h-5" />
+                    {!hasSession && !isTeacher && !isStudent && !isAssistantSession ? (
+                        <Link
+                            href="/login"
+                            className="relative z-10 inline-flex items-center gap-1.5 px-3 sm:px-4 h-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/25 transition-all active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+                            title={isArabic ? 'تسجيل الدخول' : 'Sign In'}
+                        >
+                            <LogIn className="w-4 h-4 shrink-0" />
+                            <span>{isArabic ? 'تسجيل الدخول' : 'Sign In'}</span>
                         </Link>
-                    </Button>
+                    ) : (
+                        <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-50 dark:hover:bg-[#1E293B] text-slate-700 dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors">
+                            <Link href="/settings" title={isArabic ? 'الإعدادات' : 'Settings'}>
+                                <Settings className="w-5 h-5" />
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             </div>
 

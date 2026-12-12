@@ -169,6 +169,11 @@ service cloud.firestore {
         allow write: if isOwner(teacherId) || isAdmin();
       }
 
+      match /courseCollections/{collectionId} {
+        allow read: if isSignedIn();
+        allow write: if isOwner(teacherId) || isAdmin();
+      }
+
       // Student Access Requests to a teacher's gated courses
       match /accessRequests/{requestId} {
         allow read: if isOwner(teacherId) || isAdmin() || (isSignedIn() && existing().studentId == request.auth.uid);
@@ -176,10 +181,19 @@ service cloud.firestore {
         allow update, delete: if isOwner(teacherId) || isAdmin();
       }
 
-      // Course Share Codes (redemption requires signed-in user; no collection scraping)
+      // Course Share Codes (support both legacy shareCodes and active share_codes paths)
       match /shareCodes/{codeId} {
         allow get: if isSignedIn();
-        allow list: if isOwner(teacherId) || isAdmin();
+        allow list: if isOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 5);
+        allow create, delete: if isOwner(teacherId) || isAdmin();
+        allow update: if isOwner(teacherId) || isAdmin() || (
+          isSignedIn() && existing().used != true && incoming().used == true
+        );
+      }
+
+      match /share_codes/{codeId} {
+        allow get: if isSignedIn();
+        allow list: if isOwner(teacherId) || isAdmin() || (isSignedIn() && request.query.limit <= 5);
         allow create, delete: if isOwner(teacherId) || isAdmin();
         allow update: if isOwner(teacherId) || isAdmin() || (
           isSignedIn() && existing().used != true && incoming().used == true
