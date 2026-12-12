@@ -1,7 +1,5 @@
 import crypto from 'crypto';
 import { NextRequest } from 'next/server';
-import { getApps, getApp, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { getFirebaseAdmin } from '@/lib/firebase-admin';
 import firebaseAppletConfig from '../../firebase-applet-config.json';
 
@@ -176,30 +174,131 @@ export interface VerifiedFirebaseUser {
   claims?: Record<string, any>;
 }
 
-function getTokenVerifierAuth() {
-  const projectId =
-    stripEnvQuotes(
-      process.env.FIREBASE_PROJECT_ID ||
-        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
-        (firebaseAppletConfig as any)?.projectId ||
-        'collageplus-87d4b'
-    ) || 'collageplus-87d4b';
-  const tokenAppName = 'token-verifier';
-  const existing = getApps().find((a) => a.name === tokenAppName);
-  const app = existing || initializeApp({ projectId }, tokenAppName);
-  return getAuth(app);
-}
+const GOOGLE_CERT_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
-  ]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const safePromise = promise.catch(() => fallback);
+  const timeoutPromise = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([safePromise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+function getAllowedFirebaseProjectIds(): string[] {
+  const ids = new Set<string>();
+  const envId = stripEnvQuotes(process.env.FIREBASE_PROJECT_ID || '');
+  const pubId = stripEnvQuotes(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '');
+  const cfgId = stripEnvQuotes((firebaseAppletConfig as any)?.projectId || '');
+  if (envId) ids.add(envId);
+  if (pubId) ids.add(pubId);
+  if (cfgId) ids.add(cfgId);
+  if (ids.size === 0) ids.add('collageplus-87d4b');
+  return Array.from(ids);
+}
+
+async function fetchGooglePublicCerts(forceRefresh = false): Promise<Record<string, string> | null> {
+  const now = Date.now();
+  if (!forceRefresh && cachedGoogleCerts && cachedGoogleCerts.expiresAt > now) {
+    return cachedGoogleCerts.certs;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(GOOGLE_CERT_URL, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    if (!res.ok) return cachedGoogleCerts?.certs || null;
+    const certs = (await res.json()) as Record<string, string>;
+    if (!certs || typeof certs !== 'object') return cachedGoogleCerts?.certs || null;
+
+    const cacheControl = res.headers.get('cache-control') || '';
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+    const maxAgeSec = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) : 3600;
+
+    cachedGoogleCerts = {
+      certs,
+      expiresAt: now + maxAgeSec * 1000,
+    };
+    return certs;
+  } catch {
+    return cachedGoogleCerts?.certs || null;
+  }
+}
+
+/**
+ * Cryptographically verifies a Firebase ID token using Node.js native crypto
+ * and Google's official x509 public signing certificates.
+ * Zero dependency on firebase-admin/jwks-rsa/jose, so it works reliably on every Node/Vercel runtime.
+ */
+async function verifyFirebaseIdTokenNative(idToken: string, allowedProjectIds: string[]): Promise<Record<string, any> | null> {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+  if (!headerB64 || !payloadB64 || !sigB64) return null;
+
+  let header: any;
+  let payload: any;
+  try {
+    header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+
+  if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+    return null;
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!payload || typeof payload !== 'object') return null;
+  if (typeof payload.exp !== 'number' || payload.exp <= nowSec - 30) return null;
+  if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
+  if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) return null;
+  const matchedProjectId = allowedProjectIds.find(
+    (pid) => payload.aud === pid && payload.iss === `https://securetoken.google.com/${pid}`
+  );
+  if (!matchedProjectId) return null;
+  if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) return null;
+
+  let certs = await fetchGooglePublicCerts(false);
+  let certPem = certs?.[header.kid];
+  if (!certPem) {
+    certs = await fetchGooglePublicCerts(true);
+    certPem = certs?.[header.kid];
+  }
+  if (!certPem) return null;
+
+  try {
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${headerB64}.${payloadB64}`);
+    verifier.end();
+    const valid = verifier.verify(certPem, Buffer.from(sigB64, 'base64url'));
+    if (!valid) return null;
+  } catch {
+    return null;
+  }
+
+  return {
+    ...payload,
+    uid: payload.sub,
+  };
 }
 
 /**
  * Verifies a Firebase ID token from `Authorization: Bearer <token>`.
- * Works on any Firebase project (ID token verification requires no IAM credentials).
+ * Uses native RS256 verification against Google's official public certificates first
+ * (works on any Node/Vercel runtime without IAM credentials or firebase-admin ESM issues),
+ * falling back to Firebase Admin SDK if available.
  */
 export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<VerifiedFirebaseUser | null> {
   const authHeader = req.headers.get('authorization') || '';
@@ -208,18 +307,20 @@ export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<Verif
   if (!idToken || idToken.length > 4096) return null;
 
   try {
-    const adminInstance = getFirebaseAdmin();
-    let decoded: any = null;
-    if (adminInstance) {
-      try {
-        decoded = await withTimeout(adminInstance.auth().verifyIdToken(idToken), 4500, null);
-      } catch {
-        decoded = null;
+    const allowedProjectIds = getAllowedFirebaseProjectIds();
+    let decoded: any = await verifyFirebaseIdTokenNative(idToken, allowedProjectIds);
+
+    if (!decoded) {
+      const adminInstance = getFirebaseAdmin();
+      if (adminInstance) {
+        try {
+          decoded = await withTimeout(adminInstance.auth().verifyIdToken(idToken), 4500, null);
+        } catch {
+          decoded = null;
+        }
       }
     }
-    if (!decoded) {
-      decoded = await withTimeout(getTokenVerifierAuth().verifyIdToken(idToken), 4500, null);
-    }
+
     if (!decoded || !decoded.uid) return null;
 
     // Reject anonymous Firebase tokens across all protected server endpoints
@@ -242,20 +343,20 @@ export async function ensureFirestoreAdminRole(user: VerifiedFirebaseUser): Prom
   try {
     const adminApp = getFirebaseAdmin();
     if (!adminApp) return;
-    const writePromise = adminApp.db().collection('admins').doc(user.uid).set(
-      {
-        uid: user.uid,
-        email: user.email,
-        role: 'S Admin',
-        active: true,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
+    await withTimeout(
+      adminApp.db().collection('admins').doc(user.uid).set(
+        {
+          uid: user.uid,
+          email: user.email,
+          role: 'S Admin',
+          active: true,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ),
+      1500,
+      undefined
     );
-    await Promise.race([
-      writePromise,
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ]);
   } catch {
     // Non-blocking sync when Admin SDK or Firestore is unavailable
   }
@@ -265,19 +366,19 @@ export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): 
   try {
     const adminApp = getFirebaseAdmin();
     if (!adminApp) return;
-    const writePromise = adminApp.db().collection('users').doc(user.uid).set(
-      {
-        uid: user.uid,
-        email: user.email,
-        role: 'librarian',
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
+    await withTimeout(
+      adminApp.db().collection('users').doc(user.uid).set(
+        {
+          uid: user.uid,
+          email: user.email,
+          role: 'librarian',
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ),
+      1500,
+      undefined
     );
-    await Promise.race([
-      writePromise,
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ]);
   } catch {
     // Non-blocking sync when Admin SDK or Firestore is unavailable
   }
@@ -322,11 +423,11 @@ export async function isAuthorizedAdminUser(user: VerifiedFirebaseUser | null): 
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const getPromise = adminApp.db().collection('admins').doc(user.uid).get();
-      const adminDoc: any = await Promise.race([
-        getPromise,
-        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
-      ]);
+      const adminDoc: any = await withTimeout(
+        adminApp.db().collection('admins').doc(user.uid).get(),
+        1500,
+        null
+      );
       if (adminDoc && adminDoc.exists && adminDoc.data()?.active !== false) {
         return true;
       }
@@ -351,11 +452,11 @@ export async function isAuthorizedLibrarianUser(user: VerifiedFirebaseUser | nul
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const getPromise = adminApp.db().collection('users').doc(user.uid).get();
-      const userDoc: any = await Promise.race([
-        getPromise,
-        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
-      ]);
+      const userDoc: any = await withTimeout(
+        adminApp.db().collection('users').doc(user.uid).get(),
+        1500,
+        null
+      );
       if (userDoc && userDoc.exists && userDoc.data()?.role === 'librarian') {
         return true;
       }
@@ -457,11 +558,11 @@ export async function getSAdminPasskeyStatus(): Promise<{
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const getPromise = adminApp.db().collection('system_security').doc('sadmin_config').get();
-      const docSnap: any = await Promise.race([
-        getPromise,
-        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
-      ]);
+      const docSnap: any = await withTimeout(
+        adminApp.db().collection('system_security').doc('sadmin_config').get(),
+        1500,
+        null
+      );
       if (docSnap && docSnap.exists && docSnap.data()?.passkeyHash) {
         return { envConfigured: false, claimedFallbackExists: true, needsFirstRunSetup: false };
       }

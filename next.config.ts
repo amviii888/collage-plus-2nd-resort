@@ -1,5 +1,7 @@
 import type {NextConfig} from 'next';
-require('dotenv').config({ path: './.env.local' });
+try {
+  require('dotenv').config({ path: './.env.local' });
+} catch {}
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -9,6 +11,8 @@ const nextConfig: NextConfig = {
     'google-gax',
     '@grpc/grpc-js',
     'protobufjs',
+    'jwks-rsa',
+    'jose',
   ],
   allowedDevOrigins: [
     'ais-dev-2yht2i7uwv4pfrnyzrf5wo-739993943153.europe-west2.run.app',
