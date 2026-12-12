@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { useUser, useAuth } from '@/firebase';
 import { EmailAuthProvider, reauthenticateWithCredential, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { Capacitor } from '@capacitor/core';
-import { NativeBiometric, BiometricAuthError } from '@capgo/capacitor-native-biometric';
+import { NativeBiometric, BiometricAuthError, BiometryType } from '@capgo/capacitor-native-biometric';
+import { performFullLogout } from '@/lib/auth-helpers';
 
 const PUBLIC_ROUTES = [
   '/login',
@@ -32,6 +33,9 @@ const PUBLIC_ROUTES = [
 ];
 
 const UNLOCK_STORAGE_KEY = 'mol5saty_app_unlocked';
+const WEB_UNLOCK_LEASE_KEY = 'mol5saty_biometric_unlocked_at';
+const WEB_UNLOCK_UID_KEY = 'mol5saty_biometric_unlocked_uid';
+const WEB_UNLOCK_LEASE_MS = 12 * 60 * 60 * 1000; // 12 hours across browser tab switches
 
 export function BiometricAppLock() {
   const pathname = usePathname();
@@ -43,6 +47,7 @@ export function BiometricAppLock() {
 
   const [isLocked, setIsLocked] = useState(false);
   const [deviceType, setDeviceType] = useState<'ios' | 'android' | 'other'>('other');
+  const [detectedBiometry, setDetectedBiometry] = useState<'face_id' | 'touch_id' | 'fingerprint' | 'face_android' | 'unknown'>('unknown');
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isVerifyingPasscode, setIsVerifyingPasscode] = useState(false);
@@ -57,30 +62,70 @@ export function BiometricAppLock() {
   const unlockedInMemoryRef = useRef<boolean>(false);
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const getCurrentUnlockActor = useCallback(() => {
+    if (typeof window === 'undefined') return '';
+    return (
+      auth?.currentUser?.uid ||
+      user?.uid ||
+      localStorage.getItem('teacherId') ||
+      localStorage.getItem('viewingStudentId') ||
+      localStorage.getItem('student_barcode') ||
+      'active'
+    );
+  }, [auth, user]);
+
   const isSessionUnlocked = useCallback(() => {
     if (unlockedInMemoryRef.current) return true;
     if (typeof window === 'undefined') return false;
     try {
-      return sessionStorage.getItem(UNLOCK_STORAGE_KEY) === 'true';
+      if (sessionStorage.getItem(UNLOCK_STORAGE_KEY) === 'true') {
+        unlockedInMemoryRef.current = true;
+        return true;
+      }
+      // On web browsers, switching tabs or mobile tab discard resets per-tab sessionStorage.
+      // Honor the browser-wide lease so switching tabs never re-prompts for fingerprint.
+      let native = false;
+      try {
+        native = Capacitor.isNativePlatform();
+      } catch {}
+      if (!native) {
+        const leaseTs = Number(localStorage.getItem(WEB_UNLOCK_LEASE_KEY) || '0');
+        const leaseUid = localStorage.getItem(WEB_UNLOCK_UID_KEY) || '';
+        const currentActor = getCurrentUnlockActor();
+        const actorMatches = !leaseUid || !currentActor || leaseUid === currentActor || currentActor === 'active';
+        if (leaseTs > 0 && Date.now() - leaseTs < WEB_UNLOCK_LEASE_MS && actorMatches) {
+          unlockedInMemoryRef.current = true;
+          sessionStorage.setItem(UNLOCK_STORAGE_KEY, 'true');
+          return true;
+        }
+      }
+      return false;
     } catch {
       return false;
     }
-  }, []);
+  }, [getCurrentUnlockActor]);
 
   const markSessionUnlocked = useCallback(() => {
     unlockedInMemoryRef.current = true;
     if (typeof window !== 'undefined') {
       try {
         sessionStorage.setItem(UNLOCK_STORAGE_KEY, 'true');
+        localStorage.setItem(WEB_UNLOCK_LEASE_KEY, String(Date.now()));
+        const actor = getCurrentUnlockActor();
+        if (actor) {
+          localStorage.setItem(WEB_UNLOCK_UID_KEY, actor);
+        }
       } catch {}
     }
-  }, []);
+  }, [getCurrentUnlockActor]);
 
   const clearSessionUnlocked = useCallback(() => {
     unlockedInMemoryRef.current = false;
     if (typeof window !== 'undefined') {
       try {
         sessionStorage.removeItem(UNLOCK_STORAGE_KEY);
+        localStorage.removeItem(WEB_UNLOCK_LEASE_KEY);
+        localStorage.removeItem(WEB_UNLOCK_UID_KEY);
       } catch {}
     }
   }, []);
@@ -108,13 +153,17 @@ export function BiometricAppLock() {
     const activeFbUser = auth?.currentUser || user;
     if (activeFbUser && !activeFbUser.isAnonymous) return true;
     const hasStudent = !!(
+      localStorage.getItem('viewingStudentId') ||
       localStorage.getItem('student_barcode') ||
       localStorage.getItem('studentBarcode') ||
-      localStorage.getItem('app_student_auth_session')
+      localStorage.getItem('app_student_auth_session') ||
+      localStorage.getItem('student_logged_in') ||
+      localStorage.getItem('offline_student_id')
     );
-    const hasTeacher = localStorage.getItem('teacher_session') === 'true';
+    const hasTeacher = localStorage.getItem('teacher_session') === 'true' || !!localStorage.getItem('teacherId');
     const hasParent = !!localStorage.getItem('parentForStudentBarcode');
-    return hasStudent || hasTeacher || hasParent;
+    const hasAssistant = !!localStorage.getItem('assistantTeacherName') || !!localStorage.getItem('assistantForTeacherId');
+    return hasStudent || hasTeacher || hasParent || hasAssistant;
   }, [auth, user]);
 
   // Clean up any pending unlock timer on unmount
@@ -126,23 +175,59 @@ export function BiometricAppLock() {
     };
   }, []);
 
-  // Detect iOS vs Android and native Capacitor container
+  // Detect iOS (Face ID vs Touch ID), Android Fingerprint, and native Capacitor container
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const ua = navigator.userAgent || '';
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isAndroid = /Android/i.test(ua);
-    setDeviceType(isIOS ? 'ios' : isAndroid ? 'android' : 'other');
+    const resolvedDevice = isIOS ? 'ios' : isAndroid ? 'android' : 'other';
+    setDeviceType(resolvedDevice);
+
+    const maxScreenDim = Math.max(window.screen?.width || 0, window.screen?.height || 0);
+    if (isIOS) {
+      // Classic Touch ID iPhones (SE / 6 / 7 / 8) have logical height < 812
+      const likelyTouchId = /iPhone/i.test(ua) && maxScreenDim > 0 && maxScreenDim < 812;
+      setDetectedBiometry(likelyTouchId ? 'touch_id' : 'face_id');
+    } else if (isAndroid) {
+      setDetectedBiometry('fingerprint');
+    } else {
+      setDetectedBiometry('unknown');
+    }
+
+    let native = false;
     try {
-      setIsNativeApp(Capacitor.isNativePlatform());
+      native = Capacitor.isNativePlatform();
+      setIsNativeApp(native);
     } catch {
       setIsNativeApp(false);
     }
+
+    if (native) {
+      NativeBiometric.isAvailable({ useFallback: true })
+        .then((res) => {
+          if (res?.biometryType === BiometryType.FACE_ID) {
+            setDetectedBiometry('face_id');
+          } else if (res?.biometryType === BiometryType.TOUCH_ID) {
+            setDetectedBiometry('touch_id');
+          } else if (res?.biometryType === BiometryType.FINGERPRINT || res?.biometryType === BiometryType.MULTIPLE) {
+            setDetectedBiometry('fingerprint');
+          } else if (res?.biometryType === BiometryType.FACE_AUTHENTICATION) {
+            setDetectedBiometry('face_android');
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
-  // Determine initial lock state when app opens (wait for auth hydration so user email is ready)
+  // Determine initial lock state when app opens (never re-locks once unlocked in memory)
   useEffect(() => {
     if (typeof window === 'undefined' || isUserLoading) return;
+
+    if (unlockedInMemoryRef.current) {
+      setIsLocked(false);
+      return;
+    }
 
     const biometricEnabled = localStorage.getItem('mol5saty_biometric_enabled') !== 'false';
     if (!biometricEnabled) {
@@ -202,11 +287,12 @@ export function BiometricAppLock() {
     try {
       const nativePlatform = typeof window !== 'undefined' && Capacitor.isNativePlatform();
 
-      // 1. NATIVE CAPACITOR APP (Android APK / iOS IPA) -> Use hardware BiometricPrompt / FaceID
+      // 1. NATIVE CAPACITOR APP (Android APK / iOS IPA) -> Use hardware BiometricPrompt / FaceID / TouchID
       if (nativePlatform) {
-        const availability = await NativeBiometric.isAvailable({ useFallback: false }).catch(async () => {
-          return await NativeBiometric.isAvailable({ useFallback: true });
-        });
+        let availability = await NativeBiometric.isAvailable({ useFallback: false }).catch(() => null);
+        if (!availability?.isAvailable) {
+          availability = await NativeBiometric.isAvailable({ useFallback: true }).catch(() => null);
+        }
 
         if (!availability?.isAvailable) {
           const code = availability?.errorCode;
@@ -228,9 +314,9 @@ export function BiometricAppLock() {
         }
 
         await NativeBiometric.verifyIdentity({
-          reason: isArabic ? 'يرجى تأكيد هويتك بالبصمة لفتح التطبيق' : 'Verify your fingerprint or Face ID to unlock',
-          title: isArabic ? 'التحقق بالبصمة' : 'Fingerprint Verification',
-          subtitle: isArabic ? 'حماية حسابك في ملخصاتي' : 'Mol5saty Security Lock',
+          reason: isArabic ? 'يرجى تأكيد هويتك بالبصمة لفتح التطبيق' : 'Verify your identity to unlock',
+          title: isArabic ? 'التحقق الأمني بالبصمة' : 'Biometric Verification',
+          subtitle: isArabic ? 'حماية حسابك في ملخصاتي' : 'Mol5saty Secure Access',
           description: isArabic ? 'المس مستشعر البصمة أو انظر للكاميرا للمتابعة' : 'Touch the fingerprint sensor or use Face ID to continue',
           negativeButtonText: isArabic ? 'إلغاء' : 'Cancel',
           useFallback: true,
@@ -251,17 +337,7 @@ export function BiometricAppLock() {
           return;
         }
 
-        const platformAvail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
-        if (!platformAvail) {
-          setErrorMessage(
-            isArabic
-              ? 'البصمة غير مفعلة على هذا الجهاز أو في وضع التصفح الحالي. استخدم كود الطالب أو كلمة المرور.'
-              : 'Device fingerprint / Face ID is unavailable in this browser context. Use your Student Code or Password.'
-          );
-          setShowPasscodeField(true);
-          return;
-        }
-
+        // Check if WebAuthn is supported; do not prematurely fail if platformAvail is false (older Android devices frequently under-report)
         const runCreateCredential = async (): Promise<boolean> => {
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
@@ -274,27 +350,51 @@ export function BiometricAppLock() {
           ).slice(0, 32);
           const userIdBytes = new TextEncoder().encode(seed.padEnd(16, '0')).slice(0, 32);
 
-          const credResult = (await navigator.credentials.create({
-            publicKey: {
-              challenge,
-              rp: { name: 'Mol5saty University' },
-              user: {
-                id: userIdBytes,
-                name: user?.email || 'student@mol5saty.edu',
-                displayName: user?.displayName || 'Authorized User',
+          const makeSelection = (uv: UserVerificationRequirement) => ({
+            authenticatorAttachment: 'platform' as const,
+            userVerification: uv,
+          });
+
+          let credResult: PublicKeyCredential | null = null;
+          try {
+            credResult = (await navigator.credentials.create({
+              publicKey: {
+                challenge,
+                rp: { name: 'Mol5saty University' },
+                user: {
+                  id: userIdBytes,
+                  name: user?.email || 'student@mol5saty.edu',
+                  displayName: user?.displayName || 'Authorized User',
+                },
+                pubKeyCredParams: [
+                  { alg: -7, type: 'public-key' },
+                  { alg: -257, type: 'public-key' },
+                ],
+                authenticatorSelection: makeSelection('preferred'),
+                attestation: 'none',
+                timeout: 60000,
               },
-              pubKeyCredParams: [
-                { alg: -7, type: 'public-key' },
-                { alg: -257, type: 'public-key' },
-              ],
-              authenticatorSelection: {
-                authenticatorAttachment: 'platform',
-                userVerification: 'required',
-                residentKey: 'preferred',
-              },
-              timeout: 60000,
-            },
-          })) as PublicKeyCredential | null;
+            })) as PublicKeyCredential | null;
+          } catch (uvErr: any) {
+            // Retry with minimal options for older Android devices
+            if (uvErr?.name === 'NotSupportedError' || uvErr?.name === 'ConstraintError') {
+              credResult = (await navigator.credentials.create({
+                publicKey: {
+                  challenge,
+                  rp: { name: 'Mol5saty University' },
+                  user: {
+                    id: userIdBytes,
+                    name: user?.email || 'student@mol5saty.edu',
+                    displayName: user?.displayName || 'Authorized User',
+                  },
+                  pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
+                  timeout: 60000,
+                },
+              })) as PublicKeyCredential | null;
+            } else {
+              throw uvErr;
+            }
+          }
 
           if (credResult && credResult.rawId) {
             const rawIdStr = btoa(String.fromCharCode(...new Uint8Array(credResult.rawId)));
@@ -314,7 +414,7 @@ export function BiometricAppLock() {
           let allowCredentialsList: PublicKeyCredentialDescriptor[] = [];
           try {
             const rawIdBytes = Uint8Array.from(atob(savedCredId), (c) => c.charCodeAt(0));
-            allowCredentialsList = [{ id: rawIdBytes, type: 'public-key' }];
+            allowCredentialsList = [{ id: rawIdBytes, type: 'public-key', transports: ['internal'] }];
           } catch {
             localStorage.removeItem('mol5saty_saved_biometric_cred_id');
             localStorage.removeItem('mol5saty_biometric_registered');
@@ -326,7 +426,7 @@ export function BiometricAppLock() {
                 publicKey: {
                   challenge,
                   allowCredentials: allowCredentialsList,
-                  userVerification: 'required',
+                  userVerification: 'preferred',
                   timeout: 60000,
                 },
               });
@@ -335,8 +435,7 @@ export function BiometricAppLock() {
                 verified = true;
               }
             } catch (getErr: any) {
-              // Stale credential (e.g. origin changed / key removed from phone) -> re-register once cleanly
-              if (getErr?.name === 'InvalidStateError' || getErr?.name === 'NotFoundError') {
+              if (getErr?.name === 'InvalidStateError' || getErr?.name === 'NotFoundError' || getErr?.name === 'NotSupportedError') {
                 localStorage.removeItem('mol5saty_saved_biometric_cred_id');
                 localStorage.removeItem('mol5saty_biometric_registered');
                 verified = await runCreateCredential();
@@ -423,7 +522,6 @@ export function BiometricAppLock() {
     // NOTE: We intentionally do NOT re-lock on tab switches (visibilitychange) or app resume (pageshow).
     // Biometric verification runs once at initial app startup per session.
     const handleManualTrigger = () => {
-      if (!hasActiveSession()) return;
       clearSessionUnlocked();
       setIsLocked(true);
       setScanSuccess(false);
@@ -566,21 +664,8 @@ export function BiometricAppLock() {
   // Safe escape hatch: sign out cleanly and redirect to /login so no user is ever trapped
   const handleSignOutEscape = async () => {
     try {
-      if (auth) {
-        await signOut(auth).catch(() => {});
-      }
+      await performFullLogout(auth);
     } catch {}
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('teacher_session');
-      localStorage.removeItem('teacherId');
-      localStorage.removeItem('viewingStudentId');
-      localStorage.removeItem('student_barcode');
-      localStorage.removeItem('studentBarcode');
-      localStorage.removeItem('app_student_auth_session');
-      localStorage.removeItem('parentForStudentBarcode');
-      localStorage.removeItem('assistantForTeacherId');
-      localStorage.removeItem('assistantTeacherName');
-    }
     markSessionUnlocked();
     setIsLocked(false);
     setPasscodeInput('');
@@ -593,8 +678,35 @@ export function BiometricAppLock() {
     return null;
   }
 
-  const isIOS = deviceType === 'ios';
-  const biometricName = isIOS ? 'Apple Face ID' : (deviceType === 'android' ? (isArabic ? 'بصمة الإصبع (Fingerprint)' : 'Fingerprint') : 'Face ID / Fingerprint');
+  const isFaceMode = detectedBiometry === 'face_id' || detectedBiometry === 'face_android';
+  const biometricName =
+    detectedBiometry === 'face_id'
+      ? (isArabic ? 'بصمة الوجه Face ID' : 'Apple Face ID')
+      : detectedBiometry === 'touch_id'
+      ? (isArabic ? 'بصمة الإصبع Touch ID' : 'Apple Touch ID')
+      : detectedBiometry === 'face_android'
+      ? (isArabic ? 'بصمة الوجه أو الإصبع' : 'Face / Fingerprint Unlock')
+      : detectedBiometry === 'fingerprint'
+      ? (isArabic ? 'بصمة الإصبع' : 'Fingerprint')
+      : (isArabic ? 'البصمة الحيوية' : 'Biometric Lock');
+
+  const scanTitle = isArabic
+    ? detectedBiometry === 'face_id'
+      ? 'التحقق عبر Face ID'
+      : detectedBiometry === 'touch_id'
+      ? 'التحقق عبر Touch ID'
+      : 'التحقق ببصمة الهاتف'
+    : detectedBiometry === 'face_id'
+    ? 'Face ID Security'
+    : detectedBiometry === 'touch_id'
+    ? 'Touch ID Security'
+    : 'Biometric Vault';
+
+  const accentGradient = scanSuccess
+    ? 'from-emerald-500 to-teal-500 shadow-emerald-500/25'
+    : isFaceMode
+    ? 'from-sky-500 via-blue-600 to-indigo-600 shadow-blue-500/25'
+    : 'from-emerald-500 via-emerald-600 to-teal-600 shadow-emerald-500/25';
 
   return (
     <AnimatePresence>
@@ -603,151 +715,200 @@ export function BiometricAppLock() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className={`fixed inset-0 z-[2147483646] flex flex-col items-center justify-center bg-[#09090b]/98 backdrop-blur-2xl text-foreground p-4 sm:p-6 select-none overflow-y-auto overflow-x-hidden ${
+        transition={{ duration: 0.22 }}
+        className={`fixed inset-0 z-[2147483646] flex flex-col items-center justify-center bg-[#05070d]/96 backdrop-blur-2xl text-foreground p-4 sm:p-6 select-none overflow-y-auto overflow-x-hidden ${
           scanSuccess ? 'pointer-events-none' : ''
         }`}
         style={{ direction: isArabic ? 'rtl' : 'ltr' }}
       >
-        {/* Ambient background glows */}
-        <div className="absolute top-1/4 -left-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-20 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+        {/* Subtle radial spotlight backdrop */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: isFaceMode
+              ? 'radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.14), transparent 55%), radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.1), transparent 50%)'
+              : 'radial-gradient(circle at 50% 25%, rgba(16, 185, 129, 0.14), transparent 55%), radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.08), transparent 50%)',
+          }}
+        />
 
-        <div className="relative w-full max-w-sm rounded-3xl bg-[#131316]/95 border border-zinc-800 p-5 sm:p-8 shadow-2xl backdrop-blur-xl flex flex-col items-center text-center space-y-5 my-auto">
-          
-          {/* Device Biometric Scanner Target */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: 'easeOut' }}
+          className="relative w-full max-w-[370px] rounded-[2rem] bg-[#0b101b]/90 border border-white/[0.09] p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-2xl flex flex-col items-center text-center space-y-6 my-auto overflow-hidden"
+        >
+          {/* Specular top hairline */}
+          <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
+          {/* Orbital Scanner Trigger */}
           <button
             type="button"
             onClick={() => handleAuthorizeAndUnlock(true)}
             disabled={isAuthenticating || scanSuccess}
-            className="relative cursor-pointer focus:outline-none"
+            className="relative group cursor-pointer focus:outline-none pt-1"
             aria-label={isArabic ? 'فحص البصمة' : 'Scan Biometrics'}
           >
-            <div className={`w-24 h-24 rounded-3xl flex items-center justify-center transition-all duration-300 relative ${
-              scanSuccess
-                ? 'bg-emerald-500/20 border-2 border-emerald-400 text-emerald-400 shadow-[0_0_40px_rgba(34,197,94,0.4)]'
-                : isAuthenticating
-                ? (isIOS
-                    ? 'bg-blue-500/15 border-2 border-blue-400 text-blue-400 shadow-[0_0_35px_rgba(59,130,246,0.35)]'
-                    : 'bg-emerald-500/15 border-2 border-emerald-400 text-emerald-400 shadow-[0_0_35px_rgba(34,197,94,0.35)]')
-                : 'bg-zinc-900 border border-zinc-700 text-zinc-300 hover:border-emerald-500/50 active:scale-95'
-            }`}>
-              
-              {/* iOS Viewfinder Framing Corners */}
-              {isIOS && (
-                <div className="absolute inset-1.5 pointer-events-none">
-                  <div className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-current rounded-tl-sm" />
-                  <div className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-current rounded-tr-sm" />
-                  <div className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-current rounded-bl-sm" />
-                  <div className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-current rounded-br-sm" />
+            {/* Outer ambient aura ring */}
+            <div
+              className={`absolute -inset-3 rounded-[2rem] blur-xl transition-opacity duration-500 pointer-events-none ${
+                scanSuccess
+                  ? 'bg-emerald-500/30 opacity-100'
+                  : isAuthenticating
+                  ? (isFaceMode ? 'bg-sky-500/25 opacity-100' : 'bg-emerald-500/25 opacity-100')
+                  : 'bg-white/5 opacity-0 group-hover:opacity-100'
+              }`}
+            />
+
+            {/* Main recessed glass pad */}
+            <div
+              className={`relative w-24 h-24 rounded-[1.75rem] flex items-center justify-center overflow-hidden transition-all duration-300 ${
+                scanSuccess
+                  ? 'bg-emerald-500/15 border border-emerald-400/70 text-emerald-400 shadow-[0_0_32px_rgba(16,185,129,0.28)]'
+                  : isAuthenticating
+                  ? isFaceMode
+                    ? 'bg-sky-500/12 border border-sky-400/70 text-sky-400 shadow-[0_0_28px_rgba(56,189,248,0.28)]'
+                    : 'bg-emerald-500/12 border border-emerald-400/70 text-emerald-400 shadow-[0_0_28px_rgba(16,185,129,0.28)]'
+                  : 'bg-white/[0.04] border border-white/[0.1] text-zinc-200 group-hover:border-white/25 group-active:scale-95'
+              }`}
+            >
+              {/* Animated laser scan sweep beam when active */}
+              {isAuthenticating && !scanSuccess && (
+                <motion.div
+                  initial={{ y: -38 }}
+                  animate={{ y: [-38, 38, -38] }}
+                  transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                  className={`absolute inset-x-2 h-0.5 rounded-full pointer-events-none ${
+                    isFaceMode
+                      ? 'bg-gradient-to-r from-transparent via-sky-400 to-transparent shadow-[0_0_12px_rgba(56,189,248,0.9)]'
+                      : 'bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_rgba(16,185,129,0.9)]'
+                  }`}
+                />
+              )}
+
+              {/* Subtle Face ID corner brackets */}
+              {isFaceMode && !scanSuccess && (
+                <div className="absolute inset-2.5 pointer-events-none opacity-60">
+                  <div className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-current rounded-tl-xs" />
+                  <div className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-current rounded-tr-xs" />
+                  <div className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-current rounded-bl-xs" />
+                  <div className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-current rounded-br-xs" />
                 </div>
               )}
 
-              {/* Android Radar Pulse Wave Ring */}
-              {!isIOS && isAuthenticating && !scanSuccess && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-3xl bg-emerald-400/20 opacity-75 pointer-events-none" />
+              {/* Pulse wave for Touch ID / Fingerprint */}
+              {!isFaceMode && isAuthenticating && !scanSuccess && (
+                <span className="animate-ping absolute inline-flex h-16 w-16 rounded-full bg-emerald-400/20 pointer-events-none" />
               )}
 
               {scanSuccess ? (
-                <CheckCircle className="w-12 h-12 text-emerald-400 animate-in zoom-in-75 duration-200" />
-              ) : isIOS ? (
-                <ScanFace className={`w-12 h-12 transition-transform ${isAuthenticating ? 'animate-pulse scale-105 text-blue-400' : 'text-zinc-300'}`} />
+                <CheckCircle className="w-11 h-11 text-emerald-400 animate-in zoom-in-75 duration-200" />
+              ) : isFaceMode ? (
+                <ScanFace className={`w-11 h-11 transition-transform duration-300 ${isAuthenticating ? 'scale-105 text-sky-400' : 'text-zinc-200'}`} />
               ) : (
-                <Fingerprint className={`w-12 h-12 transition-transform ${isAuthenticating ? 'animate-pulse scale-105 text-emerald-400' : 'text-zinc-300'}`} />
+                <Fingerprint className={`w-11 h-11 transition-transform duration-300 ${isAuthenticating ? 'scale-105 text-emerald-400' : 'text-zinc-200'}`} />
               )}
             </div>
 
-            {/* Lock Badge */}
-            <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#131316] border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-md">
+            {/* Minimal status pill dot */}
+            <div className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-xl bg-[#0b101b] border border-white/15 flex items-center justify-center shadow-lg">
               {scanSuccess ? (
-                <CheckCircle className="w-4 h-4 text-emerald-400" />
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
               ) : (
-                <Lock className="w-4 h-4 text-amber-400" />
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
               )}
             </div>
           </button>
 
-          {/* Title & Prompt */}
+          {/* Refined Header & Dynamic Copy */}
           <div className="space-y-1.5">
-            <h2 className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center justify-center gap-1.5">
-              <span>{isArabic ? (isIOS ? 'التحقق عبر Face ID' : 'التحقق عبر بصمة الهاتف') : (isIOS ? 'Apple Face ID Verification' : 'Fingerprint Verification')}</span>
+            <h2 className="text-xl font-black text-white tracking-tight">
+              {scanTitle}
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed max-w-[280px] mx-auto">
+            <p className="text-xs text-zinc-400 leading-relaxed max-w-[270px] mx-auto">
               {scanSuccess ? (
-                <span className="text-emerald-400 font-bold">{isArabic ? 'تم التحقق بنجاح! جاري فتح التطبيق...' : 'Verified! Opening session...'}</span>
+                <span className="text-emerald-400 font-bold">
+                  {isArabic ? 'تم تأكيد هويتك بنجاح، جاري الدخول...' : 'Identity verified. Opening session...'}
+                </span>
               ) : isAuthenticating ? (
-                <span className="text-blue-400 animate-pulse font-medium">
-                  {isArabic 
-                    ? (isIOS ? 'جاري قراءة بصمة الوجه...' : 'جاري التحقق من بصمة الإصبع...') 
-                    : (isIOS ? 'Scanning Face ID...' : 'Touch fingerprint sensor...')}
+                <span className={isFaceMode ? 'text-sky-400 font-medium' : 'text-emerald-400 font-medium'}>
+                  {isArabic
+                    ? isFaceMode
+                      ? 'انظر إلى الكاميرا لإتمام الفحص...'
+                      : 'ضع إصبعك على مستشعر البصمة...'
+                    : isFaceMode
+                    ? 'Waiting for Face ID...'
+                    : 'Touch the fingerprint sensor...'}
                 </span>
               ) : (
                 <span>
                   {isArabic
-                    ? `اضغط بالأسفل للتحقق عبر ${biometricName} لفتح حسابك أو استخدم كود الطالب.`
-                    : `Tap below to authenticate via ${biometricName} or enter student code.`}
+                    ? `استخدم ${biometricName} لفتح التطبيق أو أدخل كود الدخول.`
+                    : `Unlock securely with ${biometricName} or your passcode.`}
                 </span>
               )}
             </p>
           </div>
 
-          {/* Always-visible Biometric Error Banner */}
+          {/* Inline Error Feedback */}
           {errorMessage && (
-            <div className="w-full rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-300 font-semibold flex items-start gap-2 text-start animate-in fade-in duration-150">
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full rounded-2xl bg-rose-500/10 border border-rose-500/25 px-3.5 py-2.5 text-[11px] text-rose-300 font-medium flex items-start gap-2.5 text-start"
+            >
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <span className="leading-relaxed">{errorMessage}</span>
-            </div>
+            </motion.div>
           )}
 
-          {/* Action Trigger Buttons */}
-          <div className="w-full space-y-3 pt-1">
+          {/* Action Controls */}
+          <div className="w-full space-y-2.5">
             <button
               type="button"
               onClick={() => handleAuthorizeAndUnlock(true)}
               disabled={isAuthenticating || scanSuccess}
-              className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
-                scanSuccess
-                  ? 'bg-emerald-500 text-white'
-                  : isIOS
-                  ? 'bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white shadow-blue-500/20 active:scale-98'
-                  : 'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-emerald-500/20 active:scale-98'
-              }`}
+              className={`w-full h-12 px-4 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2.5 shadow-lg bg-gradient-to-r ${accentGradient} hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-80`}
             >
               {scanSuccess ? (
                 <>
-                  <CheckCircle className="w-5 h-5 text-white shrink-0" />
-                  <span>{isArabic ? 'تم تأكيد الهوية' : 'Identity Verified'}</span>
+                  <CheckCircle className="w-5 h-5 shrink-0" />
+                  <span>{isArabic ? 'تم فتح القفل' : 'Unlocked'}</span>
                 </>
               ) : isAuthenticating ? (
                 <>
-                  <RefreshCw className="w-5 h-5 animate-spin shrink-0" />
-                  <span>{isArabic ? 'جاري الفحص...' : 'Verifying...'}</span>
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  <span>{isArabic ? 'جاري التحقق...' : 'Verifying...'}</span>
                 </>
               ) : (
                 <>
-                  {isIOS ? <ScanFace className="w-5 h-5 shrink-0" /> : <Fingerprint className="w-5 h-5 shrink-0" />}
-                  <span>{isArabic ? `تشغيل ${biometricName}` : `Scan with ${biometricName}`}</span>
+                  {isFaceMode ? <ScanFace className="w-5 h-5 shrink-0" /> : <Fingerprint className="w-5 h-5 shrink-0" />}
+                  <span>{isArabic ? `فتح باستخدام ${biometricName}` : `Unlock with ${biometricName}`}</span>
                 </>
               )}
             </button>
 
-            {/* Quick Toggle Passcode Form */}
             {!showPasscodeField ? (
               <button
                 type="button"
                 onClick={() => setShowPasscodeField(true)}
-                className="w-full py-2.5 px-3 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="w-full h-10 px-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                <span>{isArabic ? 'استخدام كود الطالب أو كلمة المرور' : 'Use Student Code or Password'}</span>
+                <span>{isArabic ? 'الدخول بكود الطالب أو كلمة المرور' : 'Use Student Code or Password'}</span>
               </button>
             ) : (
-              <form onSubmit={handlePasscodeSubmit} className="pt-2 border-t border-zinc-800/80 space-y-2 text-start animate-in fade-in duration-200">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-zinc-400">
-                  <span>{isArabic ? 'أدخل كود الطالب أو كلمة المرور:' : 'Student Code or Password:'}</span>
+              <motion.form
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                onSubmit={handlePasscodeSubmit}
+                className="pt-2.5 border-t border-white/[0.08] space-y-2 text-start"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-zinc-400">
+                  <span>{isArabic ? 'كود الطالب أو كلمة المرور' : 'Student Code or Password'}</span>
                   <button
                     type="button"
                     onClick={() => setShowPasscodeField(false)}
-                    className="text-[10px] text-blue-400 hover:underline cursor-pointer"
+                    className="text-[11px] text-sky-400 hover:underline cursor-pointer"
                   >
                     {isArabic ? 'رجوع للبصمة' : 'Back'}
                   </button>
@@ -757,39 +918,38 @@ export function BiometricAppLock() {
                     type="password"
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
-                    placeholder={isArabic ? 'كود الطالب (مثال 91234)' : 'Student code or password'}
-                    className="flex-1 min-w-0 py-2 px-3 rounded-xl bg-zinc-900/90 border border-zinc-700 text-white text-xs placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
+                    placeholder={isArabic ? 'أدخل الكود أو كلمة المرور' : 'Code or password'}
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-white/[0.05] border border-white/[0.12] text-white text-xs placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400/70"
                     autoFocus
                   />
                   <button
                     type="submit"
                     disabled={isVerifyingPasscode}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shrink-0"
+                    className="px-4 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shrink-0"
                   >
-                    {isVerifyingPasscode ? '...' : (isArabic ? 'دخول' : 'Enter')}
+                    {isVerifyingPasscode ? '...' : (isArabic ? 'دخول' : 'Open')}
                   </button>
                 </div>
-              </form>
+              </motion.form>
             )}
 
-            {/* Safe Escape Hatch: Sign Out & Go to Login */}
             <button
               type="button"
               onClick={handleSignOutEscape}
               className="w-full py-2 px-3 rounded-xl text-[11px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>{isArabic ? 'تسجيل الخروج والعودة لصفحة الدخول' : 'Sign out & go to Login'}</span>
+              <span>{isArabic ? 'تسجيل الخروج والعودة لصفحة الدخول' : 'Sign out & switch account'}</span>
             </button>
           </div>
 
-          {/* Friendly Security Badge */}
-          <div className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500 font-mono pt-1 border-t border-zinc-800/60 w-full">
-            <Smartphone className="w-3 h-3 text-emerald-500/70" />
-            <span>MOL5SATY DEVICE SECURITY</span>
+          {/* Minimal footer */}
+          <div className="flex items-center justify-center gap-2 text-[10px] text-zinc-500 font-mono pt-2 border-t border-white/[0.06] w-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/80" />
+            <Smartphone className="w-3 h-3 text-zinc-500" />
+            <span>MOL5SATY SECURE VAULT</span>
           </div>
-
-        </div>
+        </motion.div>
       </motion.div>
     </AnimatePresence>
   );

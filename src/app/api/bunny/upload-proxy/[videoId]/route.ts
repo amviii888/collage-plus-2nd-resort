@@ -16,7 +16,8 @@ export async function PUT(
     if (!user) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
     }
-    const isTeacher = await isAuthorizedTeacherUser(user);
+    const teacherIdHint = req.headers.get('x-teacher-id') || undefined;
+    const isTeacher = await isAuthorizedTeacherUser(user, { teacherIdHint });
     if (!isTeacher) {
       return NextResponse.json({ error: 'Only teachers and admins can upload videos.' }, { status: 403 });
     }

@@ -4,7 +4,7 @@ import * as React from "react"
 import * as AvatarPrimitive from "@radix-ui/react-avatar"
 
 import { cn } from "@/lib/utils"
-import { normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from "@/lib/professors-registry"
+import { normalizeImagePath } from "@/lib/professors-registry"
 
 const Avatar = React.forwardRef<
   HTMLDivElement,
@@ -25,31 +25,24 @@ const AvatarImage = React.forwardRef<
   HTMLImageElement,
   React.ImgHTMLAttributes<HTMLImageElement>
 >(({ className, src, onError, alt = "Avatar", ...props }, ref) => {
-  const initial = typeof src === 'string' && src.trim() 
-    ? normalizeImagePath(src) 
-    : DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+  const initial = typeof src === 'string' && src.trim()
+    ? normalizeImagePath(src)
+    : '';
   const [imgSrc, setImgSrc] = React.useState<string>(initial);
-  const [hasFailed, setHasFailed] = React.useState(false);
+  const [hasFailed, setHasFailed] = React.useState(!initial);
 
   React.useEffect(() => {
-    setHasFailed(false);
-    if (typeof src === 'string' && src.trim()) {
-      setImgSrc(normalizeImagePath(src));
-    } else {
-      setImgSrc(DEFAULT_CUSTOM_PROFESSOR_IMAGE);
-    }
+    const next = typeof src === 'string' && src.trim() ? normalizeImagePath(src) : '';
+    setImgSrc(next);
+    setHasFailed(!next);
   }, [src]);
 
   const handleError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-    if (imgSrc !== DEFAULT_CUSTOM_PROFESSOR_IMAGE) {
-      setImgSrc(DEFAULT_CUSTOM_PROFESSOR_IMAGE);
-    } else {
-      setHasFailed(true);
-    }
+    setHasFailed(true);
     if (onError) onError(e);
   };
 
-  if (hasFailed) return null;
+  if (hasFailed || !imgSrc) return null;
 
   return (
     <img

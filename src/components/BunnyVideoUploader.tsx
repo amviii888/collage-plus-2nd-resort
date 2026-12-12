@@ -113,15 +113,32 @@ export function BunnyVideoUploader({
       const finalTitle = initialTitle?.trim() || cleanFileName;
 
       // 1. Create video object in Bunny Stream via authenticated server-side API
-      const idToken = await getFirebaseIdToken(auth);
-      const createHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (idToken) createHeaders['Authorization'] = `Bearer ${idToken}`;
+      const teacherIdHint = typeof window !== 'undefined' ? (localStorage.getItem('teacherId') || '') : '';
+      let idToken = await getFirebaseIdToken(auth);
+      const makeCreateHeaders = (tok: string | null) => {
+        const h: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (tok) h['Authorization'] = `Bearer ${tok}`;
+        if (teacherIdHint) h['X-Teacher-Id'] = teacherIdHint;
+        return h;
+      };
 
-      const createRes = await fetch('/api/bunny/create-upload', {
+      let createRes = await fetch('/api/bunny/create-upload', {
         method: 'POST',
-        headers: createHeaders,
+        headers: makeCreateHeaders(idToken),
         body: JSON.stringify({ title: finalTitle }),
       });
+
+      if (createRes.status === 401 || createRes.status === 403) {
+        const refreshedToken = await getFirebaseIdToken(auth, true);
+        if (refreshedToken) {
+          idToken = refreshedToken;
+          createRes = await fetch('/api/bunny/create-upload', {
+            method: 'POST',
+            headers: makeCreateHeaders(refreshedToken),
+            body: JSON.stringify({ title: finalTitle }),
+          });
+        }
+      }
 
       if (!createRes.ok) {
         const errorData = await createRes.json().catch(() => ({}));
@@ -203,12 +220,16 @@ export function BunnyVideoUploader({
     embedUrl: string,
     thumbnailUrl: string
   ) => {
-    const idToken = await getFirebaseIdToken(auth);
+    const idToken = await getFirebaseIdToken(auth, true);
+    const teacherIdHint = typeof window !== 'undefined' ? (localStorage.getItem('teacherId') || '') : '';
     return new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', `/api/bunny/upload-proxy/${videoId}`, true);
       if (idToken) {
         xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
+      }
+      if (teacherIdHint) {
+        xhr.setRequestHeader('X-Teacher-Id', teacherIdHint);
       }
 
       xhr.upload.onprogress = (event) => {

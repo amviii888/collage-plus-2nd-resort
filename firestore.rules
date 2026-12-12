@@ -43,7 +43,22 @@ service cloud.firestore {
     }
 
     function isTeacherUser() {
-      return isSignedIn() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher'
+        )
+      );
+    }
+
+    function isTeacherProfileOwner(teacherId) {
+      return isOwner(teacherId) || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/teachers/$(teacherId)) &&
+        request.auth.token.email != null &&
+        get(/databases/$(database)/documents/teachers/$(teacherId)).data.email == request.auth.token.email
+      );
     }
 
     function isLibrarian() {
@@ -161,17 +176,17 @@ service cloud.firestore {
       // Courses & Collections: readable by authenticated users, writable by owning teacher or admin
       match /courses/{courseId} {
         allow read: if isSignedIn();
-        allow write: if isOwner(teacherId) || isAdmin();
+        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
 
       match /collections/{collectionId} {
         allow read: if isSignedIn();
-        allow write: if isOwner(teacherId) || isAdmin();
+        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
 
       match /courseCollections/{collectionId} {
         allow read: if isSignedIn();
-        allow write: if isOwner(teacherId) || isAdmin();
+        allow write: if isTeacherProfileOwner(teacherId) || isAdmin();
       }
 
       // Student Access Requests to a teacher's gated courses

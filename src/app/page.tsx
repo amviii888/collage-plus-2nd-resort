@@ -81,7 +81,7 @@ export default function LandingPage() {
       return;
     }
 
-    if (!isUserLoading && user) {
+    if (!isUserLoading && user && !user.isAnonymous) {
       setIsRedirecting(true);
       window.location.replace('/profile');
     }
@@ -279,7 +279,12 @@ export default function LandingPage() {
     );
   }
 
-  const hasActiveSession = typeof window !== 'undefined' && !!(localStorage.getItem('viewingStudentId') || user);
+  const hasActiveSession = typeof window !== 'undefined' && !!(
+    localStorage.getItem('viewingStudentId') ||
+    localStorage.getItem('teacherId') ||
+    localStorage.getItem('teacher_session') === 'true' ||
+    (user && !user.isAnonymous)
+  );
   const portalHref = hasActiveSession ? '/profile' : '/signup-options';
   const portalLabel = hasActiveSession 
     ? (isArabic ? 'بوابتي الجامعية' : 'My Student Portal') 

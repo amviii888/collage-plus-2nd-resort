@@ -25,7 +25,7 @@ import { CldUploadButton } from 'next-cloudinary';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Logo } from '@/components/icons';
-import { saveTeacherCodeMappingToCloudAndLocal, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from '@/lib/professors-registry';
+import { saveTeacherCodeMappingToCloudAndLocal } from '@/lib/professors-registry';
 import { teacherPlans } from '@/lib/teacher-plans';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -36,6 +36,7 @@ const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  teacherCode: z.string().max(4, { message: 'Code max 4 characters.' }).optional().or(z.literal('')),
   bio: z.string().max(300, { message: 'Bio cannot be longer than 300 characters.' }).optional(),
   profilePictureUrl: z.string().url({ message: 'Please upload a profile picture.' }).optional().or(z.literal('')),
   heroImageUrl: z.string().url({ message: 'Please upload a hero banner.' }).optional().or(z.literal('')),
@@ -65,6 +66,7 @@ export function TeacherSignupForm() {
       name: '',
       email: '',
       password: '',
+      teacherCode: '',
       bio: '',
       profilePictureUrl: '',
       heroImageUrl: '',
@@ -95,23 +97,28 @@ export function TeacherSignupForm() {
       
       const assistantCode = 'ASST' + Math.random().toString(36).substring(2, 8).toUpperCase();
 
-      const defaultPfp = PlaceHolderImages.find(p => p.id === 'teacher-profile')?.imageUrl || '';
-      const defaultHero = PlaceHolderImages.find(p => p.id === 'teacher-hero')?.imageUrl || '';
+      const customInputCode = (data.teacherCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const cleanNameCode = data.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 3) || 'DOC';
+      const fallbackCode = (cleanNameCode.length >= 2 ? cleanNameCode : cleanNameCode + '1');
+      const cleanCode = /^[A-Z0-9]{2,4}$/.test(customInputCode) ? customInputCode : fallbackCode;
 
-      // 2. Create teacher document in Firestore
+      // 2. Create teacher document in Firestore (no forced default profile picture)
       const teacherRef = doc(firestore, 'teachers', teacherId);
       await setDoc(teacherRef, {
         id: teacherId,
         name: data.name,
         email: data.email,
-        bio: data.bio,
-        profilePictureUrl: data.profilePictureUrl || defaultPfp,
-        heroImageUrl: data.heroImageUrl || defaultHero,
+        bio: data.bio || '',
+        code: cleanCode,
+        teacherCode: cleanCode,
+        profilePictureUrl: data.profilePictureUrl || '',
+        avatarUrl: data.profilePictureUrl || '',
+        heroImageUrl: data.heroImageUrl || '',
         subjects: data.subjects,
         gradesTaught: data.gradesTaught,
         approved: true, // Auto-approved for immediate access
         assistantCode,
-        planId: basicPlan?.id || 'basic', // Default to basic plan
+        planId: basicPlan?.id || 'basic',
         planName: basicPlan?.title || 'Basic',
       });
 
@@ -125,12 +132,6 @@ export function TeacherSignupForm() {
         createdAt: new Date().toISOString()
       });
 
-      // Plaintext passwords are never stored in Firestore (Firebase Auth is the sole password store).
-
-      // 4. Generate doctor code and sync code mapping directly into Firestore database
-      const cleanNameCode = data.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 3) || 'DOC';
-      const cleanCode = (cleanNameCode.length >= 2 ? cleanNameCode : cleanNameCode + '1').replace(/[^A-Z0-9]/g, '');
-
       try {
         await saveTeacherCodeMappingToCloudAndLocal({
           id: teacherId,
@@ -142,15 +143,15 @@ export function TeacherSignupForm() {
           subjectEn: 'University Courses',
           facultyAr: 'الجامعة والكلية',
           facultyEn: 'Faculty & University',
-          avatarUrl: data.profilePictureUrl || defaultPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-          heroImageUrl: data.heroImageUrl || defaultHero,
-          appIconPath: '/icons/professors/vv.svg',
-          appIconEmoji: '⚡',
+          avatarUrl: data.profilePictureUrl || '',
+          heroImageUrl: data.heroImageUrl || '',
+          appIconPath: '',
+          appIconEmoji: '🎓',
           appNameAr: `منصة ${data.name} [${cleanCode}]`,
           appNameEn: `${data.name} Portal [${cleanCode}]`,
           themeColor: '#2563eb',
-          coursesCount: 4,
-          studentsCount: 150,
+          coursesCount: 0,
+          studentsCount: 0,
           descriptionAr: data.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${data.name}.`,
           descriptionEn: `Official academic portal for ${data.name}.`,
           assignedThemeId: 'default',
@@ -243,12 +244,25 @@ export function TeacherSignupForm() {
                             )}
                         </div>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="password">{t('teacher_login.password')}</Label>
-                        <Input id="password" type="password" {...form.register('password')} />
-                        {form.formState.errors.password && (
-                            <p className="text-sm font-medium text-destructive">{form.formState.errors.password.message}</p>
-                        )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="password">{t('teacher_login.password')}</Label>
+                            <Input id="password" type="password" {...form.register('password')} />
+                            {form.formState.errors.password && (
+                                <p className="text-sm font-medium text-destructive">{form.formState.errors.password.message}</p>
+                            )}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="teacherCode">كود انضمام الطلاب (اختياري 2-4 أحرف)</Label>
+                            <Input
+                                id="teacherCode"
+                                maxLength={4}
+                                placeholder="مثال: BIO أو DR1"
+                                className="font-mono uppercase"
+                                {...form.register('teacherCode')}
+                                onChange={(e) => form.setValue('teacherCode', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), { shouldValidate: true })}
+                            />
+                        </div>
                     </div>
 
                     <div className="space-y-2">

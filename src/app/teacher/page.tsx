@@ -418,23 +418,22 @@ export default function TeacherProfilePage() {
                                  (cloudTeacher as any).profilePictureUrl || 
                                  (cloudTeacher as any).avatarUrl || 
                                  matchedProf?.avatarUrl || 
-                                 DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+                                 '';
 
-            const rawPfp = customAvatar;
             const rawHero = (cloudTeacher as any).heroImageUrl || matchedProf?.heroImageUrl || '';
-            const normalizedPfp = normalizeImagePath(rawPfp);
+            const normalizedPfp = normalizeImagePath(customAvatar);
             const normalizedHero = normalizeImagePath(rawHero);
 
             return {
                 ...cloudTeacher,
                 assistantCode: cloudTeacher.assistantCode || '',
-                profilePictureUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-                avatarUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
+                profilePictureUrl: normalizedPfp,
+                avatarUrl: normalizedPfp,
                 heroImageUrl: normalizedHero || cloudTeacher.heroImageUrl || matchedProf?.heroImageUrl || '',
             } as Teacher;
         }
         if (matchedProf) {
-            const customAvatar = (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) || matchedProf.avatarUrl || matchedProf.appIconPath || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+            const customAvatar = (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) || matchedProf.avatarUrl || matchedProf.appIconPath || '';
             const normalizedPfp = normalizeImagePath(customAvatar);
             const normalizedHero = normalizeImagePath(matchedProf.heroImageUrl);
             return {
@@ -442,7 +441,7 @@ export default function TeacherProfilePage() {
                 name: matchedProf.name,
                 email: `${matchedProf.code.toLowerCase()}@faculty.mol5saty.com`,
                 bio: matchedProf.descriptionAr || matchedProf.descriptionEn || 'الأستاذ الجامعي المعتمد بالمنصة.',
-                profilePictureUrl: normalizedPfp || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
+                profilePictureUrl: normalizedPfp,
                 heroImageUrl: normalizedHero,
                 subjects: [matchedProf.subjectAr],
                 gradesTaught: ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
@@ -455,7 +454,7 @@ export default function TeacherProfilePage() {
             } as Teacher;
         }
         if (teacherId) {
-            const customAvatar = localStorage.getItem(`custom_teacher_avatar_${teacherId}`) || DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+            const customAvatar = localStorage.getItem(`custom_teacher_avatar_${teacherId}`) || '';
             const normalizedPfp = normalizeImagePath(customAvatar);
             return {
                 id: teacherId,
@@ -586,20 +585,12 @@ export default function TeacherProfilePage() {
                 <div className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-right">
                     <div className="flex flex-col md:flex-row items-center gap-4 sm:gap-5">
                         <div className="relative shrink-0">
-                            <img 
-                                src={normalizeImagePath(teacher.profilePictureUrl || DEFAULT_CUSTOM_PROFESSOR_IMAGE)} 
-                                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 object-cover shadow-sm" 
-                                alt={teacher.name}
-                                referrerPolicy="no-referrer"
-                                onError={(e) => {
-                                    const img = e.currentTarget as HTMLImageElement;
-                                    if (img.src !== window.location.origin + DEFAULT_CUSTOM_PROFESSOR_IMAGE) {
-                                        img.src = DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-                                    } else {
-                                        img.src = '/icons/professors/vv.svg';
-                                    }
-                                }}
-                            />
+                            <Avatar className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shadow-sm">
+                                <AvatarImage src={normalizeImagePath(teacher.profilePictureUrl)} alt={teacher.name} className="object-cover" />
+                                <AvatarFallback className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-2xl font-black">
+                                    {(teacher.name || 'أ').trim().charAt(0)}
+                                </AvatarFallback>
+                            </Avatar>
                             <div className="absolute -bottom-1 -left-1 px-1.5 py-0.5 rounded-md bg-blue-600 text-[10px] text-white font-bold shadow-xs">
                                 معتمد
                             </div>

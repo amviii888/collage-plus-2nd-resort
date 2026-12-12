@@ -209,17 +209,17 @@ function UserProfile() {
                     </div>
                 </Link>
             ) : (
-                <Link href="/login" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'تسجيل الدخول إلى حسابك' : 'Sign in to your account'}>
-                    <Avatar className="h-10 w-10 shadow-sm border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] flex items-center justify-center overflow-hidden rounded-xl group-hover:border-[#3B82F6] transition-colors">
-                        {pfpUrl ? (
-                            <AvatarImage src={pfpUrl} />
-                        ) : (
-                            <Logo width={24} height={24} showText={false} />
-                        )}
-                    </Avatar>
-                    <div className="hidden sm:block text-start">
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{name}</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[140px]">{detail}</p>
+                <Link
+                    href="/login"
+                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-blue-500/30 bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-all shadow-xs cursor-pointer group"
+                    title={isArabic ? 'تسجيل الدخول إلى حسابك' : 'Sign in to your account'}
+                >
+                    <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                        <LogIn className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="text-start pr-0.5">
+                        <p className="text-xs font-bold leading-none text-blue-900 dark:text-blue-100">{isArabic ? 'تسجيل الدخول' : 'Sign In'}</p>
+                        <p className="text-[9px] text-blue-600/80 dark:text-blue-400 font-medium mt-0.5">{isArabic ? 'حسابك الأكاديمي' : 'Your Account'}</p>
                     </div>
                 </Link>
             )}
@@ -285,10 +285,11 @@ export function Header() {
             const teacherSess = localStorage.getItem('teacher_session') === 'true' ||
                                 !!localStorage.getItem('teacherId');
             const admin = localStorage.getItem('admin-session');
+            const realUser = !!(user && !user.isAnonymous);
             setIsStudentSession(!!sid);
             setIsAssistantSession(!!asst);
             setHasLocalTeacherSession(teacherSess);
-            setHasSession(!!(user || sid || asst || teacherSess || admin));
+            setHasSession(!!(realUser || sid || asst || teacherSess || admin));
         };
         syncLocalSessions();
         window.addEventListener('storage', syncLocalSessions);
@@ -302,7 +303,17 @@ export function Header() {
     useEffect(() => {
         if (isTeacher && typeof window !== 'undefined') {
             try {
-                clearAllStudentAuthSessions();
+                const hasAnyStudentKey = !!(
+                    localStorage.getItem('viewingStudentId') ||
+                    localStorage.getItem('student_barcode') ||
+                    localStorage.getItem('studentBarcode') ||
+                    localStorage.getItem('student_logged_in') ||
+                    localStorage.getItem('app_student_auth_session') ||
+                    localStorage.getItem('offline_student_id')
+                );
+                if (hasAnyStudentKey) {
+                    clearAllStudentAuthSessions();
+                }
                 setActiveProfBranding(null);
             } catch (e) {}
         }

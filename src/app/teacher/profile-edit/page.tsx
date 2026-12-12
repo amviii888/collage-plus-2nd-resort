@@ -45,7 +45,7 @@ export default function TeacherProfileEditPage() {
         if (typeof window !== 'undefined') {
             try {
                 const accs = JSON.parse(localStorage.getItem('teacher_accounts') || '[]');
-                const found = accs.find((a: any) => a.id === currentId) || accs[0];
+                const found = accs.find((a: any) => a.id === currentId);
                 if (found) {
                     storedName = found.name;
                     storedEmail = found.email;

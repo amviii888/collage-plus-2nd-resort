@@ -846,7 +846,7 @@ export default function SettingsPage() {
         if (typeof window !== 'undefined') {
             try {
                 const accs = JSON.parse(localStorage.getItem('teacher_accounts') || '[]');
-                const found = accs.find((a: any) => a.id === effectiveTeacherId) || accs[0];
+                const found = accs.find((a: any) => a.id === effectiveTeacherId);
                 if (found) {
                     cachedTeacherName = found.name;
                     cachedTeacherEmail = found.email;
@@ -973,6 +973,32 @@ export default function SettingsPage() {
                     </CardContent>
                 </Card>
             </motion.div>
+
+            {/* Teacher Self-Control & Code Editor Card */}
+            {isTeacher && effectiveTeacherId && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.13 }}>
+                    <Card className="glass-card overflow-hidden border-blue-500/25 bg-blue-500/[0.04]">
+                        <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                            <div className="space-y-1">
+                                <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+                                    <UserIcon className="w-4 h-4 text-blue-500" />
+                                    <span>{isArabic ? 'بيانات حساب الأستاذ وكود الطلاب' : 'Teacher Profile & Student Join Code'}</span>
+                                </h3>
+                                <p className="text-xs text-muted-foreground">
+                                    {isArabic
+                                        ? 'عدّل اسمك، رقم هاتفك، الكلية، صورتك الشخصية، كلمة المرور، وكود انضمام الطلاب مباشرة من هاتفك.'
+                                        : 'Edit your name, phone, faculty, photo, password reset, and student join code from your phone.'}
+                                </p>
+                            </div>
+                            <Button asChild size="sm" className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">
+                                <Link href="/teacher/profile-edit">
+                                    {isArabic ? 'تعديل الحساب والكود' : 'Edit Profile & Code'}
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+            )}
 
             {/* Teacher Disaster Recovery Card */}
             {isTeacherPotential && effectiveTeacherId && (

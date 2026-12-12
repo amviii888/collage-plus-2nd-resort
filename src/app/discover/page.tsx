@@ -181,10 +181,10 @@ export default function MyDoctorsPage() {
       subjectEn: 'Subject',
       facultyAr: teacherDoc?.facultyAr || 'الجامعة والكلية',
       facultyEn: 'Faculty',
-      avatarUrl: teacherDoc?.profilePictureUrl || teacherDoc?.avatarUrl || getTeacherCustomAvatar(profId) || DEFAULT_CUSTOM_PROFESSOR_IMAGE,
-      heroImageUrl: teacherDoc?.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200',
-      appIconPath: teacherDoc?.appIconPath || '/icons/professors/vv.svg',
-      appIconEmoji: teacherDoc?.appIconEmoji || '⚡',
+      avatarUrl: teacherDoc?.profilePictureUrl || teacherDoc?.avatarUrl || getTeacherCustomAvatar(profId) || '',
+      heroImageUrl: teacherDoc?.heroImageUrl || '',
+      appIconPath: teacherDoc?.appIconPath || '',
+      appIconEmoji: teacherDoc?.appIconEmoji || '🎓',
       appNameAr: teacherDoc?.appNameAr || `منصة ${teacherDoc?.name || 'الأستاذ'}`,
       appNameEn: `Professor Portal`,
       themeColor: teacherDoc?.themeColor || '#2563eb',
@@ -366,13 +366,15 @@ export default function MyDoctorsPage() {
                   className="rounded-3xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] hover:border-blue-400 dark:hover:border-[#3B82F6]/60 hover:shadow-lg transition-all duration-300 shadow-xs overflow-hidden group cursor-pointer flex flex-col justify-between"
                 >
                   {/* Card Top: Hero Banner with Overlay */}
-                  <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-slate-100 dark:bg-[#090D16]">
-                    <img 
-                      src={professor?.heroImageUrl || 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200'} 
-                      alt={professor?.name || 'Professor'}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
+                  <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-gradient-to-br from-slate-800 via-blue-950 to-slate-900">
+                    {normalizeImagePath(professor?.heroImageUrl) ? (
+                      <img 
+                        src={normalizeImagePath(professor?.heroImageUrl)} 
+                        alt={professor?.name || 'Professor'}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    ) : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/10" />
 
                     {/* Top Badges */}
@@ -390,39 +392,38 @@ export default function MyDoctorsPage() {
 
                     {/* Professor Avatar overlapping bottom edge */}
                     <div className="absolute -bottom-6 right-5 flex items-end gap-3.5">
-                      <div className="w-20 h-20 rounded-2xl border-4 border-white dark:border-[#0F172A] overflow-hidden shadow-xl bg-white dark:bg-[#131C2E] shrink-0">
-                        <img 
-                          src={professor?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400'} 
-                          alt={professor?.name || 'Avatar'}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="w-20 h-20 rounded-2xl border-4 border-white dark:border-[#0F172A] overflow-hidden shadow-xl bg-gradient-to-br from-blue-600 to-indigo-700 shrink-0 flex items-center justify-center">
+                        {normalizeImagePath(professor?.avatarUrl) ? (
+                          <img 
+                            src={normalizeImagePath(professor?.avatarUrl)} 
+                            alt={professor?.name || 'Avatar'}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <span className="text-2xl font-black text-white">
+                            {(professor?.name || 'أ').trim().charAt(0)}
+                          </span>
+                        )}
                       </div>
-                      <div className="mb-7">
-                        <div className="w-8 h-8 rounded-xl bg-white dark:bg-[#131C2E] p-1 shadow-md border border-slate-200 dark:border-[#1E293B] flex items-center justify-center">
-                          {professor?.appIconPath ? (
+                      {normalizeImagePath(professor?.appIconPath || professor?.avatarUrl) && (
+                        <div className="mb-7">
+                          <div className="w-8 h-8 rounded-xl bg-white dark:bg-[#131C2E] p-1 shadow-md border border-slate-200 dark:border-[#1E293B] flex items-center justify-center overflow-hidden">
                             <img 
-                              src={normalizeImagePath(professor.appIconPath)} 
-                              alt={professor.name} 
-                              className="w-full h-full object-contain rounded-lg"
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).src = DEFAULT_CUSTOM_PROFESSOR_IMAGE;
-                              }}
-                            />
-                          ) : (
-                            <img 
-                              src={normalizeImagePath(professor?.avatarUrl || DEFAULT_CUSTOM_PROFESSOR_IMAGE)} 
+                              src={normalizeImagePath(professor?.appIconPath || professor?.avatarUrl)} 
                               alt={professor?.name || 'Icon'} 
                               className="w-full h-full object-cover rounded-lg"
                               referrerPolicy="no-referrer"
                               onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).src = DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
                               }}
                             />
-                          )}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
 

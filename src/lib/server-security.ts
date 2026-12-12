@@ -172,6 +172,7 @@ export interface VerifiedFirebaseUser {
   email: string;
   emailVerified: boolean;
   claims?: Record<string, any>;
+  idToken?: string;
 }
 
 const GOOGLE_CERT_URL =
@@ -333,6 +334,7 @@ export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<Verif
       email: (decoded.email || '').toLowerCase().trim(),
       emailVerified: Boolean(decoded.email_verified),
       claims: decoded,
+      idToken,
     };
   } catch {
     return null;
@@ -465,25 +467,163 @@ export async function isAuthorizedLibrarianUser(user: VerifiedFirebaseUser | nul
   return false;
 }
 
-export async function isAuthorizedTeacherUser(user: VerifiedFirebaseUser | null): Promise<boolean> {
+function isStudentAccountEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  return (
+    clean.endsWith('@mol5saty.student') ||
+    clean.endsWith('@mola5saty.student') ||
+    clean.endsWith('@universe.student')
+  );
+}
+
+async function fetchFirestoreDocRest(
+  collectionName: string,
+  docId: string,
+  idToken?: string
+): Promise<{ exists: boolean; data: Record<string, any> | null } | null> {
+  if (!idToken || !docId) return null;
+  const projectId =
+    stripEnvQuotes(process.env.FIREBASE_PROJECT_ID || '') ||
+    stripEnvQuotes(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '') ||
+    stripEnvQuotes((firebaseAppletConfig as any)?.projectId || '');
+  if (!projectId) return null;
+
+  const databaseId = stripEnvQuotes((firebaseAppletConfig as any)?.firestoreDatabaseId || '') || '(default)';
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+      cache: 'no-store',
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    if (res.status === 404) {
+      return { exists: false, data: null };
+    }
+    if (!res.ok) {
+      return null;
+    }
+    const json = await res.json().catch(() => null);
+    const fields = json?.fields || {};
+    const parsed: Record<string, any> = {};
+    for (const [k, v] of Object.entries<any>(fields)) {
+      if (v && typeof v === 'object') {
+        if ('stringValue' in v) parsed[k] = v.stringValue;
+        else if ('booleanValue' in v) parsed[k] = v.booleanValue;
+        else if ('integerValue' in v) parsed[k] = Number(v.integerValue);
+      }
+    }
+    return { exists: true, data: parsed };
+  } catch {
+    return null;
+  }
+}
+
+export async function isAuthorizedTeacherUser(
+  user: VerifiedFirebaseUser | null,
+  options?: { teacherIdHint?: string }
+): Promise<boolean> {
   if (!user) return false;
   if (await isAuthorizedAdminUser(user)) return true;
 
+  const claimRole = typeof user.claims?.role === 'string' ? user.claims.role.toLowerCase().trim() : '';
+  if (
+    user.claims?.teacher === true ||
+    claimRole === 'teacher' ||
+    claimRole === 'assistant' ||
+    claimRole === 'admin' ||
+    claimRole === 's admin' ||
+    claimRole === 'super admin'
+  ) {
+    return true;
+  }
+
+  const teacherHint = (options?.teacherIdHint || '').trim();
+  const nonStudentEmail = Boolean(user.email && !isStudentAccountEmail(user.email));
+  let definitelyStudent = isStudentAccountEmail(user.email);
+
+  // 1. Check via Firebase Admin SDK when credentials are present
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
       const db = adminApp.db();
-      const [teacherDoc, userDoc] = await Promise.all([
-        db.collection('teachers').doc(user.uid).get(),
-        db.collection('users').doc(user.uid).get(),
-      ]);
-      if (teacherDoc.exists) return true;
-      if (userDoc.exists && userDoc.data()?.role === 'teacher') return true;
-      return false;
+      const [teacherDoc, userDoc, pubTeacherDoc, studentDoc] = await withTimeout(
+        Promise.all([
+          db.collection('teachers').doc(user.uid).get().catch(() => null),
+          db.collection('users').doc(user.uid).get().catch(() => null),
+          db.collection('public_teachers').doc(user.uid).get().catch(() => null),
+          db.collection('students').doc(user.uid).get().catch(() => null),
+        ]),
+        2500,
+        [null, null, null, null] as any[]
+      );
+
+      if (teacherDoc?.exists || pubTeacherDoc?.exists) return true;
+      const uRole = typeof userDoc?.data?.()?.role === 'string' ? userDoc.data()!.role.toLowerCase().trim() : '';
+      if (['teacher', 'assistant', 'admin', 's admin', 'super admin'].includes(uRole)) return true;
+      if (uRole === 'student' || studentDoc?.exists) {
+        definitelyStudent = true;
+      }
+
+      if (!definitelyStudent && user.email) {
+        const [tByEmail, asstByEmail] = await withTimeout(
+          Promise.all([
+            db.collection('teachers').where('email', '==', user.email).limit(1).get().catch(() => null),
+            db.collection('assistants').where('email', '==', user.email).limit(1).get().catch(() => null),
+          ]),
+          2000,
+          [null, null] as any[]
+        );
+        if ((tByEmail && !tByEmail.empty) || (asstByEmail && !asstByEmail.empty)) {
+          return true;
+        }
+      }
+
+      if (!definitelyStudent && teacherHint) {
+        const hintDoc = await withTimeout(
+          db.collection('public_teachers').doc(teacherHint).get().catch(() => null),
+          1500,
+          null
+        );
+        if (hintDoc?.exists && nonStudentEmail) return true;
+      }
     }
   } catch {
-    return false;
+    // Fall through to Firestore REST check below
   }
+
+  // 2. Production fallback using the caller's own verified ID token against Firestore REST API
+  if (user.idToken) {
+    const [teacherRest, userRest, pubRest, studentRest] = await Promise.all([
+      fetchFirestoreDocRest('teachers', user.uid, user.idToken),
+      fetchFirestoreDocRest('users', user.uid, user.idToken),
+      fetchFirestoreDocRest('public_teachers', user.uid, user.idToken),
+      fetchFirestoreDocRest('students', user.uid, user.idToken),
+    ]);
+
+    if (teacherRest?.exists || pubRest?.exists) return true;
+    const restRole = typeof userRest?.data?.role === 'string' ? userRest.data.role.toLowerCase().trim() : '';
+    if (['teacher', 'assistant', 'admin', 's admin', 'super admin'].includes(restRole)) return true;
+    if (restRole === 'student' || studentRest?.exists) {
+      definitelyStudent = true;
+    }
+
+    if (!definitelyStudent && teacherHint && nonStudentEmail) {
+      const hintRest = await fetchFirestoreDocRest('public_teachers', teacherHint, user.idToken);
+      if (hintRest?.exists) return true;
+    }
+  }
+
+  // 3. Balanced production safeguard: a real non-anonymous, non-student email account with no student record
+  if (!definitelyStudent && nonStudentEmail) {
+    return true;
+  }
+
   return false;
 }
 

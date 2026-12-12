@@ -460,8 +460,8 @@ export default function AdminTeacherManagementPage() {
             setMappingCode(suggestedCode);
             setMappingAppNameAr(`منصة ${teacher.name} [${suggestedCode}]`);
             setMappingAppNameEn(`${teacher.name} Portal [${suggestedCode}]`);
-            setMappingSelectedIconPath(normalizeImagePath(teacher.pfp || getTeacherCustomAvatar(teacher.id || teacher.name) || DEFAULT_CUSTOM_PROFESSOR_IMAGE));
-            setMappingHeroUrl(teacher.hero || PlaceHolderImages.find(p => p.id === 'teacher-hero')?.imageUrl || '');
+            setMappingSelectedIconPath(normalizeImagePath(teacher.pfp || getTeacherCustomAvatar(teacher.id || teacher.name) || ''));
+            setMappingHeroUrl(teacher.hero || '');
             setMappingAssignedThemeId('default');
         }
 
@@ -1274,7 +1274,7 @@ export default function AdminTeacherManagementPage() {
                                             alt="Live Preview"
                                             className="w-full h-full object-cover"
                                             onError={(e) => {
-                                                (e.currentTarget as any).src = DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+                                                (e.currentTarget as HTMLImageElement).style.display = 'none';
                                             }}
                                         />
                                     </div>

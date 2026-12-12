@@ -109,7 +109,11 @@ export const clearAllStudentAuthSessions = (studentCodeForLockout?: string, mark
     });
 
     try {
+      const bioUnlocked = sessionStorage.getItem('mol5saty_app_unlocked');
       sessionStorage.clear();
+      if (bioUnlocked === 'true') {
+        sessionStorage.setItem('mol5saty_app_unlocked', 'true');
+      }
     } catch (e) {}
 
     // Dispatch system events to immediately re-render branding and auth state
@@ -334,10 +338,23 @@ export async function performFullLogout(authInstance?: any, studentCodeForLockou
   }
 
   if (typeof window !== 'undefined') {
-    ['teacher_session', 'teacherId', 'current_teacher_id', 'admin-session', 'admin_session', 'is_librarian'].forEach((k) => {
+    [
+      'teacher_session',
+      'teacherId',
+      'current_teacher_id',
+      'admin-session',
+      'admin_session',
+      'is_librarian',
+      'mol5saty_biometric_unlocked_at',
+      'mol5saty_biometric_unlocked_uid',
+    ].forEach((k) => {
       try { localStorage.removeItem(k); } catch {}
     });
   }
 
   clearAllStudentAuthSessions(studentCodeForLockout);
+
+  if (typeof window !== 'undefined') {
+    try { sessionStorage.removeItem('mol5saty_app_unlocked'); } catch {}
+  }
 }

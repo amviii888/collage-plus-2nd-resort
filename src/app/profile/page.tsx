@@ -487,7 +487,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
       (teacher?.id && p.id === teacher.id) ||
       (p.code && (p.code.toUpperCase() === teacherId.toUpperCase() || p.code.toUpperCase() === tCode)) ||
       (tName && (p.name === tName || p.name.includes(tName) || tName.includes(p.name)))
-    ) || findProfessorByCode(teacherId) || list[0] || null;
+    ) || findProfessorByCode(teacherId) || null;
   }, [teacherId, teacher, customCodes]);
 
   const effectivePfp = useMemo(() => {
@@ -498,7 +498,7 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
                 (teacher as any)?.profilePictureUrl || 
                 (teacher as any)?.avatarUrl || 
                 (teacher as any)?.appIconPath || 
-                DEFAULT_CUSTOM_PROFESSOR_IMAGE;
+                '';
     return normalizeImagePath(raw);
   }, [teacher, matchedProf, teacherId, customCodesUpdateKey]);
   
@@ -831,6 +831,15 @@ function TeacherDashboard({ teacherId }: { teacherId: string }) {
 
           {/* Quick Header Actions */}
           <div className="flex items-center gap-2.5 flex-wrap justify-center shrink-0">
+            <Button
+              asChild
+              className="rounded-2xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold gap-2 px-4 shadow-sm"
+            >
+              <Link href="/teacher/profile-edit">
+                <Edit className="w-3.5 h-3.5" />
+                <span>تعديل بياناتي وكود الطلاب</span>
+              </Link>
+            </Button>
             <Button
               asChild
               variant="outline"

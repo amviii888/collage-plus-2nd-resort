@@ -15,11 +15,18 @@ export function clearInMemoryAdminToken() {
   inMemoryAdminToken = null;
 }
 
-export async function getFirebaseIdToken(auth?: Auth | null): Promise<string | null> {
+export async function getFirebaseIdToken(auth?: Auth | null, forceRefresh = false): Promise<string | null> {
   try {
-    const user = auth?.currentUser;
+    let user = auth?.currentUser;
+    if (!user && typeof window !== 'undefined') {
+      const { getApps, getApp } = await import('firebase/app');
+      if (getApps().length > 0) {
+        const { getAuth } = await import('firebase/auth');
+        user = getAuth(getApp()).currentUser;
+      }
+    }
     if (!user) return null;
-    return await user.getIdToken();
+    return await user.getIdToken(forceRefresh);
   } catch {
     return null;
   }

@@ -29,15 +29,15 @@ function buildSanitizedProfessor(
       codeData?.profilePictureUrl ||
       teacherData?.profilePictureUrl ||
       teacherData?.avatarUrl ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400'
+      ''
   ).trim();
   const heroImageUrl = String(
     codeData?.heroImageUrl ||
       teacherData?.heroImageUrl ||
-      'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200'
+      ''
   ).trim();
   const appIconPath = String(
-    codeData?.appIconPath || teacherData?.appIconPath || '/icons/professors/vv.svg'
+    codeData?.appIconPath || teacherData?.appIconPath || ''
   ).trim();
 
   return {
