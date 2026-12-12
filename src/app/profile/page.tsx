@@ -352,6 +352,9 @@ function SAdminProfile({ userId, needsSetupInitial = false }: { userId: string; 
 
             const data = await res.json().catch(() => null);
             if (!res.ok || !(data?.success || data?.authorized)) {
+                if (data?.needsFirstRunSetup === true) {
+                    setNeedsFirstRunSetup(true);
+                }
                 setError(
                     data?.error ||
                     `Verification failed (HTTP ${res.status}). Please refresh the page and try again.`

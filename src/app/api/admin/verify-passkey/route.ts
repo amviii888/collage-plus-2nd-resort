@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { headers } from 'next/headers';
 import {
   ADMIN_COOKIE_NAME,
   verifyFirebaseRequestAuth,
@@ -13,6 +12,9 @@ import {
   verifyAdminSessionRequest,
   verifyMutationOrigin,
 } from '@/lib/server-security';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const rateLimitMap = new Map<string, { count: number; lastRequest: number }>();
 
@@ -30,7 +32,21 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-function setAdminSessionCookie(response: NextResponse, value: string, maxAge: number) {
+function setAdminSessionCookie(req: NextRequest, response: NextResponse, value: string, maxAge: number) {
+  const forwardedProto = req.headers.get('x-forwarded-proto') || '';
+  const isHttps = forwardedProto.includes('https') || req.nextUrl.protocol === 'https:';
+
+  if (!isHttps) {
+    response.cookies.set(ADMIN_COOKIE_NAME, value, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      maxAge,
+    });
+    return;
+  }
+
   try {
     response.cookies.set(ADMIN_COOKIE_NAME, value, {
       httpOnly: true,
@@ -54,7 +70,11 @@ function setAdminSessionCookie(response: NextResponse, value: string, maxAge: nu
 export async function GET(req: NextRequest) {
   try {
     const session = verifyAdminSessionRequest(req);
-    const status = await getSAdminPasskeyStatus();
+    const status = await getSAdminPasskeyStatus().catch(() => ({
+      envConfigured: false,
+      claimedFallbackExists: false,
+      needsFirstRunSetup: false,
+    }));
     if (!session) {
       return NextResponse.json({
         authorized: false,
@@ -62,7 +82,7 @@ export async function GET(req: NextRequest) {
         needsFirstRunSetup: status.needsFirstRunSetup,
       });
     }
-    const hiddenStaff = await getHiddenStaffIdentifiers();
+    const hiddenStaff = await getHiddenStaffIdentifiers().catch(() => ({ emails: [], uids: [] }));
     return NextResponse.json({
       authorized: true,
       authenticated: true,
@@ -87,8 +107,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const reqHeaders = await headers();
-    const ip = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() || reqHeaders.get('x-real-ip') || '127.0.0.1';
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip') ||
+      '127.0.0.1';
     if (!checkRateLimit(ip)) {
       return NextResponse.json(
         { error: 'Too many verification attempts. Please wait 15 minutes.' },
@@ -121,13 +143,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Verification key is required.' }, { status: 400 });
     }
 
-    const status = await getSAdminPasskeyStatus();
+    const status = await getSAdminPasskeyStatus().catch(() => ({
+      envConfigured: false,
+      claimedFallbackExists: false,
+      needsFirstRunSetup: false,
+    }));
 
     if (isSetupRequest && status.needsFirstRunSetup) {
       const claimRes = await claimFirstRunSAdminPasskey(passkey, fbUser.uid);
       if (!claimRes.ok) {
         return NextResponse.json({ error: claimRes.error || 'Setup failed.' }, { status: 400 });
       }
+    } else if (!isSetupRequest && status.needsFirstRunSetup) {
+      return NextResponse.json(
+        {
+          error: 'No S-Admin passkey is configured on this server yet. Submit again to save this key as your S-Admin passkey.',
+          needsFirstRunSetup: true,
+        },
+        { status: 409 }
+      );
     } else {
       const valid = await verifySAdminPasskey(passkey);
       if (!valid) {
@@ -135,7 +169,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await ensureFirestoreAdminRole(fbUser);
+    await ensureFirestoreAdminRole(fbUser).catch(() => {});
 
     const token = createAdminSessionToken({
       uid: fbUser.uid,
@@ -143,7 +177,7 @@ export async function POST(req: NextRequest) {
       role: 'S Admin',
     });
 
-    const hiddenStaff = await getHiddenStaffIdentifiers();
+    const hiddenStaff = await getHiddenStaffIdentifiers().catch(() => ({ emails: [], uids: [] }));
 
     const response = NextResponse.json({
       success: true,
@@ -159,7 +193,7 @@ export async function POST(req: NextRequest) {
       hiddenStaff,
     });
 
-    setAdminSessionCookie(response, token, 8 * 60 * 60);
+    setAdminSessionCookie(req, response, token, 8 * 60 * 60);
 
     return response;
   } catch (error) {
@@ -173,6 +207,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   }
   const response = NextResponse.json({ success: true });
-  setAdminSessionCookie(response, '', 0);
+  setAdminSessionCookie(req, response, '', 0);
   return response;
 }

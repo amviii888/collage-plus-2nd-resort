@@ -13,9 +13,37 @@ let memoryClaimedPasskeyHash: string | null = null;
 
 export const ADMIN_COOKIE_NAME = 'mol5saty_admin_token';
 
+function stripEnvQuotes(val: string): string {
+  const trimmed = val.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function getSigningSecret(): string {
-  const configured = process.env.SESSION_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_SIGNING_SECRET;
+  const configured = stripEnvQuotes(process.env.SESSION_SIGNING_SECRET || '');
+  if (configured.length >= 16) {
+    return configured;
+  }
+  // Derive a consistent server-only HMAC key across serverless instances from existing server secrets
+  const serverSeed = [
+    process.env.FIREBASE_PRIVATE_KEY,
+    process.env.FIREBASE_SERVICE_ACCOUNT_KEY,
+    process.env.S_ADMIN_PASSKEYS,
+    process.env.S_ADMIN_PASSKEY,
+    process.env.BUNNY_STREAM_API_KEY,
+    process.env.BUNNY_STREAM_TOKEN_KEY,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .join('|');
+  if (serverSeed) {
+    return crypto.createHash('sha256').update(`mol5saty-session-hmac-v1:${serverSeed}`).digest('hex');
+  }
+  return EPHEMERAL_SIGNING_SECRET;
 }
 
 export function timingSafeStringEqual(a: string, b: string): boolean {
@@ -112,26 +140,32 @@ export function maskPhoneNumber(raw?: string | null): string {
 }
 
 export function getConfiguredAdminEmails(): string[] {
-  const raw = process.env.ADMIN_EMAILS || '';
+  const raw = stripEnvQuotes(process.env.ADMIN_EMAILS || '');
   return raw
     .split(',')
-    .map((e) => e.trim().toLowerCase())
+    .map((e) => stripEnvQuotes(e).toLowerCase())
     .filter(Boolean);
 }
 
 export function getConfiguredLibrarianEmails(): string[] {
-  const raw = process.env.LIBRARIAN_EMAILS || '';
+  const raw = stripEnvQuotes(process.env.LIBRARIAN_EMAILS || '');
   return raw
     .split(',')
-    .map((e) => e.trim().toLowerCase())
+    .map((e) => stripEnvQuotes(e).toLowerCase())
     .filter(Boolean);
 }
 
 export function getConfiguredSAdminPasskeys(): string[] {
-  const raw = process.env.S_ADMIN_PASSKEYS || '';
-  return raw
+  const raw =
+    process.env.S_ADMIN_PASSKEYS ||
+    process.env.S_ADMIN_PASSKEY ||
+    process.env.ADMIN_PASSKEYS ||
+    process.env.ADMIN_PASSKEY ||
+    '';
+  const cleanedRaw = stripEnvQuotes(raw);
+  return cleanedRaw
     .split(',')
-    .map((k) => k.trim())
+    .map((k) => stripEnvQuotes(k))
     .filter(Boolean);
 }
 
@@ -144,13 +178,23 @@ export interface VerifiedFirebaseUser {
 
 function getTokenVerifierAuth() {
   const projectId =
-    process.env.FIREBASE_PROJECT_ID ||
-    (firebaseAppletConfig as any)?.projectId ||
-    'collageplus-87d4b';
+    stripEnvQuotes(
+      process.env.FIREBASE_PROJECT_ID ||
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+        (firebaseAppletConfig as any)?.projectId ||
+        'collageplus-87d4b'
+    ) || 'collageplus-87d4b';
   const tokenAppName = 'token-verifier';
   const existing = getApps().find((a) => a.name === tokenAppName);
   const app = existing || initializeApp({ projectId }, tokenAppName);
   return getAuth(app);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
 }
 
 /**
@@ -165,16 +209,18 @@ export async function verifyFirebaseRequestAuth(req: NextRequest): Promise<Verif
 
   try {
     const adminInstance = getFirebaseAdmin();
-    let decoded: any;
+    let decoded: any = null;
     if (adminInstance) {
       try {
-        decoded = await adminInstance.auth().verifyIdToken(idToken);
+        decoded = await withTimeout(adminInstance.auth().verifyIdToken(idToken), 4500, null);
       } catch {
-        decoded = await getTokenVerifierAuth().verifyIdToken(idToken);
+        decoded = null;
       }
-    } else {
-      decoded = await getTokenVerifierAuth().verifyIdToken(idToken);
     }
+    if (!decoded) {
+      decoded = await withTimeout(getTokenVerifierAuth().verifyIdToken(idToken), 4500, null);
+    }
+    if (!decoded || !decoded.uid) return null;
 
     // Reject anonymous Firebase tokens across all protected server endpoints
     if (decoded.firebase?.sign_in_provider === 'anonymous') {
@@ -355,10 +401,14 @@ export async function getHiddenStaffIdentifiers(): Promise<{ emails: string[]; u
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
       const db = adminApp.db();
-      const [adminsSnap, librariansSnap] = await Promise.all([
-        db.collection('admins').get().catch(() => null),
-        db.collection('users').where('role', 'in', ['librarian', 'admin', 'S Admin']).get().catch(() => null),
-      ]);
+      const [adminsSnap, librariansSnap] = await withTimeout(
+        Promise.all([
+          db.collection('admins').get().catch(() => null),
+          db.collection('users').where('role', 'in', ['librarian', 'admin', 'S Admin']).get().catch(() => null),
+        ]),
+        2000,
+        [null, null] as [any, any]
+      );
 
       if (adminsSnap) {
         for (const docSnap of adminsSnap.docs) {
@@ -439,8 +489,12 @@ export async function verifySAdminPasskey(candidate: string): Promise<boolean> {
   try {
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
-      const docSnap = await adminApp.db().collection('system_security').doc('sadmin_config').get();
-      const storedHash = docSnap.exists ? docSnap.data()?.passkeyHash : null;
+      const docSnap: any = await withTimeout(
+        adminApp.db().collection('system_security').doc('sadmin_config').get(),
+        2000,
+        null
+      );
+      const storedHash = docSnap && docSnap.exists ? docSnap.data()?.passkeyHash : null;
       if (typeof storedHash === 'string' && verifyPasskeyScrypt(clean, storedHash)) {
         return true;
       }
@@ -468,21 +522,33 @@ export async function claimFirstRunSAdminPasskey(newPasskey: string, claimedByUi
     const adminApp = getFirebaseAdmin();
     if (adminApp) {
       const ref = adminApp.db().collection('system_security').doc('sadmin_config');
-      await adminApp.db().runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        if (snap.exists && snap.data()?.passkeyHash) {
-          throw new Error('ALREADY_CLAIMED');
-        }
-        tx.set(ref, {
-          passkeyHash: hash,
-          claimedByUid,
-          claimedAt: new Date().toISOString(),
-        });
-      });
+      const txResult = await withTimeout(
+        adminApp.db().runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (snap.exists && snap.data()?.passkeyHash) {
+            return 'ALREADY_CLAIMED' as const;
+          }
+          tx.set(ref, {
+            passkeyHash: hash,
+            claimedByUid,
+            claimedAt: new Date().toISOString(),
+          });
+          return 'CLAIMED' as const;
+        }),
+        3000,
+        'TIMEOUT' as const
+      );
+      if (txResult === 'ALREADY_CLAIMED') {
+        return { ok: false, error: 'Admin passkey is already configured.' };
+      }
       // Also bootstrap the claiming user as an admin doc if none exist
-      await adminApp.db().collection('admins').doc(claimedByUid).set(
-        { uid: claimedByUid, role: 'S Admin', active: true, updatedAt: new Date().toISOString() },
-        { merge: true }
+      await withTimeout(
+        adminApp.db().collection('admins').doc(claimedByUid).set(
+          { uid: claimedByUid, role: 'S Admin', active: true, updatedAt: new Date().toISOString() },
+          { merge: true }
+        ),
+        1500,
+        undefined
       );
     }
   } catch (err: any) {

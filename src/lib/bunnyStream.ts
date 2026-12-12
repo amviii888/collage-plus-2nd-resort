@@ -24,6 +24,7 @@ export interface ParsedVideoSource {
   videoId?: string;
   libraryId?: string;
   embedUrl: string;
+  hlsUrl?: string;
   rawUrl: string;
   isSecured: boolean;
 }
@@ -45,6 +46,23 @@ export function isBunnyStreamUrl(url: string): boolean {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function extractYouTubeVideoId(urlObj: URL): string | null {
+  const host = urlObj.hostname.toLowerCase();
+  if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+    const id = urlObj.pathname.split('/').filter(Boolean)[0];
+    return id || null;
+  }
+  if (host.includes('youtube.com') || host.includes('youtube-nocookie.com')) {
+    const vParam = urlObj.searchParams.get('v');
+    if (vParam) return vParam;
+    const parts = urlObj.pathname.split('/').filter(Boolean);
+    if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
+      return parts[1];
+    }
+  }
+  return null;
+}
+
 /**
  * Parses any video URL (Bunny, YouTube, Google Drive, direct MP4/HLS) and creates a hardened embed URL
  */
@@ -52,6 +70,7 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
   const defaultLibId = customLibraryId || BUNNY_CONFIG.libraryId || '804078';
+  const defaultCdnHost = BUNNY_CONFIG.cdnHostname || 'vz-7dc30faa-b42.b-cdn.net';
 
   // 1. Check for Bunny Video UUID or "bunny:VIDEO_ID"
   const isBunnyUuid = UUID_REGEX.test(trimmed);
@@ -66,6 +85,7 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
       videoId,
       libraryId: libId,
       embedUrl,
+      hlsUrl: `https://${defaultCdnHost}/${videoId}/playlist.m3u8`,
       rawUrl: trimmed,
       isSecured: true,
     };
@@ -78,6 +98,7 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
       const pathParts = urlObj.pathname.split('/').filter(Boolean);
       let libraryId = defaultLibId;
       let videoId = '';
+      let cdnHost = defaultCdnHost;
 
       if (urlObj.hostname.includes('mediadelivery.net')) {
         // Format: https://iframe.mediadelivery.net/embed/{libraryId}/{videoId}
@@ -86,7 +107,6 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
           libraryId = pathParts[1];
           videoId = pathParts[2];
         } else if (pathParts.length >= 2) {
-          // If first part is numeric, it is libraryId; if UUID, it is videoId
           if (/^\d+$/.test(pathParts[0])) {
             libraryId = pathParts[0];
             videoId = pathParts[1];
@@ -99,8 +119,7 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
           }
         }
       } else if (urlObj.hostname.includes('b-cdn.net') || urlObj.hostname.includes('bunnycdn.com')) {
-        // Format: https://vz-7dc30faa-b42.b-cdn.net/{videoId}/playlist.m3u8
-        // Format: https://vz-7dc30faa-b42.b-cdn.net/{videoId}/thumbnail.jpg
+        cdnHost = urlObj.hostname;
         for (const part of pathParts) {
           const cleanPart = part.replace(/\.(m3u8|jpg|png|mp4)$/i, '');
           if (UUID_REGEX.test(cleanPart)) {
@@ -111,12 +130,10 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
         libraryId = defaultLibId;
       }
 
-      // Sanitize extracted videoId in case it has trailing extensions
       if (videoId) {
         videoId = videoId.replace(/\.(m3u8|jpg|png|mp4)$/i, '');
       }
 
-      // If libraryId was mistakenly assigned a UUID, restore default libraryId
       if (UUID_REGEX.test(libraryId)) {
         if (!videoId || videoId.includes('.')) {
           videoId = libraryId;
@@ -132,11 +149,16 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
         embedUrl += embedUrl.includes('?') ? '&disablePictureInPicture=true&disablePip=true' : '?disablePictureInPicture=true&disablePip=true';
       }
 
+      const hlsUrl = videoId
+        ? `https://${cdnHost}/${videoId}/playlist.m3u8`
+        : (trimmed.includes('.m3u8') ? trimmed : undefined);
+
       return {
         provider: 'bunny',
         videoId: videoId || undefined,
         libraryId,
         embedUrl,
+        hlsUrl,
         rawUrl: trimmed,
         isSecured: true,
       };
@@ -150,23 +172,18 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
     }
   }
 
-  // 3. YouTube Embed
+  // 3. YouTube Embed (watch, youtu.be, embed, shorts, live, nocookie)
   try {
     const urlObj = new URL(trimmed);
-    if (urlObj.hostname.includes('youtube.com') || urlObj.hostname === 'youtu.be') {
-      const videoId = urlObj.hostname === 'youtu.be'
-        ? urlObj.pathname.slice(1)
-        : urlObj.searchParams.get('v');
-      
-      if (videoId) {
-        return {
-          provider: 'youtube',
-          videoId,
-          embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&enablejsapi=1&playsinline=1`,
-          rawUrl: trimmed,
-          isSecured: false,
-        };
-      }
+    const ytId = extractYouTubeVideoId(urlObj);
+    if (ytId) {
+      return {
+        provider: 'youtube',
+        videoId: ytId,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1&enablejsapi=1&playsinline=1`,
+        rawUrl: trimmed,
+        isSecured: false,
+      };
     }
 
     // 4. Google Drive Embed
@@ -183,11 +200,12 @@ export function parseVideoSource(rawUrl: string, customLibraryId?: string): Pars
       }
     }
 
-    // 5. Direct MP4 / HLS Link
-    if (trimmed.endsWith('.mp4') || trimmed.endsWith('.m3u8') || trimmed.includes('.b-cdn.net/')) {
+    // 5. Direct MP4 / WebM / HLS Link
+    if (/\.(mp4|webm|ogg|m3u8)(\?|$)/i.test(trimmed) || trimmed.includes('.b-cdn.net/')) {
       return {
         provider: 'direct',
         embedUrl: trimmed,
+        hlsUrl: trimmed.includes('.m3u8') ? trimmed : undefined,
         rawUrl: trimmed,
         isSecured: true,
       };

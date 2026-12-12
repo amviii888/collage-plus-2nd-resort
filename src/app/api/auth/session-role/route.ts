@@ -7,6 +7,9 @@ import {
   getSAdminPasskeyStatus,
 } from '@/lib/server-security';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const fbUser = await verifyFirebaseRequestAuth(req).catch(() => null);

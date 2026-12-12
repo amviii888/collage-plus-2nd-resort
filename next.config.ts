@@ -3,6 +3,13 @@ require('dotenv').config({ path: './.env.local' });
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  serverExternalPackages: [
+    'firebase-admin',
+    '@google-cloud/firestore',
+    'google-gax',
+    '@grpc/grpc-js',
+    'protobufjs',
+  ],
   allowedDevOrigins: [
     'ais-dev-2yht2i7uwv4pfrnyzrf5wo-739993943153.europe-west2.run.app',
     '*.run.app',
