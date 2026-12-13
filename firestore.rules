@@ -111,9 +111,11 @@ service cloud.firestore {
       );
     }
 
-    // Never allow plaintext passwords to be persisted in Firestore documents
+    // Never allow plaintext passwords to be persisted or modified in Firestore documents
     function noPlaintextPasswordFields() {
-      return !incoming().keys().hasAny(['password', 'passcode', 'initialPassword']);
+      return resource == null
+        ? !incoming().keys().hasAny(['password', 'passcode', 'initialPassword'])
+        : !incoming().diff(existing()).affectedKeys().hasAny(['password', 'passcode', 'initialPassword']);
     }
 
     function roleUnchangedOrSafe(allowedSelfRoles) {

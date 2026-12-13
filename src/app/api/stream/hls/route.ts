@@ -66,10 +66,79 @@ function resolvePlaylistUri(rawUri: string, currentDir: string, videoId: string,
   return buildProxyUrl(videoId, safePath, cdnHostname);
 }
 
-function rewriteHlsManifest(manifest: string, currentPath: string, videoId: string, cdnHostname: string): string {
+function extractResolutionHeight(streamInfLine: string): number {
+  const resMatch = streamInfLine.match(/RESOLUTION=\s*\d+\s*[xX]\s*(\d+)/i);
+  if (resMatch) {
+    const h = parseInt(resMatch[1], 10);
+    if (Number.isFinite(h) && h > 0) return h;
+  }
+  return 0;
+}
+
+function filterMasterManifestByQuality(manifest: string, requestedQuality: number): string {
+  const lines = manifest.split(/\r?\n/);
+  if (!manifest.includes('#EXT-X-STREAM-INF')) return manifest;
+
+  const headerLines: string[] = [];
+  const variants: Array<{ infLine: string; uriLine: string; height: number }> = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith('#EXT-X-STREAM-INF')) {
+      // Next non-empty non-comment line is the variant playlist URI
+      let j = i + 1;
+      while (j < lines.length && (!lines[j].trim() || lines[j].trim().startsWith('#'))) {
+        j++;
+      }
+      if (j < lines.length) {
+        variants.push({
+          infLine: line,
+          uriLine: lines[j],
+          height: extractResolutionHeight(trimmed),
+        });
+        i = j;
+      }
+    } else if (!trimmed.startsWith('#EXT-X-I-FRAME-STREAM-INF')) {
+      headerLines.push(line);
+    }
+  }
+
+  if (variants.length === 0) return manifest;
+
+  // Prefer exact height match (480 or 720), else closest height <= 720, else closest overall
+  let chosen = variants.find((v) => v.height === requestedQuality);
+  if (!chosen) {
+    const withHeight = variants.filter((v) => v.height > 0);
+    if (withHeight.length > 0) {
+      chosen = withHeight.reduce((best, curr) => {
+        const bestDiff = Math.abs(best.height - requestedQuality);
+        const currDiff = Math.abs(curr.height - requestedQuality);
+        return currDiff < bestDiff ? curr : best;
+      });
+    } else {
+      chosen = requestedQuality <= 480 ? variants[variants.length - 1] : variants[0];
+    }
+  }
+
+  return [...headerLines, chosen.infLine, chosen.uriLine].join('\n');
+}
+
+function rewriteHlsManifest(
+  manifest: string,
+  currentPath: string,
+  videoId: string,
+  cdnHostname: string,
+  targetQuality?: number | null
+): string {
+  const sourceManifest =
+    currentPath.toLowerCase() === 'playlist.m3u8' && targetQuality && (targetQuality === 480 || targetQuality === 720)
+      ? filterMasterManifestByQuality(manifest, targetQuality)
+      : manifest;
+
   const currentDir = currentPath.includes('/') ? posixPath.dirname(currentPath) : '';
 
-  return manifest
+  return sourceManifest
     .split(/\r?\n/)
     .map((line) => {
       const trimmed = line.trim();
@@ -90,16 +159,56 @@ function rewriteHlsManifest(manifest: string, currentPath: string, videoId: stri
     .join('\n');
 }
 
+function isAllowedStreamOrigin(req: NextRequest): boolean {
+  const origin = (req.headers.get('origin') || '').trim();
+  const fetchSite = (req.headers.get('sec-fetch-site') || '').trim().toLowerCase();
+
+  if (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'same-site' || fetchSite === 'none') {
+    return true;
+  }
+
+  if (!origin) return true;
+
+  const lower = origin.toLowerCase();
+  if (
+    lower.startsWith('capacitor://') ||
+    lower.startsWith('ionic://') ||
+    lower.startsWith('http://localhost') ||
+    lower.startsWith('https://localhost') ||
+    lower.startsWith('http://127.0.0.1') ||
+    lower === req.nextUrl.origin.toLowerCase()
+  ) {
+    return true;
+  }
+
+  try {
+    const host = new URL(lower).hostname;
+    if (
+      host.endsWith('.run.app') ||
+      host.endsWith('.web.app') ||
+      host.endsWith('.firebaseapp.com') ||
+      host.endsWith('.vercel.app') ||
+      host.endsWith('.googleusercontent.com')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
 export async function GET(req: NextRequest) {
   try {
-    // Block cross-site hotlinking while allowing same-origin player fetches and native Safari video requests
-    const fetchSite = req.headers.get('sec-fetch-site');
-    if (fetchSite && fetchSite === 'cross-site') {
+    if (!isAllowedStreamOrigin(req)) {
       return NextResponse.json({ error: 'Cross-site access denied.' }, { status: 403 });
     }
 
     const videoId = (req.nextUrl.searchParams.get('videoId') || '').trim();
     const rawPath = (req.nextUrl.searchParams.get('path') || 'playlist.m3u8').trim();
+    const qParam = parseInt(req.nextUrl.searchParams.get('q') || '', 10);
+    const targetQuality = qParam === 480 || qParam === 720 ? qParam : null;
 
     if (!UUID_REGEX.test(videoId)) {
       return NextResponse.json({ error: 'Invalid videoId.' }, { status: 400 });
@@ -140,7 +249,7 @@ export async function GET(req: NextRequest) {
     const isManifest = safePath.toLowerCase().endsWith('.m3u8');
     if (isManifest) {
       const text = await upstreamRes.text();
-      const rewritten = rewriteHlsManifest(text, safePath, videoId, safeCdn);
+      const rewritten = rewriteHlsManifest(text, safePath, videoId, safeCdn, targetQuality);
       return new NextResponse(rewritten, {
         status: 200,
         headers: {

@@ -23,10 +23,8 @@ import {
   Copy, 
   Check, 
   Search, 
-  FolderGit2, 
   Layers, 
   ShieldCheck, 
-  Image as ImageIcon,
   MoreVertical,
   Info
 } from 'lucide-react';
@@ -375,9 +373,22 @@ export default function AdminTeacherManagementPage() {
         });
     }, [firestore, cloudTeachers]);
 
-    // Combine cloud teachers + preset professors for comprehensive management
+    // Unified list combining cloud teachers, active built-in professors, and custom code mappings
     const allManageableTeachers = useMemo(() => {
-        const list: Array<{ id: string; name: string; email?: string; pfp?: string; hero?: string; subject?: string }> = [];
+        const list: Array<{
+            id: string;
+            name: string;
+            email?: string;
+            code?: string;
+            appNameAr?: string;
+            assignedThemeId?: string;
+            pfp?: string;
+            hero?: string;
+            subject?: string;
+            assistantCode?: string;
+            codeUsage?: any;
+            extensionHistory?: any[];
+        }> = [];
         const deletedRaw = getDeletedBuiltinProfessors();
         const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
 
@@ -388,50 +399,88 @@ export default function AdminTeacherManagementPage() {
             return false;
         };
 
-        // Add cloud registered teachers
+        // 1. Add cloud registered teachers
         if (cloudTeachers) {
-            cloudTeachers.forEach(t => {
-                const cloudCode = ((t as any).code || (t as any).teacherCode || '').trim().toUpperCase();
-                if (isDeleted(t.id, t.name, cloudCode)) return;
+            cloudTeachers.forEach((t: any) => {
+                const cloudCode = (t.code || t.teacherCode || '').trim().toUpperCase();
                 const custom = Object.values(customCodes).find(c => c.id === t.id || c.name === t.name || (cloudCode && c.code === cloudCode));
-                const rawPfp = custom?.avatarUrl || custom?.appIconPath || t.profilePictureUrl || (t as any).avatarUrl || getTeacherCustomAvatar(t.id || t.name);
+                const effectiveCode = (custom?.code || cloudCode || '').trim().toUpperCase();
+                if (isDeleted(t.id, t.name, effectiveCode)) return;
+                const rawPfp = custom?.avatarUrl || custom?.appIconPath || t.profilePictureUrl || t.avatarUrl || getTeacherCustomAvatar(t.id || t.name);
                 list.push({
                     id: t.id,
                     name: t.name,
                     email: t.email,
-                    code: custom?.code || cloudCode || undefined,
+                    code: effectiveCode || undefined,
+                    appNameAr: custom?.appNameAr || t.appNameAr || (effectiveCode ? `منصة ${t.name} [${effectiveCode}]` : undefined),
+                    assignedThemeId: custom?.assignedThemeId || t.assignedThemeId || 'default',
                     pfp: normalizeImagePath(rawPfp),
-                    hero: normalizeImagePath(t.heroImageUrl),
-                    subject: t.subjects?.join(', ') || 'General'
-                } as any);
+                    hero: normalizeImagePath(custom?.heroImageUrl || t.heroImageUrl),
+                    subject: Array.isArray(t.subjects) && t.subjects.length ? t.subjects.join(', ') : (t.subject || custom?.subjectAr || 'General'),
+                    assistantCode: t.assistantCode,
+                    codeUsage: t.codeUsage,
+                    extensionHistory: t.extensionHistory,
+                });
             });
         }
 
-        // Add active built-in professors as manageable entries if not existing
+        // 2. Add active built-in professors if not already present
         getActiveRegisteredProfessors().forEach(p => {
             if (!p) return;
             if (isDeleted(p.id, p.name, p.code)) return;
-            if (!list.some(item => item.name === p.name || item.id === p.id || (p.code && item.id === p.code))) {
-                const custom = Object.values(customCodes).find(c => c.id === p.id || c.name === p.name || c.code === p.code);
-                const codeSlug = (p.code || 'prof').toLowerCase();
+            const pCode = (p.code || '').trim().toUpperCase();
+            if (!list.some(item => item.name === p.name || item.id === p.id || (pCode && item.code === pCode))) {
+                const custom = Object.values(customCodes).find(c => c.id === p.id || c.name === p.name || (pCode && c.code === pCode));
+                const effectiveCode = (custom?.code || pCode || '').trim().toUpperCase();
+                const codeSlug = (effectiveCode || 'prof').toLowerCase();
                 const rawPfp = custom?.avatarUrl || custom?.appIconPath || p.avatarUrl || p.appIconPath || getTeacherCustomAvatar(p.id || p.name || p.code);
                 list.push({
-                    id: p.id || p.code || String(Math.random()),
+                    id: p.id || pCode || String(Math.random()),
                     name: p.name || 'أستاذ مادة',
                     email: `${codeSlug}@faculty.mol5saty.com`,
+                    code: effectiveCode || undefined,
+                    appNameAr: custom?.appNameAr || p.appNameAr || (effectiveCode ? `منصة ${p.name} [${effectiveCode}]` : undefined),
+                    assignedThemeId: custom?.assignedThemeId || p.assignedThemeId || 'default',
                     pfp: normalizeImagePath(rawPfp),
-                    hero: normalizeImagePath(p.heroImageUrl),
-                    subject: p.subjectAr || 'عام'
+                    hero: normalizeImagePath(custom?.heroImageUrl || p.heroImageUrl),
+                    subject: custom?.subjectAr || p.subjectAr || 'عام'
                 });
             }
         });
 
-        if (searchFilter) {
-            const q = searchFilter.toLowerCase();
-            return list.filter(item => 
-                item.name.toLowerCase().includes(q) || 
+        // 3. Merge any standalone mapped doctor codes not already matched above
+        Object.entries(customCodes).forEach(([rawCode, prof]) => {
+            if (!prof) return;
+            const effectiveCode = (prof.code || rawCode || '').trim().toUpperCase();
+            if (isDeleted(prof.id, prof.name, effectiveCode)) return;
+            const alreadyInList = list.some(item =>
+                item.id === prof.id ||
+                item.name === prof.name ||
+                (effectiveCode && item.code === effectiveCode)
+            );
+            if (!alreadyInList) {
+                const rawPfp = prof.avatarUrl || prof.appIconPath || getTeacherCustomAvatar(prof.id || prof.name || effectiveCode);
+                list.push({
+                    id: prof.id || `teacher_${effectiveCode.toLowerCase()}`,
+                    name: prof.name || 'أستاذ مادة',
+                    email: `${(effectiveCode || 'prof').toLowerCase()}@faculty.mol5saty.com`,
+                    code: effectiveCode || undefined,
+                    appNameAr: prof.appNameAr || (effectiveCode ? `منصة ${prof.name} [${effectiveCode}]` : undefined),
+                    assignedThemeId: prof.assignedThemeId || 'default',
+                    pfp: normalizeImagePath(rawPfp),
+                    hero: normalizeImagePath(prof.heroImageUrl),
+                    subject: prof.subjectAr || 'عام',
+                });
+            }
+        });
+
+        if (searchFilter.trim()) {
+            const q = searchFilter.toLowerCase().trim();
+            return list.filter(item =>
+                item.name.toLowerCase().includes(q) ||
                 item.subject?.toLowerCase().includes(q) ||
-                item.email?.toLowerCase().includes(q)
+                item.email?.toLowerCase().includes(q) ||
+                item.code?.toLowerCase().includes(q)
             );
         }
 
@@ -765,10 +814,10 @@ export default function AdminTeacherManagementPage() {
                 <div>
                     <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
                         <GraduationCap className="w-8 h-8 text-blue-600" />
-                        <span>{t('Doctor Codes & App Branding Management')}</span>
+                        <span>{t('Doctors & Teacher Codes Management')}</span>
                     </h1>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-                        {t('Link doctor accounts with 2-4 letter codes and codebase icons.')}
+                        {t('Manage professor accounts, 2-4 letter join codes, linked students, and code limits.')}
                     </p>
                 </div>
 
@@ -779,7 +828,7 @@ export default function AdminTeacherManagementPage() {
                         className={activeTab === 'codes' ? 'bg-blue-600 text-white font-bold' : ''}
                     >
                         <Link2 className="w-4 h-4 ml-1.5" />
-                        <span>{t('Link Codes & Icons')}</span>
+                        <span>{t('Manage Doctors & Codes')}</span>
                     </Button>
                     <Button
                         variant={activeTab === 'create' ? 'default' : 'outline'}
@@ -792,227 +841,93 @@ export default function AdminTeacherManagementPage() {
                 </div>
             </div>
 
-            {/* TAB 1: Doctor Codes & App Branding Mapping */}
+            {/* TAB 1: Unified Doctors & Codes Management */}
             {activeTab === 'codes' && (
-                <div className="space-y-6">
-                    {/* Information Banner on Custom Code Folder */}
-                    <div className="p-4 sm:p-5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-sm">
-                                <FolderGit2 className="w-4 h-4" />
-                                <span>{t('Custom Icon Codebase Folder:')}</span>
-                            </div>
-                            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-mono">
-                                {t('Project folder path:')} <code className="bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800 font-bold">/public/professors-custom/</code>
-                            </p>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                                {t('Upload or place custom images inside /public/professors-custom/ to link with doctors immediately.')}
-                            </p>
+                <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <Smartphone className="w-4 h-4 text-blue-600" />
+                                <span>{t('Registered Faculty & Doctor Codes')}</span>
+                            </h2>
+                            <Badge className="bg-[#2563EB] text-white font-mono text-xs px-2.5 py-0.5 tabular-nums">
+                                {allManageableTeachers.length} {t('Doctor(s)')} · {allManageableTeachers.filter(tItem => Boolean(tItem.code)).length} {t('Linked')}
+                            </Badge>
                         </div>
 
-                        <Badge className="bg-[#2563EB] text-white font-mono text-xs px-3 py-1 tabular-nums">
-                            {Object.keys(customCodes).length} {t('active code(s)')}
-                        </Badge>
+                        <div className="relative w-full sm:w-72">
+                            <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <Input
+                                value={searchFilter}
+                                onChange={(e) => setSearchFilter(e.target.value)}
+                                placeholder={t('Search by professor name, subject, or code...')}
+                                className="pr-9 h-9 text-xs"
+                            />
+                        </div>
                     </div>
 
-                    {/* Active Mapped Codes Grid */}
-                    <div className="space-y-3">
-                        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Smartphone className="w-4 h-4 text-blue-600" />
-                            <span>{t('Currently Mapped Doctor Codes:')}</span>
-                        </h2>
-
+                    {allManageableTeachers.length === 0 ? (
+                        <div className="p-8 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#1E293B] text-xs text-slate-500">
+                            {t('No matching doctors found.')}
+                        </div>
+                    ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {/* Dynamic active default + custom codes */}
-                            {Object.entries({
-                                ...getActiveRegisteredProfessors().reduce((acc, p) => ({ ...acc, [p.code]: p }), {} as Record<string, ProfessorItem>),
-                                ...customCodes
-                            })
-                            .filter(([code, prof]) => {
-                                if (!prof) return false;
-                                const deletedRaw = getDeletedBuiltinProfessors();
-                                const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
-                                return !deletedUpper.includes(code.toUpperCase()) && 
-                                       !deletedUpper.includes((prof.id || '').toUpperCase()) &&
-                                       !deletedRaw.includes(prof.name);
-                            })
-                            .map(([code, prof]) => {
-                                if (!prof) return null;
+                            {allManageableTeachers.map((tItem) => {
+                                const linkedCode = tItem.code || '';
                                 return (
-                                    <Card key={code} className="border border-slate-200 dark:border-[#1E293B] shadow-sm hover:shadow-md transition-all bg-white dark:bg-[#0F172A] overflow-hidden">
+                                    <Card key={tItem.id} className="border border-slate-200 dark:border-[#1E293B] shadow-sm hover:shadow-md transition-all bg-white dark:bg-[#0F172A] overflow-hidden">
                                         <CardContent className="p-4 space-y-3">
                                             <div className="flex items-start justify-between gap-3">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-[#1E293B] shrink-0 bg-slate-100 dark:bg-[#131C2E] flex items-center justify-center">
-                                                        {prof.avatarUrl ? (
-                                                            <img src={prof.avatarUrl} alt={prof.name} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <span className="font-black text-sm text-blue-600 dark:text-blue-400">
-                                                                {(prof.name || code || 'T').slice(0, 2)}
-                                                            </span>
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <Avatar className="h-12 w-12 rounded-xl border border-slate-200 dark:border-[#1E293B] shrink-0">
+                                                        <AvatarImage src={tItem.pfp} />
+                                                        <AvatarFallback className="font-bold text-xs">{(tItem.name || linkedCode || 'T').slice(0, 2)}</AvatarFallback>
+                                                    </Avatar>
+                                                    <div className="min-w-0">
+                                                        <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{tItem.name}</h3>
+                                                        <p className="text-[11px] text-slate-500 truncate">{tItem.subject}</p>
+                                                        {tItem.email && (
+                                                            <p className="text-[10px] text-slate-400 truncate font-mono" dir="ltr">{tItem.email}</p>
                                                         )}
                                                     </div>
-                                                    <div>
-                                                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{prof.name}</h3>
-                                                        <p className="text-[11px] text-slate-500">{prof.subjectAr}</p>
-                                                    </div>
                                                 </div>
 
-                                                <button
-                                                    onClick={() => handleCopy(code)}
-                                                    className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-[#131C2E] border border-blue-200 dark:border-[#1E293B] text-blue-700 dark:text-[#3B82F6] font-mono font-black text-xs flex items-center gap-1 hover:bg-blue-100 dark:hover:bg-[#1E293B] transition-colors tabular-nums"
-                                                    title={t('Copy Doctor Code')}
-                                                >
-                                                    {copiedCode === code ? <Check className="w-3 h-3 text-[#3B82F6]" /> : <Copy className="w-3 h-3" />}
-                                                    <span>{code}</span>
-                                                </button>
+                                                {linkedCode ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(linkedCode)}
+                                                        className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-[#131C2E] border border-blue-200 dark:border-[#1E293B] text-blue-700 dark:text-[#3B82F6] font-mono font-black text-xs flex items-center gap-1 hover:bg-blue-100 dark:hover:bg-[#1E293B] transition-colors tabular-nums shrink-0 cursor-pointer"
+                                                        title={t('Copy Doctor Code')}
+                                                    >
+                                                        {copiedCode === linkedCode ? <Check className="w-3 h-3 text-[#3B82F6]" /> : <Copy className="w-3 h-3" />}
+                                                        <span>{linkedCode}</span>
+                                                    </button>
+                                                ) : (
+                                                    <Badge variant="outline" className="text-slate-500 text-[10px] px-2 py-0.5 shrink-0">
+                                                        {t('Unlinked')}
+                                                    </Badge>
+                                                )}
                                             </div>
 
-                                            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200/80 dark:border-[#1E293B] text-[11px] space-y-1">
-                                                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                                                    <span>{t('App Icon:')}</span>
-                                                    <span className="font-mono text-slate-900 dark:text-white font-bold text-[10px] truncate max-w-[150px]">
-                                                        {prof.appIconPath}
+                                            {tItem.appNameAr && (
+                                                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200/80 dark:border-[#1E293B] text-[11px] flex items-center justify-between gap-2">
+                                                    <span className="text-slate-600 dark:text-slate-400 shrink-0">{t('Portal Name:')}</span>
+                                                    <span className="text-blue-600 dark:text-[#3B82F6] font-semibold truncate">
+                                                        {tItem.appNameAr}
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                                                    <span>{t('App Name for Students:')}</span>
-                                                    <span className="text-blue-600 dark:text-[#3B82F6] font-semibold truncate max-w-[150px]">
-                                                        {prof.appNameAr}
-                                                    </span>
-                                                </div>
-                                            </div>
+                                            )}
 
-                                            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-[#1E293B]">
+                                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]">
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            className="h-8 px-2.5 text-xs font-bold border-slate-300 dark:border-[#1E293B] dark:bg-[#131C2E] text-[#F59E0B] gap-1"
-                                                            title={t('Info & Student Code Tracker')}
+                                                            className="h-8 px-2.5 text-xs font-bold border-slate-300 dark:border-[#1E293B] dark:bg-[#131C2E] text-[#F59E0B] gap-1 cursor-pointer"
+                                                            title={t('Info, Student Tracker & Code Limit')}
                                                         >
                                                             <MoreVertical className="w-3.5 h-3.5" />
-                                                            <span>Info</span>
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="bg-[#0F172A] border-[#1E293B] text-slate-100 p-1 rounded-xl">
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                setInfoTeacher({ ...prof, code });
-                                                                setIsInfoModalOpen(true);
-                                                            }}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#3B82F6] focus:text-blue-300 focus:bg-[#131C2E] p-2 rounded-lg"
-                                                        >
-                                                            <Info className="w-4 h-4 text-[#3B82F6]" />
-                                                            <span>Info (عدد وحسابات الطلاب المربوطة)</span>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() => handleOpenExtendModal({ ...prof, code })}
-                                                            className="gap-2 cursor-pointer text-xs font-bold text-[#F59E0B] focus:text-amber-300 focus:bg-[#131C2E] p-2 rounded-lg mt-1"
-                                                        >
-                                                            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-                                                            <span>Extend Code Limit (توسيع حد الأكواد)</span>
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => handleOpenMappingForTeacher({ id: prof.id, name: prof.name, pfp: prof.avatarUrl, hero: prof.heroImageUrl, subject: prof.subjectAr })}
-                                                    className="h-8 text-xs gap-1 border-slate-300 dark:border-slate-700"
-                                                >
-                                                    <Edit className="w-3 h-3" />
-                                                    <span>{t('Edit Link')}</span>
-                                                </Button>
-
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    onClick={() => handleDeleteMapping(code, prof.id, prof.name)}
-                                                    className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
-                                                    title={t('Delete Doctor & Code')}
-                                                    aria-label={t('Delete Doctor & Code')}
-                                                >
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                </Button>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    {/* Teacher Enrolled Roster - Select Teacher to Link Code & Icon */}
-                    <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                    <Layers className="w-4 h-4 text-blue-600" />
-                                    <span>{t('Registered Faculty (Select a professor to link code & icon):')}</span>
-                                </h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    {t("Click 'Link Code & Icon' to assign a 2-4 letter code and custom codebase icon.")}
-                                </p>
-                            </div>
-
-                            <div className="relative w-full sm:w-64">
-                                <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                                <Input
-                                    value={searchFilter}
-                                    onChange={(e) => setSearchFilter(e.target.value)}
-                                    placeholder={t('Search professor by name...')}
-                                    className="pr-9 h-9 text-xs"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="border border-slate-200 dark:border-[#1E293B] rounded-2xl overflow-hidden bg-white dark:bg-[#0F172A] shadow-xs">
-                            <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-                                {allManageableTeachers.map((tItem) => {
-                                    const deletedRaw = getDeletedBuiltinProfessors();
-                                    const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
-                                    const customMatch = Object.entries(customCodes).find(([c, val]) => val.name === tItem.name || val.id === tItem.id)?.[0];
-                                    const itemCloudCode = ((tItem as any).code || '').trim().toUpperCase() || null;
-                                    const defaultFallback = (tItem.name.includes('فاروق') && !deletedUpper.includes('VV')) ? 'VV' : 
-                                                           (tItem.name.includes('خليل') && !deletedUpper.includes('VX')) ? 'VX' : null;
-                                    const linkedCode = customMatch || itemCloudCode || defaultFallback;
-                                    return (
-                                        <div key={tItem.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-[#131C2E] transition-colors">
-                                            <div className="flex items-center gap-3">
-                                                <Avatar className="h-12 w-12 rounded-xl border border-slate-200 dark:border-[#1E293B]">
-                                                    <AvatarImage src={tItem.pfp} />
-                                                    <AvatarFallback className="font-bold text-xs">{tItem.name.slice(0, 2)}</AvatarFallback>
-                                                </Avatar>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="font-bold text-sm text-slate-900 dark:text-white">{tItem.name}</span>
-                                                        {linkedCode ? (
-                                                            <Badge className="bg-[#2563EB] text-white font-mono text-[10px] px-2 py-0 tabular-nums">
-                                                                {t('Code:')} {linkedCode}
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge variant="outline" className="text-slate-500 text-[10px] px-2 py-0">
-                                                                {t('Unlinked')}
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                    <p className="text-xs text-slate-500 mt-0.5">{tItem.subject} · {tItem.email}</p>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center gap-2">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            className="h-9 px-3 text-xs font-bold border-slate-300 dark:border-[#1E293B] dark:bg-[#131C2E] text-[#F59E0B] gap-1.5 rounded-xl"
-                                                            title={t('Info & Student Code Tracker')}
-                                                        >
-                                                            <MoreVertical className="w-4 h-4" />
                                                             <span>Info</span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
@@ -1038,29 +953,35 @@ export default function AdminTeacherManagementPage() {
                                                 </DropdownMenu>
 
                                                 <Button
+                                                    size="sm"
+                                                    variant={linkedCode ? 'outline' : 'default'}
                                                     onClick={() => handleOpenMappingForTeacher(tItem)}
-                                                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold gap-1.5 h-9 px-4 rounded-xl shadow-xs"
+                                                    className={linkedCode
+                                                        ? 'h-8 text-xs gap-1 border-slate-300 dark:border-slate-700 cursor-pointer'
+                                                        : 'h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer'
+                                                    }
                                                 >
-                                                    <Link2 className="w-3.5 h-3.5" />
-                                                    <span>{linkedCode ? t('Edit Link') : t('Link Code & Icon')}</span>
+                                                    {linkedCode ? <Edit className="w-3 h-3" /> : <Link2 className="w-3 h-3" />}
+                                                    <span>{linkedCode ? t('Edit Link') : t('Set Code')}</span>
                                                 </Button>
 
                                                 <Button
+                                                    size="sm"
                                                     variant="ghost"
                                                     onClick={() => handleDeleteMapping(linkedCode || tItem.id, tItem.id, tItem.name, tItem.email)}
-                                                    className="h-9 px-2.5 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-xl transition-colors cursor-pointer"
+                                                    className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
                                                     title={t('Delete Doctor & Facility Account')}
                                                     aria-label={t('Delete Doctor & Facility Account')}
                                                 >
-                                                    <Trash2 className="w-4 h-4" />
+                                                    <Trash2 className="w-3.5 h-3.5" />
                                                 </Button>
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })}
                         </div>
-                    </div>
+                    )}
                 </div>
             )}
 
@@ -1199,13 +1120,13 @@ export default function AdminTeacherManagementPage() {
                 </Card>
             )}
 
-            {/* MODAL: Link Doctor Account to 2-4 Letter Code & Codebase Custom Icon */}
+            {/* MODAL: Edit Doctor Code & Portal Settings */}
             <Dialog open={isMappingModalOpen} onOpenChange={setIsMappingModalOpen}>
                 <DialogContent className="max-w-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto" dir={i18n.language === 'ar' ? 'rtl' : 'ltr'}>
                     <DialogHeader className="space-y-2 text-start">
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <Link2 className="w-5 h-5 text-blue-600" />
-                            <span>{t('Link Professor to Code & Custom Icon')}</span>
+                            <span>{t('Edit Doctor Code & Portal Settings')}</span>
                         </DialogTitle>
                         <DialogDescription className="text-xs text-slate-500">
                             {t('Selected Professor:')} <strong className="text-slate-900 dark:text-white">{selectedTeacherForMapping?.name}</strong>
@@ -1243,55 +1164,6 @@ export default function AdminTeacherManagementPage() {
                                 placeholder="Dr. Waleed Farouk Portal [VV]"
                                 className="text-xs h-10"
                             />
-                        </div>
-
-                        {/* 3. Custom Codebase Image Path Input with Live Visual Preview */}
-                        <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                            <Label className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between">
-                                <span className="flex items-center gap-2">
-                                    <ImageIcon className="w-4 h-4 text-blue-600" />
-                                    <span>{t('Image / Icon Path or Filename:')}</span>
-                                </span>
-                                <span className="text-[10px] text-blue-600 dark:text-[#3B82F6] font-mono">
-                                    /icons/professors/
-                                </span>
-                            </Label>
-                            <Input
-                                value={mappingSelectedIconPath}
-                                onChange={(e) => setMappingSelectedIconPath(e.target.value)}
-                                onBlur={(e) => setMappingSelectedIconPath(normalizeImagePath(e.target.value))}
-                                placeholder="387869340_817871683671250_6351633986100870309_n.jpg or /icons/professors/..."
-                                className="h-11 text-sm font-mono text-left bg-white dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B]"
-                                dir="ltr"
-                            />
-                            
-                            {/* Live Visual Preview Box */}
-                            {mappingSelectedIconPath ? (
-                                <div className="flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-[#090D16] border border-blue-500/30">
-                                    <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-blue-500/40 bg-slate-100 dark:bg-[#131C2E] shrink-0 shadow-xs">
-                                        <img
-                                            src={normalizeImagePath(mappingSelectedIconPath)}
-                                            alt="Live Preview"
-                                            className="w-full h-full object-cover"
-                                            onError={(e) => {
-                                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="text-xs space-y-1 overflow-hidden">
-                                        <div className="flex items-center gap-1.5 text-blue-600 dark:text-[#3B82F6] font-bold">
-                                            <span>✓ معاينة الصورة المباشرة (Active Image Preview)</span>
-                                        </div>
-                                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                            المسار المعتمد: {normalizeImagePath(mappingSelectedIconPath)}
-                                        </p>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            <p className="text-[11px] text-slate-500 leading-relaxed">
-                                يمكنك كتابة اسم الملف مباشرة (مثل <code>387869340_...jpg</code>) أو المسار (<code>/icons/professors/...</code>). يتم تحويله وضبطه تلقائياً.
-                            </p>
                         </div>
 
                         {/* 4. Assign Custom Theme Option */}
@@ -1404,6 +1276,8 @@ export default function AdminTeacherManagementPage() {
                 }}
                 teacher={infoTeacher}
                 allStudents={cloudStudents || []}
+                onExtendLimit={handleOpenExtendModal}
+                onEditLink={handleOpenMappingForTeacher}
             />
 
             {/* CONFIRMATION MODAL: Teacher Account Created */}

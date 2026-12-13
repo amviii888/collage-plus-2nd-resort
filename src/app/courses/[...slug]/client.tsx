@@ -128,6 +128,8 @@ function CourseRatingSection({ courseId, teacherId }: { courseId: string, teache
 }
 
 const PLAYBACK_SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+const ALLOWED_QUALITY_OPTIONS = [720, 480] as const;
+type VideoQualityOption = (typeof ALLOWED_QUALITY_OPTIONS)[number];
 
 let bunnyPlayerJsPromise: Promise<any> | null = null;
 function loadBunnyPlayerJs(): Promise<any> {
@@ -583,6 +585,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const speedMenuRef = useRef<HTMLDivElement>(null);
     const qualityMenuRef = useRef<HTMLDivElement>(null);
     const [useBunnyIframeFallback, setUseBunnyIframeFallback] = useState(false);
+    const [hlsLoadSourceFallbackDirect, setHlsLoadSourceFallbackDirect] = useState(false);
     const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
@@ -597,9 +600,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [showControls, setShowControls] = useState(true);
     const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
     const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
-    const [selectedQuality, setSelectedQuality] = useState<'auto' | number>('auto');
-    const selectedQualityRef = useRef<'auto' | number>('auto');
-    const [availableQualities, setAvailableQualities] = useState<number[]>([]);
+    const [selectedQuality, setSelectedQuality] = useState<VideoQualityOption>(720);
+    const selectedQualityRef = useRef<VideoQualityOption>(720);
+    const [availableQualities, setAvailableQualities] = useState<VideoQualityOption[]>([]);
     const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isSeekingRef = useRef<boolean>(false);
     const [isSeekingActive, setIsSeekingActive] = useState(false);
@@ -638,7 +641,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const useNativeVideo = Boolean(
         isDirectVideo || (isBunnyVideo && (bunnyHlsProxyUrl || parsedVideo?.hlsUrl) && !useBunnyIframeFallback)
     );
-    const nativeMediaUrl = bunnyHlsProxyUrl || parsedVideo?.hlsUrl || embedUrl || '';
+    const nativeMediaUrl = (hlsLoadSourceFallbackDirect && parsedVideo?.hlsUrl)
+        ? parsedVideo.hlsUrl
+        : (bunnyHlsProxyUrl || parsedVideo?.hlsUrl || embedUrl || '');
     const iframeOrigin = useMemo(() => {
         if (!embedUrl) return '*';
         try {
@@ -875,13 +880,24 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const applyPlaybackSpeed = useCallback((speed: number) => {
         clearSpeedRetryTimers();
         dispatchSpeedOnce(speed);
-        const t1 = setTimeout(() => dispatchSpeedOnce(pendingSpeedRef.current || speed), useNativeVideo ? 150 : 350);
-        speedRetryTimersRef.current = [t1];
+        const t1 = setTimeout(() => dispatchSpeedOnce(pendingSpeedRef.current || speed), useNativeVideo ? 120 : 250);
+        const t2 = setTimeout(() => dispatchSpeedOnce(pendingSpeedRef.current || speed), useNativeVideo ? 400 : 750);
+        speedRetryTimersRef.current = [t1, t2];
     }, [clearSpeedRetryTimers, dispatchSpeedOnce, useNativeVideo]);
 
     useEffect(() => {
         return () => clearSpeedRetryTimers();
     }, [clearSpeedRetryTimers]);
+
+    useEffect(() => {
+        const vid = nativeVideoRef.current;
+        if (useNativeVideo && vid) {
+            try {
+                vid.defaultPlaybackRate = playbackSpeed;
+                vid.playbackRate = playbackSpeed;
+            } catch {}
+        }
+    }, [playbackSpeed, useNativeVideo, videoElement, currentVideoId]);
 
     const handleSpeedChange = useCallback((speed: number) => {
         pendingSpeedRef.current = speed;
@@ -893,52 +909,41 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
-    const applyHlsQuality = useCallback((hls: Hls | null, quality: 'auto' | number) => {
+    const applyHlsQuality = useCallback((hls: Hls | null, quality: VideoQualityOption) => {
         if (!hls || !Array.isArray(hls.levels) || hls.levels.length === 0) return;
-        const cappedQuality = quality === 'auto' ? 'auto' : Math.min(1080, quality);
 
-        let hasOver1080 = false;
-        let maxAllowedIdx = -1;
-        let maxAllowedBitrate = -1;
-        let maxAllowedHeight = -1;
-
+        // Strictly cap selectable HLS levels to 720p max and pick exact or closest level to 720 or 480
+        let bestIdx = -1;
+        let bestDiff = Infinity;
         hls.levels.forEach((lvl, idx) => {
             const h = Number(lvl.height || 0);
-            const br = Number(lvl.bitrate || 0);
-            if (h > 1080) {
-                hasOver1080 = true;
-                return;
-            }
-            if (h > maxAllowedHeight || (h === maxAllowedHeight && br >= maxAllowedBitrate)) {
-                maxAllowedHeight = h;
-                maxAllowedBitrate = br;
-                maxAllowedIdx = idx;
+            if (h > 720) return;
+            const diff = Math.abs(h - quality);
+            if (h === quality) {
+                bestIdx = idx;
+                bestDiff = -1;
+            } else if (diff < bestDiff) {
+                bestDiff = diff;
+                bestIdx = idx;
             }
         });
 
-        if (cappedQuality === 'auto') {
-            hls.autoLevelCapping = hasOver1080 && maxAllowedIdx >= 0 ? maxAllowedIdx : -1;
-            hls.currentLevel = -1;
-        } else {
-            let bestIdx = -1;
-            let bestDiff = Infinity;
+        // Fallback if stream only provides higher levels
+        if (bestIdx < 0) {
             hls.levels.forEach((lvl, idx) => {
                 const h = Number(lvl.height || 0);
-                if (h > 1080) return;
-                const diff = Math.abs(h - cappedQuality);
-                if (h === cappedQuality) {
-                    bestIdx = idx;
-                    bestDiff = -1;
-                } else if (diff < bestDiff) {
+                const diff = Math.abs(h - quality);
+                if (diff < bestDiff) {
                     bestDiff = diff;
                     bestIdx = idx;
                 }
             });
-            if (bestIdx >= 0) {
-                hls.autoLevelCapping = -1;
-                // Set only currentLevel so hls.js cleanly switches without aborting/fighting loadLevel vs nextLevel
-                hls.currentLevel = bestIdx;
-            }
+        }
+
+        if (bestIdx >= 0) {
+            hls.autoLevelCapping = bestIdx;
+            hls.nextLevel = bestIdx;
+            hls.currentLevel = bestIdx;
         }
 
         const vid = nativeVideoRef.current;
@@ -953,28 +958,56 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         }
     }, []);
 
-    const handleQualityChange = useCallback((quality: 'auto' | number) => {
-        const cappedQuality = quality === 'auto' ? 'auto' : Math.min(1080, quality);
-        selectedQualityRef.current = cappedQuality;
-        setSelectedQuality(cappedQuality);
+    const buildSafariQualityUrl = useCallback((baseUrl: string, q: VideoQualityOption) => {
+        if (!baseUrl.includes('/api/stream/hls')) return baseUrl;
+        const cleaned = baseUrl.replace(/([?&])q=(480|720)/g, '').replace(/[?&]$/, '');
+        return `${cleaned}${cleaned.includes('?') ? '&' : '?'}q=${q}`;
+    }, []);
+
+    const handleQualityChange = useCallback((quality: VideoQualityOption) => {
+        selectedQualityRef.current = quality;
+        setSelectedQuality(quality);
         setIsQualityMenuOpen(false);
 
-        applyHlsQuality(hlsInstanceRef.current, cappedQuality);
-
-        // Bunny iframe fallback postMessage
-        if (isBunnyVideo && useBunnyIframeFallback) {
+        if (hlsInstanceRef.current) {
+            applyHlsQuality(hlsInstanceRef.current, quality);
+        } else if (useNativeVideo && nativeVideoRef.current && nativeMediaUrl.includes('/api/stream/hls')) {
+            // Native Safari / iOS HLS source switch via &q=480|720 without losing position or speed
+            const vid = nativeVideoRef.current;
+            const wasPlaying = !vid.paused && !vid.ended;
+            const savedTime = vid.currentTime || 0;
+            const targetRate = pendingSpeedRef.current || 1;
+            const nextSrc = buildSafariQualityUrl(nativeMediaUrl, quality);
+            if (vid.getAttribute('src') !== nextSrc) {
+                const restoreOnLoaded = () => {
+                    try {
+                        if (savedTime > 0 && Number.isFinite(vid.duration) && savedTime < vid.duration) {
+                            vid.currentTime = savedTime;
+                        }
+                        vid.defaultPlaybackRate = targetRate;
+                        vid.playbackRate = targetRate;
+                        if (wasPlaying) {
+                            vid.play().catch(() => {});
+                        }
+                    } catch {}
+                };
+                vid.addEventListener('loadedmetadata', restoreOnLoaded, { once: true });
+                vid.src = nextSrc;
+                vid.load();
+            }
+        } else if (isBunnyVideo && useBunnyIframeFallback) {
             try {
                 iframeRef.current?.contentWindow?.postMessage(
-                    { event: 'setQuality', quality: cappedQuality === 'auto' ? 'auto' : `${cappedQuality}p` },
+                    { event: 'setQuality', quality: `${quality}p` },
                     iframeOrigin
                 );
             } catch {}
         }
 
         scheduleControlsHide();
-    }, [applyHlsQuality, isBunnyVideo, useBunnyIframeFallback, iframeOrigin, scheduleControlsHide]);
+    }, [applyHlsQuality, buildSafariQualityUrl, useNativeVideo, nativeMediaUrl, isBunnyVideo, useBunnyIframeFallback, iframeOrigin, scheduleControlsHide]);
 
-    // Attach HLS.js / native source for Bunny Stream & direct videos so playbackRate & quality work natively
+    // Attach HLS.js / native source for Bunny Stream & direct videos so playbackRate & quality work everywhere
     useEffect(() => {
         if (!useNativeVideo || !nativeMediaUrl || !videoElement) return;
         const videoEl = videoElement;
@@ -987,11 +1020,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         const isHls = nativeMediaUrl.toLowerCase().includes('.m3u8');
         if (isHls) {
             if (Hls.isSupported()) {
+                let recoveredMediaError = false;
+                let retriedNetworkError = false;
+                // Disable worker (blob: Web Worker fails under strict CSP / Service Workers / WebViews outside dev preview)
                 const hls = new Hls({
-                    enableWorker: true,
+                    enableWorker: false,
                     lowLatencyMode: false,
                     backBufferLength: 60,
                     capLevelToPlayerSize: false,
+                    startLevel: -1,
                 });
                 hlsInstanceRef.current = hls;
                 hls.loadSource(nativeMediaUrl);
@@ -999,24 +1036,13 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
                     try {
-                        videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
-                        videoEl.playbackRate = pendingSpeedRef.current || 1;
+                        const rate = pendingSpeedRef.current || 1;
+                        videoEl.defaultPlaybackRate = rate;
+                        videoEl.playbackRate = rate;
                     } catch {}
 
-                    // Extract available resolutions strictly capped at 1080p max
-                    try {
-                        const heights = Array.from(
-                            new Set(
-                                (hls.levels || [])
-                                    .map((lvl) => Number(lvl.height || 0))
-                                    .filter((h) => h >= 144 && h <= 1080)
-                            )
-                        ).sort((a, b) => b - a);
-                        if (heights.length > 0) {
-                            setAvailableQualities(heights);
-                        }
-                        applyHlsQuality(hls, selectedQualityRef.current);
-                    } catch {}
+                    setAvailableQualities([720, 480]);
+                    applyHlsQuality(hls, selectedQualityRef.current);
                 });
 
                 hls.on(Hls.Events.LEVEL_SWITCHED, () => {
@@ -1030,15 +1056,31 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 });
 
                 hls.on(Hls.Events.ERROR, (_event, data) => {
-                    if (data.fatal) {
-                        hls.destroy();
-                        if (hlsInstanceRef.current === hls) {
-                            hlsInstanceRef.current = null;
-                        }
-                        if (isBunnyVideo) {
-                            setAvailableQualities([1080, 720, 480, 360]);
-                            setUseBunnyIframeFallback(true);
-                        }
+                    if (!data.fatal) return;
+                    if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredMediaError) {
+                        recoveredMediaError = true;
+                        hls.recoverMediaError();
+                        return;
+                    }
+                    if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !retriedNetworkError) {
+                        retriedNetworkError = true;
+                        hls.startLoad();
+                        return;
+                    }
+
+                    hls.destroy();
+                    if (hlsInstanceRef.current === hls) {
+                        hlsInstanceRef.current = null;
+                    }
+
+                    if (!hlsLoadSourceFallbackDirect && parsedVideo?.hlsUrl && nativeMediaUrl !== parsedVideo.hlsUrl) {
+                        setHlsLoadSourceFallbackDirect(true);
+                        return;
+                    }
+
+                    if (isBunnyVideo) {
+                        setAvailableQualities([720, 480]);
+                        setUseBunnyIframeFallback(true);
                     }
                 });
 
@@ -1049,12 +1091,19 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     }
                 };
             } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
-                videoEl.src = nativeMediaUrl;
-                videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
-                videoEl.playbackRate = pendingSpeedRef.current || 1;
+                setAvailableQualities([720, 480]);
+                const safariUrl = buildSafariQualityUrl(nativeMediaUrl, selectedQualityRef.current);
+                videoEl.src = safariUrl;
+                const rate = pendingSpeedRef.current || 1;
+                videoEl.defaultPlaybackRate = rate;
+                videoEl.playbackRate = rate;
                 const onErr = () => {
+                    if (!hlsLoadSourceFallbackDirect && parsedVideo?.hlsUrl && nativeMediaUrl !== parsedVideo.hlsUrl) {
+                        setHlsLoadSourceFallbackDirect(true);
+                        return;
+                    }
                     if (isBunnyVideo) {
-                        setAvailableQualities([1080, 720, 480, 360]);
+                        setAvailableQualities([720, 480]);
                         setUseBunnyIframeFallback(true);
                     }
                 };
@@ -1063,15 +1112,16 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     videoEl.removeEventListener('error', onErr);
                 };
             } else if (isBunnyVideo) {
-                setAvailableQualities([1080, 720, 480, 360]);
+                setAvailableQualities([720, 480]);
                 setUseBunnyIframeFallback(true);
             }
         } else {
             videoEl.src = nativeMediaUrl;
-            videoEl.defaultPlaybackRate = pendingSpeedRef.current || 1;
-            videoEl.playbackRate = pendingSpeedRef.current || 1;
+            const rate = pendingSpeedRef.current || 1;
+            videoEl.defaultPlaybackRate = rate;
+            videoEl.playbackRate = rate;
         }
-    }, [videoElement, useNativeVideo, nativeMediaUrl, isBunnyVideo, applyHlsQuality]);
+    }, [videoElement, useNativeVideo, nativeMediaUrl, isBunnyVideo, hlsLoadSourceFallbackDirect, parsedVideo?.hlsUrl, applyHlsQuality, buildSafariQualityUrl]);
 
     // Mount official YouTube IFrame Player API when playing YouTube videos
     useEffect(() => {
@@ -1312,8 +1362,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         seekPreviewTimeRef.current = null;
         setSeekPreviewTime(null);
         setUseBunnyIframeFallback(false);
-        selectedQualityRef.current = 'auto';
-        setSelectedQuality('auto');
+        setHlsLoadSourceFallbackDirect(false);
+        selectedQualityRef.current = 720;
+        setSelectedQuality(720);
         setAvailableQualities([]);
         clearSpeedRetryTimers();
         setIsPlaying(false);
@@ -2044,7 +2095,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             {useNativeVideo ? (
                                                 <video
                                                     ref={handleVideoNodeRef}
-                                                    key={nativeMediaUrl}
+                                                    key={currentVideo?.id || 'native-video'}
                                                     className="relative z-10 w-full h-full object-contain bg-black"
                                                     playsInline
                                                     preload="metadata"
@@ -2124,7 +2175,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     onEnded={() => setIsPlaying(false)}
                                                     onError={() => {
                                                         if (isBunnyVideo) {
-                                                            setAvailableQualities([1080, 720, 480, 360]);
+                                                            setAvailableQualities([720, 480]);
                                                             setUseBunnyIframeFallback(true);
                                                         }
                                                     }}
@@ -2291,8 +2342,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            {/* Multi-Quality Selector (Max 1080p) — shown when selectable adaptive levels exist */}
-                                            {availableQualities.length > 0 && (
+                                            {/* Strict 2-Quality Selector (720p and 480p only) */}
+                                            {(availableQualities.length > 0 || isBunnyVideo) && (
                                               <div ref={qualityMenuRef} className="relative">
                                                   <button
                                                       type="button"
@@ -2303,39 +2354,18 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                       aria-expanded={isQualityMenuOpen}
                                                       aria-haspopup="menu"
                                                       className="px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-[#1E293B] text-sky-400 font-mono font-bold hover:text-sky-300 hover:border-sky-500/40 flex items-center gap-1 cursor-pointer tabular-nums transition-colors"
-                                                      title={isArabic ? 'تغيير جودة الفيديو (الحد الأقصى 1080p)' : 'Video quality (Max 1080p)'}
+                                                      title={isArabic ? 'تغيير جودة الفيديو (480p / 720p)' : 'Video quality (480p / 720p)'}
                                                   >
                                                       <Settings2 className="w-3.5 h-3.5" />
-                                                      <span>{selectedQuality === 'auto' ? (isArabic ? 'تلقائي' : 'Auto') : `${selectedQuality}p`}</span>
+                                                      <span>{selectedQuality}p</span>
                                                   </button>
 
                                                   {isQualityMenuOpen && (
                                                       <div
                                                           role="menu"
-                                                          className="absolute bottom-full end-0 mb-2 min-w-[144px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
+                                                          className="absolute bottom-full end-0 mb-2 min-w-[132px] p-1.5 rounded-xl bg-[#131C2E] border border-[#1E293B] text-slate-200 shadow-2xl z-[90] flex flex-col gap-0.5"
                                                       >
-                                                          <button
-                                                              type="button"
-                                                              role="menuitem"
-                                                              onClick={(e) => {
-                                                                  e.stopPropagation();
-                                                                  handleQualityChange('auto');
-                                                              }}
-                                                              className={cn(
-                                                                  "w-full cursor-pointer text-xs font-bold flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors text-start",
-                                                                  selectedQuality === 'auto'
-                                                                      ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
-                                                                      : "hover:bg-[#0F172A] text-slate-300"
-                                                              )}
-                                                          >
-                                                              <span>{isArabic ? 'تلقائي (Auto)' : 'Auto (Max 1080p)'}</span>
-                                                              {selectedQuality === 'auto' && (
-                                                                  <span className="text-[10px] text-amber-400">
-                                                                      {isArabic ? 'نشط' : 'On'}
-                                                                  </span>
-                                                              )}
-                                                          </button>
-                                                          {availableQualities.filter((q) => q <= 1080).map((q) => (
+                                                          {ALLOWED_QUALITY_OPTIONS.map((q) => (
                                                               <button
                                                                   key={q}
                                                                   type="button"
@@ -2351,7 +2381,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                                           : "hover:bg-[#0F172A] text-slate-300"
                                                                   )}
                                                               >
-                                                                  <span>{q}p{q >= 720 ? ' HD' : ''}</span>
+                                                                  <span>{q}p{q === 720 ? ' HD' : ''}</span>
                                                                   {selectedQuality === q && (
                                                                       <span className="text-[10px] text-amber-400 font-sans">
                                                                           {isArabic ? 'نشط' : 'On'}

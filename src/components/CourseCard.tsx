@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useMemo, memo } from 'react';
+import { useMemo, useState, useEffect, memo } from 'react';
 import Image from 'next/image';
 import { Lock, PlayCircle, Star, Eye, CheckCircle, Layers } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +27,14 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
   const { user } = useUser();
   const { t } = useTranslation();
   const firestore = useFirestore();
+  const [accessTick, setAccessTick] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onRefresh = () => setAccessTick((v) => v + 1);
+    window.addEventListener('course_access_updated', onRefresh);
+    return () => window.removeEventListener('course_access_updated', onRefresh);
+  }, []);
 
   const isOwner = user && !user.isAnonymous && user.uid === course.teacherId;
 
@@ -38,7 +46,7 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
     return doc(firestore, `students/${targetUid}/courseAccess`, course.id);
   }, [firestore, user?.uid, activeStudentId, course.id]);
 
-  const { data: courseAccessDoc, isLoading: isAccessLoading } = useDoc(accessRef);
+  const { data: courseAccessDoc } = useDoc(accessRef);
 
   // Also check local cache for immediate feedback
   const localAccess = useMemo(() => {
@@ -49,9 +57,25 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
     } catch (e) {
       return null;
     }
-  }, [course.id]);
+  }, [course.id, accessTick]);
 
   const effectiveAccess = courseAccessDoc || localAccess;
+
+  const viewLimitInfo = useMemo(() => {
+    if (!course.locked || isOwner) return null;
+    const rawLimit = Number(effectiveAccess?.viewLimit ?? course.viewLimit ?? 3);
+    const viewLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(3, Math.max(1, Math.round(rawLimit))) : 3;
+    const usedViews = Number(effectiveAccess?.viewCount ?? 0);
+    const hasUnlockedRecord = Boolean(
+      effectiveAccess && (
+        effectiveAccess.fullAccess ||
+        effectiveAccess.granted ||
+        (Array.isArray(effectiveAccess.unlockedUnitIds) && effectiveAccess.unlockedUnitIds.length > 0)
+      )
+    );
+    const remainingViews = Math.max(0, viewLimit - usedViews);
+    return { viewLimit, remainingViews, hasUnlockedRecord };
+  }, [course.locked, course.viewLimit, isOwner, effectiveAccess]);
 
   const hasAccess = useMemo(() => {
     if (isOwner || !course.locked) return true;
@@ -74,6 +98,31 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
   const isLockedForUser = course.locked && !hasAccess;
   const isCompleted = progress !== undefined && progress >= 95;
   const primarySubject = course.subjects?.[0];
+
+  const renderRemainingViewsLine = (compact = false) => {
+    if (!viewLimitInfo) return null;
+    const isZero = viewLimitInfo.hasUnlockedRecord && viewLimitInfo.remainingViews === 0;
+    return (
+      <div
+        className={cn(
+          "flex items-center gap-1.5 font-bold tabular-nums rounded-lg border px-2 py-1",
+          compact ? "text-[10px] sm:text-[11px] w-full" : "text-[11px]",
+          viewLimitInfo.hasUnlockedRecord
+            ? isZero
+              ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50"
+              : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"
+            : "bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+        )}
+      >
+        <Eye className={cn("w-3 h-3 shrink-0", isZero ? "text-rose-500" : "text-amber-500")} />
+        <span className="truncate">
+          {viewLimitInfo.hasUnlockedRecord
+            ? `المشاهدات المتبقية: ${viewLimitInfo.remainingViews} من ${viewLimitInfo.viewLimit}`
+            : `المشاهدات المتاحة: ${viewLimitInfo.viewLimit}`}
+        </span>
+      </div>
+    );
+  };
 
   const renderActionButton = (compact = false) => {
     if (isOwner) {
@@ -208,6 +257,7 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
                     {t(primarySubject)}
                   </Badge>
                 )}
+                {renderRemainingViewsLine(false)}
               </div>
             </div>
 
@@ -332,6 +382,7 @@ const CourseCardComponent = ({ course, teacher, progress, layout = 'grid' }: Cou
                 </Badge>
               )}
             </div>
+            {renderRemainingViewsLine(true)}
             {/* Action Button: Watch Now or Unlock & Buy */}
             {renderActionButton(true)}
         </CardFooter>

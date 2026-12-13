@@ -29,6 +29,7 @@ import { KeyRound, Send, Layers, BookOpen, CheckCircle2, ShieldCheck, Sparkles, 
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { buildShareCodeCandidates } from '@/lib/share-codes';
 
 export interface UnlockCollectionDialogProps {
   isOpen: boolean;
@@ -135,8 +136,8 @@ export function UnlockCollectionDialog({
       return;
     }
 
-    const cleanCode = code.toUpperCase().trim();
-    if (!cleanCode) {
+    const codeCandidates = buildShareCodeCandidates(code);
+    if (codeCandidates.length === 0) {
       setError(isArabic ? "يرجى إدخال كود تفعيل صحيح." : "Please enter a valid share code.");
       setIsSubmitting(false);
       return;
@@ -157,59 +158,89 @@ export function UnlockCollectionDialog({
         return;
       }
 
-      const effectiveStudentId = profile?.id || 
-        (typeof window !== 'undefined' ? localStorage.getItem('viewingStudentId') : null) || 
-        currentUser.uid;
+      const codeFilterOp = codeCandidates.length === 1 ? '==' : 'in';
+      const codeFilterVal = codeCandidates.length === 1 ? codeCandidates[0] : codeCandidates;
 
-      // Query share codes collection for this teacher
-      const shareCodesRef = firestoreCollection(firestore, 'teachers', teacher.id, 'share_codes');
-      
-      // First try matching code specifically tagged for this collection
-      const qSpecific = query(
-        shareCodesRef, 
-        where("code", "==", cleanCode), 
-        where("collectionId", "==", collectionData.id), 
-        where("used", "==", false), 
-        limit(1)
-      );
-      let querySnapshot = await getDocs(qSpecific);
-
-      // If not found with collectionId, check if it's a general code with this exact string
-      if (querySnapshot.empty) {
-        const qGeneral = query(
-          shareCodesRef, 
-          where("code", "==", cleanCode), 
-          where("used", "==", false), 
-          limit(1)
-        );
-        const generalSnap = await getDocs(qGeneral);
-        if (!generalSnap.empty) {
-          const docData = generalSnap.docs[0].data();
-          // Allow if explicitly for this collection, or if untargeted/universal
-          if (!docData.courseId && (!docData.collectionId || docData.collectionId === collectionData.id)) {
-            querySnapshot = generalSnap;
+      // Query share_codes and legacy shareCodes collections for this teacher (and root share_codes fallback)
+      let matchedDoc: any = null;
+      for (const subcoll of ['share_codes', 'shareCodes']) {
+        try {
+          const shareCodesRef = firestoreCollection(firestore, 'teachers', teacher.id, subcoll);
+          const qSpecific = query(
+            shareCodesRef,
+            where("code", codeFilterOp, codeFilterVal),
+            where("collectionId", "==", collectionData.id),
+            where("used", "==", false),
+            limit(1)
+          );
+          const specificSnap = await getDocs(qSpecific);
+          if (!specificSnap.empty) {
+            matchedDoc = specificSnap.docs[0];
+            break;
           }
+
+          const qGeneral = query(
+            shareCodesRef,
+            where("code", codeFilterOp, codeFilterVal),
+            where("used", "==", false),
+            limit(1)
+          );
+          const generalSnap = await getDocs(qGeneral);
+          if (!generalSnap.empty) {
+            const docData = generalSnap.docs[0].data();
+            if (!docData.courseId && (!docData.collectionId || docData.collectionId === collectionData.id)) {
+              matchedDoc = generalSnap.docs[0];
+              break;
+            }
+          }
+        } catch (err) {
+          console.warn(`Collection share code lookup skipped for teachers/${teacher.id}/${subcoll}:`, err);
         }
       }
 
-      if (querySnapshot.empty) {
+      if (!matchedDoc) {
+        try {
+          const rootRef = firestoreCollection(firestore, 'share_codes');
+          const qRoot = query(
+            rootRef,
+            where("code", codeFilterOp, codeFilterVal),
+            where("used", "==", false),
+            limit(1)
+          );
+          const rootSnap = await getDocs(qRoot);
+          if (!rootSnap.empty) {
+            const docData = rootSnap.docs[0].data();
+            if (!docData.courseId && (!docData.collectionId || docData.collectionId === collectionData.id)) {
+              matchedDoc = rootSnap.docs[0];
+            }
+          }
+        } catch {}
+      }
+
+      if (!matchedDoc) {
         setError(isArabic ? "كود التفعيل غير صحيح أو منتهي الصلاحية أو تم استخدامه مسبقاً لهذه المجموعة." : "Invalid, expired, or already used share code for this collection.");
         setIsSubmitting(false);
         return;
       }
 
+      const realStudentBarcode = profile?.barcodeId ||
+        (typeof window !== 'undefined' ? (localStorage.getItem('student_barcode') || localStorage.getItem('studentBarcode')) : null) ||
+        currentUser.uid;
+      const studentName = profile?.name || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Student');
+
       const batch = writeBatch(firestore);
-      const shareCodeDoc = querySnapshot.docs[0];
+      const shareCodeDoc = matchedDoc;
       
       batch.update(shareCodeDoc.ref, { 
         used: true, 
-        usedBy: effectiveStudentId, 
+        usedBy: realStudentBarcode, 
         usedByUid: currentUser.uid,
+        usedByName: studentName,
         usedAt: serverTimestamp() 
       });
 
-      // 1. Grant direct collection access in student subcollection
-      const collectionAccessRef = doc(firestore, `students/${effectiveStudentId}/courseCollectionAccess`, collectionData.id);
+      // 1. Grant direct collection access strictly under authenticated currentUser.uid
+      const collectionAccessRef = doc(firestore, `students/${currentUser.uid}/courseCollectionAccess`, collectionData.id);
       batch.set(collectionAccessRef, {
         collectionId: collectionData.id,
         teacherId: teacher.id,
@@ -218,27 +249,15 @@ export function UnlockCollectionDialog({
         grantedVia: 'code',
       }, { merge: true });
 
-      // If auth UID is different from student ID, also mirror to auth UID
-      if (currentUser.uid !== effectiveStudentId) {
-        const altCollectionAccessRef = doc(firestore, `students/${currentUser.uid}/courseCollectionAccess`, collectionData.id);
-        batch.set(altCollectionAccessRef, {
-          collectionId: collectionData.id,
-          teacherId: teacher.id,
-          fullAccess: true,
-          unlockedAt: serverTimestamp(),
-          grantedVia: 'code',
-        }, { merge: true });
-      }
-
-      // 2. Grant access to all courses in the collection
+      // 2. Grant access to all courses in the collection under authenticated currentUser.uid
       const allCourseIds = Array.from(new Set([
         ...(collectionData.courseIds || []),
         ...((collectionData.customItems || []).map(i => i.courseId).filter(Boolean) as string[])
       ]));
 
       for (const cId of allCourseIds) {
-        const accessRef = doc(firestore, `students/${effectiveStudentId}/courseAccess`, cId);
-        const payload = {
+        const accessRef = doc(firestore, `students/${currentUser.uid}/courseAccess`, cId);
+        batch.set(accessRef, {
           courseId: cId,
           teacherId: teacher.id,
           fullAccess: true,
@@ -246,34 +265,28 @@ export function UnlockCollectionDialog({
           viewCount: 0,
           viewLimit: 3,
           grantedVia: 'collection_code',
-        };
-        batch.set(accessRef, payload, { merge: true });
-
-        if (currentUser.uid !== effectiveStudentId) {
-          const altCourseRef = doc(firestore, `students/${currentUser.uid}/courseAccess`, cId);
-          batch.set(altCourseRef, payload, { merge: true });
-        }
-      }
-
-      // 3. Anti-exploit check: grant 70 XP once per collection unlock
-      const xpClaimedKey = `claimed_collection_xp_${effectiveStudentId}_${collectionData.id}`;
-      const hasClaimedLocal = typeof window !== 'undefined' ? localStorage.getItem(xpClaimedKey) === 'true' : false;
-      
-      if (!hasClaimedLocal) {
-        if (typeof window !== 'undefined') localStorage.setItem(xpClaimedKey, 'true');
-        const studentRef = doc(firestore, 'students', effectiveStudentId);
-        batch.set(studentRef, {
-          xp: increment(70),
-          [`claimedCollectionXp.${collectionData.id}`]: true
         }, { merge: true });
-
-        if (typeof window !== 'undefined') {
-          const curXp = parseInt(localStorage.getItem('student-xp-' + effectiveStudentId) || '0', 10);
-          localStorage.setItem('student-xp-' + effectiveStudentId, (curXp + 70).toString());
-        }
       }
 
       await batch.commit();
+
+      // 3. Non-fatal XP bonus write after commit
+      try {
+        const xpClaimedKey = `claimed_collection_xp_${currentUser.uid}_${collectionData.id}`;
+        const hasClaimedLocal = typeof window !== 'undefined' ? localStorage.getItem(xpClaimedKey) === 'true' : false;
+        if (!hasClaimedLocal) {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(xpClaimedKey, 'true');
+            const curXp = parseInt(localStorage.getItem('student-xp-' + currentUser.uid) || '0', 10);
+            localStorage.setItem('student-xp-' + currentUser.uid, (curXp + 70).toString());
+          }
+          const studentRef = doc(firestore, 'students', currentUser.uid);
+          setDoc(studentRef, {
+            xp: increment(70),
+            [`claimedCollectionXp.${collectionData.id}`]: true
+          }, { merge: true }).catch(() => {});
+        }
+      } catch {}
 
       // Mirror to local cache for instant reactive updates without network lag
       if (typeof window !== 'undefined') {

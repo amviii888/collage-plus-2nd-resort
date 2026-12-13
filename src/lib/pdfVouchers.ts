@@ -117,6 +117,7 @@ function drawQrCodeBW(
 
 export async function generateShareCodesPdfVouchers({
   codes,
+  teacherName,
   appName = 'Mol5saty',
   courseTitle,
   fileNamePrefix,
@@ -135,20 +136,20 @@ export async function generateShareCodesPdfVouchers({
     } catch {}
   }
 
-  const CARDS_PER_PAGE = 8; // 2 columns x 4 rows per A4 page (simple B&W printable grid)
+  const CARDS_PER_PAGE = 10; // 2 columns x 5 rows per A4 page (simple B&W printable grid)
   const totalPages = Math.ceil(codes.length / CARDS_PER_PAGE);
 
   // 2x A4 resolution (96 DPI * 2)
   const PAGE_W = 1588;
   const PAGE_H = 2246;
   const MARGIN_X = 56;
-  const HEADER_H = 126;
-  const GRID_TOP = 156;
-  const GRID_BOTTOM = 2168;
-  const GAP_X = 32;
-  const GAP_Y = 28;
+  const HEADER_H = 120;
+  const GRID_TOP = 146;
+  const GRID_BOTTOM = 2192;
+  const GAP_X = 30;
+  const GAP_Y = 22;
   const CARD_W = Math.floor((PAGE_W - MARGIN_X * 2 - GAP_X) / 2);
-  const CARD_H = Math.floor((GRID_BOTTOM - GRID_TOP - GAP_Y * 3) / 4);
+  const CARD_H = Math.floor((GRID_BOTTOM - GRID_TOP - GAP_Y * 4) / 5);
 
   const textFontFamily = `'Cairo', 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif`;
   const monoFontFamily = `'JetBrains Mono', 'SFMono-Regular', Consolas, 'Courier New', monospace`;
@@ -161,6 +162,7 @@ export async function generateShareCodesPdfVouchers({
     codes[0]?.scopeTitle ||
     'Share_Codes';
 
+  const cleanTeacherName = (teacherName || '').trim();
   const cleanApp = sanitizeExportFileSegment(appName, 'Mol5saty');
   const cleanCourse = sanitizeExportFileSegment(fileNamePrefix || resolvedTitle, 'Share_Codes');
   const finalFileName = cleanCourse.toLowerCase().includes(cleanApp.toLowerCase())
@@ -193,20 +195,20 @@ export async function generateShareCodesPdfVouchers({
     ctx.direction = 'ltr';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `800 28px ${textFontFamily}`;
-    ctx.fillText(appName, MARGIN_X, 74);
+    ctx.font = `800 26px ${textFontFamily}`;
+    ctx.fillText(appName, MARGIN_X, 68);
 
-    ctx.font = `600 22px ${textFontFamily}`;
+    ctx.font = `600 20px ${textFontFamily}`;
     const headerCourseIsRtl = hasArabicText(resolvedTitle);
     ctx.direction = headerCourseIsRtl ? 'rtl' : 'ltr';
     ctx.textAlign = 'left';
     const headerTitleLine = wrapTextLines(ctx, resolvedTitle, PAGE_W - MARGIN_X * 2 - 260, 1)[0];
-    ctx.fillText(headerTitleLine, MARGIN_X, 108);
+    ctx.fillText(headerTitleLine, MARGIN_X, 102);
 
     ctx.direction = 'ltr';
     ctx.textAlign = 'right';
-    ctx.font = `700 21px ${textFontFamily}`;
-    ctx.fillText(`Page ${pageIdx + 1} / ${totalPages} (${codes.length})`, PAGE_W - MARGIN_X, 94);
+    ctx.font = `700 20px ${textFontFamily}`;
+    ctx.fillText(`Page ${pageIdx + 1} / ${totalPages} (${codes.length})`, PAGE_W - MARGIN_X, 88);
 
     ctx.beginPath();
     ctx.moveTo(MARGIN_X, HEADER_H);
@@ -215,7 +217,7 @@ export async function generateShareCodesPdfVouchers({
     ctx.strokeStyle = '#000000';
     ctx.stroke();
 
-    // Render 2x4 Simple Black & White Card Grid
+    // Render 2x5 Simple Black & White Card Grid
     pageCodes.forEach((c, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
@@ -233,33 +235,33 @@ export async function generateShareCodesPdfVouchers({
       ctx.strokeRect(x, y, CARD_W, CARD_H);
       ctx.setLineDash([]);
 
-      // Split into Left side (Course, Views, App Name) & Right side (QR + Code)
-      const rightPanelW = 246;
+      // Split into Left side (App Name, Course, Teacher, Views) & Right side (QR + Code)
+      const rightPanelW = 224;
       const splitX = x + CARD_W - rightPanelW;
 
       ctx.beginPath();
-      ctx.moveTo(splitX, y + 20);
-      ctx.lineTo(splitX, y + CARD_H - 20);
+      ctx.moveTo(splitX, y + 18);
+      ctx.lineTo(splitX, y + CARD_H - 18);
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#000000';
       ctx.stroke();
 
-      // --- LEFT SIDE: Course Name, Views, App Name ---
-      const leftX = x + 28;
-      const leftMaxW = splitX - leftX - 24;
+      // --- LEFT SIDE: App Name, Course Name, Teacher Name, Views ---
+      const leftX = x + 26;
+      const leftMaxW = splitX - leftX - 22;
 
       // 1. App Name
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.font = `900 24px ${textFontFamily}`;
+      ctx.font = `900 22px ${textFontFamily}`;
       ctx.fillStyle = '#000000';
-      ctx.fillText(appName, leftX, y + 32);
+      ctx.fillText(appName, leftX, y + 24);
 
       // Thin horizontal black line under app name
       ctx.beginPath();
-      ctx.moveTo(leftX, y + 72);
-      ctx.lineTo(splitX - 24, y + 72);
+      ctx.moveTo(leftX, y + 60);
+      ctx.lineTo(splitX - 22, y + 60);
       ctx.lineWidth = 1;
       ctx.strokeStyle = '#000000';
       ctx.stroke();
@@ -277,14 +279,29 @@ export async function generateShareCodesPdfVouchers({
       ctx.direction = scopeIsRtl ? 'rtl' : 'ltr';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.font = `800 26px ${textFontFamily}`;
+      ctx.font = `800 23px ${textFontFamily}`;
       ctx.fillStyle = '#000000';
       const scopeLines = wrapTextLines(ctx, rawScope, leftMaxW, 2);
       scopeLines.forEach((line, lIdx) => {
-        ctx.fillText(line, leftX, y + 96 + lIdx * 40);
+        ctx.fillText(line, leftX, y + 76 + lIdx * 34);
       });
 
-      // 3. Views Count (plain crisp B&W text at bottom-left)
+      // 3. Teacher / Professor Name
+      if (cleanTeacherName) {
+        const teacherLabel = hasArabicText(cleanTeacherName)
+          ? `الأستاذ: ${cleanTeacherName}`
+          : `Prof: ${cleanTeacherName}`;
+        ctx.direction = hasArabicText(teacherLabel) ? 'rtl' : 'ltr';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = `700 20px ${textFontFamily}`;
+        ctx.fillStyle = '#000000';
+        const teacherY = y + 76 + scopeLines.length * 34 + 14;
+        const teacherLines = wrapTextLines(ctx, teacherLabel, leftMaxW, 1);
+        ctx.fillText(teacherLines[0], leftX, teacherY);
+      }
+
+      // 4. Views Count (plain crisp B&W text at bottom-left)
       const rawLimit = Number(c.allowedViews ?? c.viewLimit ?? 3);
       const limitVal =
         Number.isFinite(rawLimit) && rawLimit > 0
@@ -296,28 +313,28 @@ export async function generateShareCodesPdfVouchers({
       ctx.direction = 'rtl';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
-      ctx.font = `700 23px ${textFontFamily}`;
+      ctx.font = `700 21px ${textFontFamily}`;
       ctx.fillStyle = '#000000';
-      ctx.fillText(viewsText, leftX, y + CARD_H - 32);
+      ctx.fillText(viewsText, leftX, y + CARD_H - 24);
 
       // --- RIGHT SIDE: Scannable QR Code + Code Text Underneath ---
-      const qrSize = 186;
+      const qrSize = 172;
       const rightCenterX = splitX + rightPanelW / 2;
       const qrX = Math.round(rightCenterX - qrSize / 2);
-      const qrY = y + 32;
+      const qrY = y + 54;
       drawQrCodeBW(ctx, c.code, qrX, qrY, qrSize);
 
       ctx.direction = 'ltr';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      let codeFontPx = 30;
+      let codeFontPx = 26;
       ctx.font = `900 ${codeFontPx}px ${monoFontFamily}`;
-      while (codeFontPx > 16 && ctx.measureText(c.code).width > rightPanelW - 24) {
+      while (codeFontPx > 15 && ctx.measureText(c.code).width > rightPanelW - 20) {
         codeFontPx -= 1;
         ctx.font = `900 ${codeFontPx}px ${monoFontFamily}`;
       }
       ctx.fillStyle = '#000000';
-      ctx.fillText(c.code, rightCenterX, qrY + qrSize + 22);
+      ctx.fillText(c.code, rightCenterX, qrY + qrSize + 20);
 
       ctx.restore();
     });

@@ -22,7 +22,9 @@ import {
   FileSpreadsheet, 
   UserCheck, 
   Info,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles,
+  Edit
 } from 'lucide-react';
 import { getAdminCustomTeacherCodes, normalizeImagePath } from '@/lib/professors-registry';
 import * as XLSX from 'xlsx';
@@ -33,9 +35,11 @@ interface TeacherInfoModalProps {
   onClose: () => void;
   teacher: any | null;
   allStudents: any[];
+  onExtendLimit?: (teacher: any) => void;
+  onEditLink?: (teacher: any) => void;
 }
 
-export function TeacherInfoModal({ isOpen, onClose, teacher, allStudents }: TeacherInfoModalProps) {
+export function TeacherInfoModal({ isOpen, onClose, teacher, allStudents, onExtendLimit, onEditLink }: TeacherInfoModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Determine the primary code of this teacher
@@ -272,12 +276,42 @@ export function TeacherInfoModal({ isOpen, onClose, teacher, allStudents }: Teac
           </div>
         </div>
 
-        <DialogFooter className="pt-3 border-t border-[#1E293B]">
+        <DialogFooter className="pt-3 border-t border-[#1E293B] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onExtendLimit && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  onExtendLimit(teacher);
+                }}
+                className="bg-[#131C2E] hover:bg-[#1E293B] text-[#F59E0B] border-[#F59E0B]/40 text-xs font-bold gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Extend Code Limit (توسيع حد الأكواد)</span>
+              </Button>
+            )}
+            {onEditLink && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  onEditLink(teacher);
+                }}
+                className="bg-[#131C2E] hover:bg-[#1E293B] text-[#3B82F6] border-[#3B82F6]/40 text-xs font-bold gap-1.5 cursor-pointer"
+              >
+                <Edit className="w-3.5 h-3.5" />
+                <span>Edit Code & Portal</span>
+              </Button>
+            )}
+          </div>
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="w-full sm:w-auto bg-[#131C2E] hover:bg-[#1E293B] text-slate-300 border-[#1E293B] text-xs font-bold"
+            className="w-full sm:w-auto bg-[#131C2E] hover:bg-[#1E293B] text-slate-300 border-[#1E293B] text-xs font-bold cursor-pointer"
           >
             إغلاق
           </Button>

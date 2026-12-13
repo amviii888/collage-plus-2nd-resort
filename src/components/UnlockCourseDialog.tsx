@@ -25,6 +25,8 @@ import type { Course, ShareCode } from '@/lib/types';
 import { useTranslation } from 'react-i18next';
 import { KeyRound, Sparkles, CheckCircle2, ShieldCheck } from 'lucide-react';
 
+import { buildShareCodeCandidates } from '@/lib/share-codes';
+
 interface UnlockCourseDialogProps {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
@@ -72,8 +74,8 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
       return;
     }
 
-    const cleanCode = code.toUpperCase().trim();
-    if (!cleanCode) {
+    const codeCandidates = buildShareCodeCandidates(code);
+    if (codeCandidates.length === 0) {
       setError("يرجى إدخال كود الوصول.");
       setIsSubmitting(false);
       return;
@@ -103,6 +105,8 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
 
       const courseTeacherId = (courseSnap.data() as any)?.teacherId;
       const candidateTeacherIds = Array.from(new Set([teacherId, courseTeacherId].filter((v): v is string => typeof v === 'string' && v.trim().length > 0)));
+      const codeFilterOp = codeCandidates.length === 1 ? '==' : 'in';
+      const codeFilterVal = codeCandidates.length === 1 ? codeCandidates[0] : codeCandidates;
 
       let matchedDoc: any = null;
       for (const tid of candidateTeacherIds) {
@@ -111,7 +115,7 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
             const shareCodesRef = collection(firestore, 'teachers', tid, subcoll);
             const q = query(
               shareCodesRef,
-              where("code", "==", cleanCode),
+              where("code", codeFilterOp, codeFilterVal),
               where("used", "==", false),
               limit(1)
             );
@@ -132,7 +136,7 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
           const rootShareCodesRef = collection(firestore, 'share_codes');
           const qRoot = query(
             rootShareCodesRef,
-            where("code", "==", cleanCode),
+            where("code", codeFilterOp, codeFilterVal),
             where("used", "==", false),
             limit(1)
           );
@@ -193,7 +197,7 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
         // Full course or collection redemption
         batch.set(accessRef, { 
           courseId: targetCourseId, 
-          teacherId: teacherId, 
+          teacherId: effectiveTeacherId, 
           fullAccess: true,
           unlockedAt: serverTimestamp(),
           viewCount: 0,
@@ -202,23 +206,23 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
         }, { merge: true });
       }
 
-      // Grant 70 XP once per course unlock
-      const xpClaimedKey = `claimed_course_xp_${currentUser.uid}_${targetCourseId}`;
-      const hasClaimedLocal = localStorage.getItem(xpClaimedKey) === 'true';
-      
-      if (!hasClaimedLocal) {
-        localStorage.setItem(xpClaimedKey, 'true');
-        const studentRef = doc(firestore, 'students', currentUser.uid);
-        batch.set(studentRef, {
-          xp: increment(70),
-          [`claimedCourseXp.${targetCourseId}`]: true
-        }, { merge: true });
-
-        const curXp = parseInt(localStorage.getItem('student-xp-' + currentUser.uid) || '0', 10);
-        localStorage.setItem('student-xp-' + currentUser.uid, (curXp + 70).toString());
-      }
-      
       await batch.commit();
+
+      // Non-fatal XP bonus update (never blocks course activation if student doc rules/state vary)
+      try {
+        const xpClaimedKey = `claimed_course_xp_${currentUser.uid}_${targetCourseId}`;
+        const hasClaimedLocal = localStorage.getItem(xpClaimedKey) === 'true';
+        if (!hasClaimedLocal) {
+          localStorage.setItem(xpClaimedKey, 'true');
+          const curXp = parseInt(localStorage.getItem('student-xp-' + currentUser.uid) || '0', 10);
+          localStorage.setItem('student-xp-' + currentUser.uid, (curXp + 70).toString());
+          const { setDoc } = await import('firebase/firestore');
+          setDoc(doc(firestore, 'students', currentUser.uid), {
+            xp: increment(70),
+            [`claimedCourseXp.${targetCourseId}`]: true
+          }, { merge: true }).catch(() => {});
+        }
+      } catch {}
 
       // Mirror locally for instant update
       try {
@@ -233,7 +237,7 @@ export function UnlockCourseDialog({ isOpen, setIsOpen, courseId, teacherId }: U
         localStorage.setItem(cacheKey, JSON.stringify({
           ...existing,
           courseId: targetCourseId,
-          teacherId,
+          teacherId: effectiveTeacherId,
           fullAccess: codeData.type !== 'unit',
           unlockedUnitIds: updatedUnits,
           viewCount: 0,
