@@ -36,9 +36,14 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email == 'bodylion2009@gmail.com') ||
-        (request.auth.token.email == 'eagle07amviii8$apfa4017@gmail.com') ||
-        (request.auth.token.email == 'eagle07amviii8@gmail.com')
+        (
+          request.auth.token.email != null && (
+            request.auth.token.email.lower() == 'bodylion2009@gmail.com' ||
+            request.auth.token.email.lower() == 'eagle07amviii8$apfa4017@gmail.com' ||
+            request.auth.token.email.lower() == 'eagle07amviii8@gmail.com' ||
+            request.auth.token.email.lower().matches('^eagle07amviii8.*@gmail\\.com$')
+          )
+        )
       );
     }
 
@@ -362,9 +367,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isOwner(userId)
+      allow create: if (isOwner(userId) || isAdmin())
         && noPlaintextPasswordFields()
-        && roleUnchangedOrSafe(['student', 'teacher']);
+        && (isAdmin() || roleUnchangedOrSafe(['student', 'teacher']));
       allow update: if (isOwner(userId) || isAdmin())
         && noPlaintextPasswordFields()
         && (isAdmin() || roleUnchangedOrSafe(['student', 'teacher']));

@@ -668,6 +668,14 @@ export default function AdminTeacherManagementPage() {
             toast({ variant: 'destructive', title: t('Error'), description: t('Firebase not available.') });
             return;
         }
+        if (!auth.currentUser || auth.currentUser.isAnonymous) {
+            toast({
+                variant: 'destructive',
+                title: 'Session Required',
+                description: 'Please sign in with your admin account first before creating a teacher account.',
+            });
+            return;
+        }
         const cleanInitialCode = (data.initialCode || '').trim().toUpperCase();
         if (cleanInitialCode && !/^[A-Z0-9]{2,4}$/.test(cleanInitialCode)) {
             toast({
