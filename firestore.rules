@@ -108,11 +108,14 @@ service cloud.firestore {
     }
 
     function isLibrarian() {
-      return isAdmin() || (
-        isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        'role' in userDocData(request.auth.uid) &&
-        userDocData(request.auth.uid).role == 'librarian'
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/librarians/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          'role' in userDocData(request.auth.uid) &&
+          userDocData(request.auth.uid).role is string &&
+          userDocData(request.auth.uid).role.lower() == 'librarian'
+        )
       );
     }
 
@@ -135,6 +138,11 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if isOwner(uid);
       allow list, create, update, delete: if false;
+    }
+
+    match /librarians/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list, create, update, delete: if isAdmin();
     }
 
     match /system_security/{docId} {

@@ -49,22 +49,23 @@ function UserProfile() {
         }
     }, [user]);
 
-    const hasLocalTeacherSession = typeof window !== 'undefined' && (
+    const isLibrarian = typeof window !== 'undefined' && localStorage.getItem('is_librarian') === 'true';
+    const hasLocalTeacherSession = !isLibrarian && typeof window !== 'undefined' && (
         localStorage.getItem('teacher_session') === 'true' ||
         !!localStorage.getItem('teacherId')
     );
-    const hasLocalStudentSession = typeof window !== 'undefined' && (
+    const hasLocalStudentSession = !isLibrarian && typeof window !== 'undefined' && (
         !!localStorage.getItem('viewingStudentId') ||
         !!localStorage.getItem('studentBarcode')
     );
 
-    const isFirebaseTeacher = !!(user && !user.isAnonymous && (!user.email || !isStudentEmail(user.email)));
-    const isFirebaseStudent = !!(user && (user.isAnonymous || (user.email && isStudentEmail(user.email))));
+    const isFirebaseTeacher = !isLibrarian && !!(user && !user.isAnonymous && (!user.email || !isStudentEmail(user.email)));
+    const isFirebaseStudent = !isLibrarian && !!(user && (user.isAnonymous || (user.email && isStudentEmail(user.email))));
 
-    // Strict priority hierarchy: Real teacher account always overrides stale student localStorage
-    const isTeacher = isFirebaseTeacher || hasLocalTeacherSession;
-    const isAssistant = !isTeacher && !!assistantTeacherName;
-    const isStudent = !isTeacher && !isAssistant && (isFirebaseStudent || !!studentId || hasLocalStudentSession);
+    // Strict priority hierarchy: Librarian is separate from Teacher/Student; Teacher overrides stale student localStorage
+    const isTeacher = !isLibrarian && (isFirebaseTeacher || hasLocalTeacherSession);
+    const isAssistant = !isLibrarian && !isTeacher && !!assistantTeacherName;
+    const isStudent = !isLibrarian && !isTeacher && !isAssistant && (isFirebaseStudent || !!studentId || hasLocalStudentSession);
     
     // Purge stale student/assistant localStorage keys if actively authenticated as a teacher
     useEffect(() => {
@@ -125,7 +126,10 @@ function UserProfile() {
     let detail = isArabic ? 'غير مسجل الدخول' : 'Not Logged In';
     let pfpUrl: string | undefined = undefined;
 
-    if (isAssistant) {
+    if (isLibrarian) {
+        name = isArabic ? 'أمين المكتبة' : 'Librarian';
+        detail = isArabic ? 'لوحة أمين المكتبة' : 'Librarian Portal';
+    } else if (isAssistant) {
         name = isArabic ? 'مساعد الأستاذ' : 'Assistant';
         detail = assistantTeacherName
             ? (isArabic ? `مساعد: ${assistantTeacherName}` : `Assisting: ${assistantTeacherName}`)
@@ -161,7 +165,17 @@ function UserProfile() {
 
     return (
         <div className="flex items-center gap-3">
-            {isStudent ? (
+            {isLibrarian ? (
+                <Link href="/librarian" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'العودة للوحة أمين المكتبة' : 'Open Librarian Portal'}>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm border border-blue-500/40 group-hover:bg-blue-700 transition-colors">
+                        <BookOpen className="w-5 h-5" />
+                    </div>
+                    <div className="hidden sm:block text-start">
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{name}</p>
+                        <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 truncate max-w-[140px]">{detail}</p>
+                    </div>
+                </Link>
+            ) : isStudent ? (
                 <Link href="/profile" className="flex items-center gap-2.5 group transition-transform hover:opacity-95" title={isArabic ? 'عرض الملف الشخصي للطالب' : 'View Student Profile'}>
                     {/* Modern Academic Scholar Icon / Avatar */}
                     <div 
@@ -272,33 +286,43 @@ export function Header() {
     }, []);
 
     const [hasLocalTeacherSession, setHasLocalTeacherSession] = useState(false);
+    const [isLibrarianSession, setIsLibrarianSession] = useState(false);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const syncLocalSessions = () => {
+            const lib = localStorage.getItem('is_librarian') === 'true';
             const sid = localStorage.getItem('viewingStudentId') ||
                         localStorage.getItem('student_barcode') ||
                         localStorage.getItem('offline_student_id') ||
                         localStorage.getItem('app_student_auth_session');
             const asst = localStorage.getItem('assistantTeacherName') ||
                          localStorage.getItem('assistantForTeacherId');
-            const teacherSess = localStorage.getItem('teacher_session') === 'true' ||
-                                !!localStorage.getItem('teacherId');
+            const teacherSess = !lib && (
+                localStorage.getItem('teacher_session') === 'true' ||
+                !!localStorage.getItem('teacherId')
+            );
             const admin = localStorage.getItem('admin-session');
             const realUser = !!(user && !user.isAnonymous);
-            setIsStudentSession(!!sid);
-            setIsAssistantSession(!!asst);
+            setIsLibrarianSession(lib);
+            setIsStudentSession(!lib && !!sid);
+            setIsAssistantSession(!lib && !!asst);
             setHasLocalTeacherSession(teacherSess);
-            setHasSession(!!(realUser || sid || asst || teacherSess || admin));
+            setHasSession(!!(realUser || sid || asst || teacherSess || admin || lib));
         };
         syncLocalSessions();
         window.addEventListener('storage', syncLocalSessions);
-        return () => window.removeEventListener('storage', syncLocalSessions);
+        window.addEventListener('library_unlocked_changed', syncLocalSessions);
+        return () => {
+            window.removeEventListener('storage', syncLocalSessions);
+            window.removeEventListener('library_unlocked_changed', syncLocalSessions);
+        };
     }, [pathname, user]);
 
-    const isTeacher = !!(user && !user.isAnonymous && (!user.email || !isStudentEmail(user.email))) || hasLocalTeacherSession;
-    const isStudentUser = !isTeacher && !!(user && (user.isAnonymous || (user.email && isStudentEmail(user.email))));
-    const isStudent = !isTeacher && (isStudentUser || isStudentSession);
+    const isLibrarian = isLibrarianSession || pathname.startsWith('/librarian');
+    const isTeacher = !isLibrarian && (!!(user && !user.isAnonymous && (!user.email || !isStudentEmail(user.email))) || hasLocalTeacherSession);
+    const isStudentUser = !isLibrarian && !isTeacher && !!(user && (user.isAnonymous || (user.email && isStudentEmail(user.email))));
+    const isStudent = !isLibrarian && !isTeacher && (isStudentUser || isStudentSession);
 
     useEffect(() => {
         if (isTeacher && typeof window !== 'undefined') {
@@ -371,7 +395,7 @@ export function Header() {
             <div className="container mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between max-w-7xl">
                 {/* Brand & User Profile */}
                 <div className="flex items-center gap-4 sm:gap-6">
-                    <Link href="/" className="flex items-center gap-2.5 transition-transform hover:scale-105 active:scale-95 group">
+                    <Link href={isLibrarian ? '/librarian' : '/'} className="flex items-center gap-2.5 transition-transform hover:scale-105 active:scale-95 group">
                         {isStudent && !isTeacher && activeProfBranding ? (
                             <div className="flex items-center gap-2.5">
                                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-blue-500/30 bg-blue-50 dark:bg-slate-900 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center overflow-hidden">
@@ -412,35 +436,48 @@ export function Header() {
                 {/* Right Quick Controls: Dark/Light Mode Switcher & Settings */}
                 <div className="flex items-center gap-2 sm:gap-3">
                     {/* Library Link next to teachers in Top Bar - strictly hidden until code library123 is entered */}
-                    {(isLibraryUnlocked || isTeacher) && (
+                    {isLibrarian ? (
                         <Link
-                            href="/library"
-                            className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#D97706] dark:hover:text-[#F59E0B] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#F59E0B]/50 transition-all shadow-xs"
-                            title={isArabic ? 'المكتبة الأكاديمية' : 'Academic Library'}
+                            href="/librarian"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 transition-all shadow-xs"
+                            title={isArabic ? 'العودة للوحة أمين المكتبة' : 'Back to Librarian Portal'}
                         >
-                            {libraryIconPath ? (
-                                <img 
-                                    src={normalizeImagePath(libraryIconPath)} 
-                                    alt="Library" 
-                                    className="w-4 h-4 object-contain rounded" 
-                                    onError={(e) => {
-                                        (e.currentTarget as HTMLElement).style.display = 'none';
-                                    }}
-                                />
-                            ) : (
-                                <BookOpen className="w-4 h-4 text-[#D97706] dark:text-[#F59E0B]" />
-                            )}
-                            <span>{isArabic ? 'المكتبة' : 'Library'}</span>
+                            <BookOpen className="w-4 h-4" />
+                            <span>{isArabic ? 'لوحة أمين المكتبة' : 'Librarian Portal'}</span>
                         </Link>
-                    )}
+                    ) : (
+                        <>
+                            {isStudent && !isTeacher && (
+                                <Link
+                                    href="/library"
+                                    className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#D97706] dark:hover:text-[#F59E0B] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#F59E0B]/50 transition-all shadow-xs"
+                                    title={isArabic ? 'المكتبة الأكاديمية' : 'Academic Library'}
+                                >
+                                    {libraryIconPath ? (
+                                        <img 
+                                            src={normalizeImagePath(libraryIconPath)} 
+                                            alt="Library" 
+                                            className="w-4 h-4 object-contain rounded" 
+                                            onError={(e) => {
+                                                (e.currentTarget as HTMLElement).style.display = 'none';
+                                            }}
+                                        />
+                                    ) : (
+                                        <BookOpen className="w-4 h-4 text-[#D97706] dark:text-[#F59E0B]" />
+                                    )}
+                                    <span>{isArabic ? 'المكتبة' : 'Library'}</span>
+                                </Link>
+                            )}
 
-                    <Link
-                        href="/discover"
-                        className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-[#3B82F6] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#3B82F6]/50 transition-all shadow-xs"
-                    >
-                        <Compass className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6]" />
-                        <span>{isArabic ? 'استكشاف المنصة' : 'Discover'}</span>
-                    </Link>
+                            <Link
+                                href="/discover"
+                                className="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-[#3B82F6] bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] hover:border-[#3B82F6]/50 transition-all shadow-xs"
+                            >
+                                <Compass className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6]" />
+                                <span>{isArabic ? 'استكشاف المنصة' : 'Discover'}</span>
+                            </Link>
+                        </>
+                    )}
 
                     {/* Dark / Light Mode Toggle Button */}
                     <button
@@ -457,9 +494,9 @@ export function Header() {
                         )}
                     </button>
 
-                    <InstallPwaButton />
+                    {!isLibrarian && <InstallPwaButton />}
 
-                    {!hasSession && !isTeacher && !isStudent && !isAssistantSession ? (
+                    {isLibrarian ? null : !hasSession && !isTeacher && !isStudent && !isAssistantSession ? (
                         <Link
                             href="/login"
                             className="relative z-10 inline-flex items-center gap-1.5 px-3 sm:px-4 h-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/25 transition-all active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"

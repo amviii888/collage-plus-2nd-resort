@@ -32,7 +32,10 @@ import {
   Layers,
   ImageIcon,
   EyeOff,
-  Save
+  Save,
+  QrCode,
+  Sliders,
+  RefreshCw
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { uploadFileToCloudinary, uploadMultiplePagesToCloudinary } from '@/lib/cloudinary';
@@ -56,6 +59,7 @@ import {
   collection, 
   doc, 
   getDoc,
+  getDocs,
   setDoc, 
   deleteDoc, 
   updateDoc, 
@@ -65,12 +69,23 @@ import {
   where 
 } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import type { LibraryBook, LibraryRequest, BookUnit, BookUnitFile, LibrarySettings } from '@/lib/library-types';
+import type {
+  LibraryBook,
+  LibraryRequest,
+  BookUnit,
+  BookUnitFile,
+  LibrarySettings,
+  LibraryReaderSecurityConfig,
+} from '@/lib/library-types';
+import { DEFAULT_LIBRARY_READER_SECURITY } from '@/lib/library-types';
 import { Switch } from '@/components/ui/switch';
 import { normalizeImagePath } from '@/lib/professors-registry';
 import { FolderOpen, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { fetchSessionRole } from '@/lib/admin-client';
+import { ProtectedBookReader } from '@/components/library/ProtectedBookReader';
+import { QRCodeSVG } from 'qrcode.react';
+import { AppCache } from '@/lib/cache';
 
 export default function LibrarianPortalPage() {
   const { user, isUserLoading } = useUser();
@@ -85,11 +100,13 @@ export default function LibrarianPortalPage() {
   // Active Tab
   const [activeTab, setActiveTab] = useState<'books' | 'requests' | 'subscribers' | 'settings'>('books');
 
-  // Universal Library Settings state
-  const [libraryAccessCode, setLibraryAccessCode] = useState('library123');
+  // Reader Security & Library Icon Settings state (access code lock removed since students enter directly)
   const [libraryIconPath, setLibraryIconPath] = useState('');
-  const [isLibraryLocked, setIsLibraryLocked] = useState(true);
+  const [readerSecurity, setReaderSecurity] = useState<LibraryReaderSecurityConfig>(DEFAULT_LIBRARY_READER_SECURITY);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+
+  // Instant Book Preview modal state
+  const [previewingBook, setPreviewingBook] = useState<LibraryBook | null>(null);
 
   // Book Modal state
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
@@ -110,90 +127,249 @@ export default function LibrarianPortalPage() {
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
 
+  // Category dropdown + custom categories state
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = JSON.parse(localStorage.getItem('library_custom_categories') || '[]');
+      if (Array.isArray(saved)) {
+        setCustomCategories(saved.filter((c) => typeof c === 'string' && c.trim()));
+      }
+    } catch {}
+  }, []);
+
   // Search queries
   const [searchBookQuery, setSearchBookQuery] = useState('');
   const [searchRequestQuery, setSearchRequestQuery] = useState('');
 
-  // 1. Fetch Books
-  const booksQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'library_books');
-  }, [firestore]);
-  const { data: books, isLoading: isBooksLoading } = useCollection<LibraryBook>(booksQuery);
-
-  // 2. Fetch Requests
-  const requestsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'library_requests'));
-  }, [firestore]);
-  const { data: requests, isLoading: isRequestsLoading } = useCollection<LibraryRequest>(requestsQuery);
-
-  // Server-verified Librarian / Admin authorization (zero hardcoded emails)
+  // Server-verified Librarian authorization (zero hardcoded emails)
   const [isLibrarian, setIsLibrarian] = useState(false);
+  const [isCheckingRole, setIsCheckingRole] = useState(true);
+  const [firestoreRoleSynced, setFirestoreRoleSynced] = useState(true);
 
   useEffect(() => {
-    if (isUserLoading) return;
-    if (!user || user.isAnonymous) {
-      setIsLibrarian(false);
+    if (isUserLoading) {
+      setIsCheckingRole(true);
       return;
     }
+    if (!user || user.isAnonymous) {
+      setIsLibrarian(false);
+      setFirestoreRoleSynced(false);
+      setIsCheckingRole(false);
+      return;
+    }
+
     let cancelled = false;
-    fetchSessionRole(auth).then((role) => {
-      if (!cancelled) {
-        setIsLibrarian(role.isLibrarian || role.isAdmin);
+    setIsCheckingRole(true);
+
+    (async () => {
+      try {
+        const [role, userSnap, libSnap] = await Promise.all([
+          fetchSessionRole(auth).catch(() => ({
+            authenticated: true,
+            uid: user.uid,
+            isAdmin: false,
+            isLibrarian: false,
+            firestoreRoleSynced: false,
+            hasAdminSession: false,
+            needsPasskeySetup: false,
+            roleCheckError: true,
+          })),
+          firestore ? getDoc(doc(firestore, 'users', user.uid)).catch(() => null) : Promise.resolve(null),
+          firestore ? getDoc(doc(firestore, 'librarians', user.uid)).catch(() => null) : Promise.resolve(null),
+        ]);
+
+        if (cancelled) return;
+
+        const docRole =
+          userSnap && userSnap.exists() && typeof userSnap.data()?.role === 'string'
+            ? userSnap.data()!.role.trim().toLowerCase()
+            : '';
+        const hasFirestoreLibrarian =
+          docRole === 'librarian' || Boolean(libSnap && libSnap.exists() && libSnap.data()?.active !== false);
+        const authorized = Boolean(role.isLibrarian || hasFirestoreLibrarian);
+        const synced = Boolean(role.firestoreRoleSynced || hasFirestoreLibrarian);
+
+        if (authorized && typeof window !== 'undefined') {
+          localStorage.setItem('is_librarian', 'true');
+          localStorage.setItem('library_unlocked', 'true');
+          localStorage.removeItem('teacher_session');
+          localStorage.removeItem('teacherId');
+          window.dispatchEvent(new Event('library_unlocked_changed'));
+        }
+
+        setIsLibrarian(authorized);
+        setFirestoreRoleSynced(synced);
+      } finally {
+        if (!cancelled) {
+          setIsCheckingRole(false);
+        }
       }
-    });
+    })();
+
     return () => {
       cancelled = true;
     };
-  }, [user, isUserLoading, auth]);
+  }, [user, isUserLoading, auth, firestore]);
 
-  // Load library settings on mount
+  // 1. Fetch Books (only after librarian authorization is confirmed)
+  const booksQuery = useMemoFirebase(() => {
+    if (!firestore || !isLibrarian) return null;
+    return collection(firestore, 'library_books');
+  }, [firestore, isLibrarian]);
+  const { data: remoteBooks, isLoading: isBooksLoading } = useCollection<LibraryBook>(booksQuery);
+
+  // Optimistic local state for instant UI updates without waiting for page refresh
+  const [localBooks, setLocalBooks] = useState<LibraryBook[]>([]);
+  useEffect(() => {
+    if (remoteBooks) {
+      setLocalBooks(remoteBooks);
+    }
+  }, [remoteBooks]);
+  const books = localBooks;
+
+  const availableCategories = useMemo(() => {
+    const defaults = [
+      'الطب البشري',
+      'الصيدلة',
+      'طب الأسنان',
+      'العلاج الطبيعي',
+      'التمريض',
+      'الهندسة',
+      'الحاسبات والمعلومات',
+      'العلوم',
+      'التجارة',
+      'عام',
+    ];
+    const fromBooks = localBooks.map((b) => (b.category || '').trim()).filter(Boolean);
+    const merged = Array.from(
+      new Set([
+        ...defaults,
+        ...customCategories,
+        ...fromBooks,
+        ...(bookCategory.trim() ? [bookCategory.trim()] : []),
+      ])
+    );
+    return merged;
+  }, [localBooks, customCategories, bookCategory]);
+
+  const handleAddCustomCategory = () => {
+    const clean = newCategoryName.trim();
+    if (!clean) return;
+    setBookCategory(clean);
+    if (!customCategories.includes(clean)) {
+      const updated = [...customCategories, clean];
+      setCustomCategories(updated);
+      try {
+        localStorage.setItem('library_custom_categories', JSON.stringify(updated));
+      } catch {}
+    }
+    setNewCategoryName('');
+    setIsAddingCategory(false);
+  };
+
+  // 2. Fetch Requests (only after librarian authorization is confirmed)
+  const requestsQuery = useMemoFirebase(() => {
+    if (!firestore || !isLibrarian || !firestoreRoleSynced) return null;
+    return query(collection(firestore, 'library_requests'));
+  }, [firestore, isLibrarian, firestoreRoleSynced]);
+  const { data: remoteRequests, isLoading: isRequestsLoading } = useCollection<LibraryRequest>(requestsQuery);
+
+  const [localRequests, setLocalRequests] = useState<LibraryRequest[]>([]);
+  useEffect(() => {
+    if (remoteRequests) {
+      setLocalRequests(remoteRequests);
+    }
+  }, [remoteRequests]);
+  const requests = localRequests;
+
+  const [isRefreshingRequests, setIsRefreshingRequests] = useState(false);
+  const handleRefreshRequests = async () => {
+    if (!firestore || isRefreshingRequests) return;
+    setIsRefreshingRequests(true);
+    try {
+      const snap = await getDocs(collection(firestore, 'library_requests'));
+      const fresh: LibraryRequest[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<LibraryRequest, 'id'>),
+      }));
+      setLocalRequests(fresh);
+      AppCache.set('query_library_requests_[]_', fresh, 86_400_000);
+      const pendingCount = fresh.filter((r) => r.status === 'pending').length;
+      toast({
+        title: 'تم تحديث الطلبات',
+        description:
+          pendingCount > 0
+            ? `يوجد حالياً ${pendingCount} طلب معلق للمراجعة.`
+            : 'لا توجد طلبات جديدة معلقة حالياً.',
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذر تحديث الطلبات',
+        description: err?.message || 'حاول مرة أخرى',
+      });
+    } finally {
+      setIsRefreshingRequests(false);
+    }
+  };
+
+  // Load reader security & icon settings on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const savedCode = localStorage.getItem('library_access_code_setting') || 'library123';
       const savedIcon = localStorage.getItem('library_custom_icon_path') || '';
-      const savedLock = localStorage.getItem('library_is_locked_setting') !== 'false';
-      setLibraryAccessCode(savedCode);
       setLibraryIconPath(savedIcon);
-      setIsLibraryLocked(savedLock);
+      try {
+        const cachedSec = localStorage.getItem('library_reader_security_config');
+        if (cachedSec) {
+          setReaderSecurity({ ...DEFAULT_LIBRARY_READER_SECURITY, ...JSON.parse(cachedSec) });
+        }
+      } catch {}
 
-      if (firestore) {
+      if (firestore && isLibrarian) {
         getDoc(doc(firestore, 'library_settings', 'access_config')).then(snap => {
           if (snap.exists()) {
             const data = snap.data();
-            if (data.accessCode) setLibraryAccessCode(data.accessCode);
-            if (data.iconPath) setLibraryIconPath(data.iconPath);
-            if (data.isLocked !== undefined) setIsLibraryLocked(data.isLocked);
+            if (data.iconPath !== undefined) setLibraryIconPath(data.iconPath || '');
+            if (data.readerSecurity && typeof data.readerSecurity === 'object') {
+              const merged = { ...DEFAULT_LIBRARY_READER_SECURITY, ...data.readerSecurity };
+              setReaderSecurity(merged);
+              try {
+                localStorage.setItem('library_reader_security_config', JSON.stringify(merged));
+              } catch {}
+            }
           }
         }).catch(() => {});
       }
     }
-  }, [firestore]);
+  }, [firestore, isLibrarian]);
 
   const handleSaveLibrarySettings = async () => {
     setIsSavingSettings(true);
     try {
-      const cleanCode = libraryAccessCode.trim() || 'library123';
       const cleanIcon = libraryIconPath.trim();
       if (typeof window !== 'undefined') {
-        localStorage.setItem('library_access_code_setting', cleanCode);
         localStorage.setItem('library_custom_icon_path', cleanIcon);
-        localStorage.setItem('library_is_locked_setting', String(isLibraryLocked));
+        localStorage.setItem('library_is_locked_setting', 'false');
+        localStorage.setItem('library_reader_security_config', JSON.stringify(readerSecurity));
         window.dispatchEvent(new Event('library_icon_updated'));
       }
       if (firestore) {
         await setDoc(doc(firestore, 'library_settings', 'access_config'), {
-          accessCode: cleanCode,
           iconPath: cleanIcon,
-          isLocked: isLibraryLocked,
+          isLocked: false,
+          readerSecurity,
           updatedAt: serverTimestamp(),
           updatedBy: user?.email || 'librarian',
         }, { merge: true });
       }
       toast({
-        title: '✅ تم حفظ إعدادات أمان المكتبة',
-        description: `رمز الدخول المعتمد الآن: "${cleanCode}"، حالة القفل: ${isLibraryLocked ? 'مفعل' : 'مفتوح للجميع'}.`,
+        title: '✅ تم حفظ إعدادات حماية القارئ بنجاح',
+        description: 'سيتم تطبيق إعدادات العلامة المائية ورمز QR فوراً عند فتح أي كتاب.',
       });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'فشل حفظ الإعدادات', description: err.message });
@@ -203,6 +379,9 @@ export default function LibrarianPortalPage() {
   };
 
   const handleLibrarianLogout = async () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('is_librarian');
+    }
     if (auth) await signOut(auth);
     window.location.href = '/login';
   };
@@ -264,18 +443,77 @@ export default function LibrarianPortalPage() {
       setIsUploadingFile(true);
       setUploadProgress('جاري الرفع السحابي...');
       const isImg = file.type.startsWith('image/');
-      const result = await uploadFileToCloudinary(file, isImg ? 'image' : 'raw', 'library/units');
+      const uploadedUrl = await uploadFileToCloudinary(
+        file,
+        'library/units',
+        (pct) => setUploadProgress(`جارٍ رفع ${file.name}... (${pct}%)`)
+      );
       handleUpdateUnitFile(unitIndex, fileIndex, {
-        fileUrl: result.secure_url,
+        fileUrl: uploadedUrl,
         fileType: isImg ? 'image' : 'pdf',
-        title: file.name.replace(/\.[^/.]+$/, ""),
+        title:
+          bookUnits[unitIndex]?.files?.[fileIndex]?.title &&
+          !bookUnits[unitIndex].files[fileIndex].title.startsWith('ملف / درس')
+            ? bookUnits[unitIndex].files[fileIndex].title
+            : file.name.replace(/\.[^/.]+$/, ''),
       });
-      toast({ title: '✅ تم رفع ملف الوحدة بنجاح' });
+      toast({ title: '✅ تم تحديث ملف الوحدة بنجاح' });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'فشل رفع الملف', description: err.message });
     } finally {
       setIsUploadingFile(false);
       setUploadProgress(null);
+      e.target.value = '';
+    }
+  };
+
+  // Direct multi-file upload into a unit (separate buttons for PDFs vs Images)
+  const handleQuickUploadUnitFiles = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    unitIndex: number,
+    kind: 'pdf' | 'image'
+  ) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const fileList = Array.from(files);
+    try {
+      setIsUploadingFile(true);
+      const uploadedItems: BookUnitFile[] = [];
+
+      for (let i = 0; i < fileList.length; i++) {
+        const file = fileList[i];
+        setUploadProgress(`جارٍ رفع (${i + 1} / ${fileList.length}): ${file.name}...`);
+        const isImg = kind === 'image' || file.type.startsWith('image/');
+        const uploadedUrl = await uploadFileToCloudinary(
+          file,
+          isImg ? 'library/unit-images' : 'library/units'
+        );
+        uploadedItems.push({
+          id: `file_${Date.now()}_${i}`,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          fileUrl: uploadedUrl,
+          fileType: isImg ? 'image' : 'pdf',
+        });
+      }
+
+      setBookUnits((prev) =>
+        prev.map((u, idx) =>
+          idx === unitIndex ? { ...u, files: [...u.files, ...uploadedItems] } : u
+        )
+      );
+      toast({
+        title:
+          kind === 'image'
+            ? `✅ تم رفع ${uploadedItems.length} صورة داخل الوحدة`
+            : `✅ تم رفع ${uploadedItems.length} ملف PDF داخل الوحدة`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'فشل الرفع السحابي', description: err.message });
+    } finally {
+      setIsUploadingFile(false);
+      setUploadProgress(null);
+      e.target.value = '';
     }
   };
 
@@ -313,118 +551,176 @@ export default function LibrarianPortalPage() {
     setIsBookModalOpen(true);
   };
 
-  // Save Book
+  // Save Book (Optimistic instant UI + background Firestore write)
   const handleSaveBook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookTitle.trim()) {
       toast({ variant: 'destructive', title: 'عنوان الكتاب مطلوب' });
       return;
     }
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'فشل حفظ الكتاب', description: 'Firestore unavailable' });
+      return;
+    }
 
+    const previousBooks = localBooks;
+    const isEditing = Boolean(editingBook);
+    const targetRef = isEditing
+      ? doc(firestore, 'library_books', editingBook!.id)
+      : doc(collection(firestore, 'library_books'));
+    const targetId = targetRef.id;
+
+    const cleanBook: LibraryBook = {
+      id: targetId,
+      title: bookTitle.trim(),
+      author: bookAuthor.trim() || 'المكتبة الأكاديمية',
+      category: bookCategory.trim() || 'عام',
+      price: parseFloat(bookPrice) || 0,
+      description: bookDescription.trim(),
+      pageCount: parseInt(bookPages, 10) || (bookPagesList.length > 0 ? bookPagesList.length : 100),
+      coverUrl: bookCoverUrl.trim(),
+      pdfUrl: bookPdfUrl.trim(),
+      pages: bookPagesList,
+      units: bookUnits,
+      allowDownload: !!allowDownload,
+      isAvailable: true,
+    };
+
+    const nextBooks = isEditing
+      ? localBooks.map((b) => (b.id === targetId ? { ...b, ...cleanBook } : b))
+      : [cleanBook, ...localBooks];
+
+    // 1. Update UI & cache IMMEDIATELY and return librarian to Books tab
+    setLocalBooks(nextBooks);
+    AppCache.set('coll_library_books', nextBooks, 86_400_000);
+    setIsBookModalOpen(false);
+    setActiveTab('books');
+    toast({
+      title: isEditing ? '✅ تم تحديث الكتاب فوراً' : '🎉 تم نشر الكتاب في المكتبة فوراً',
+    });
+
+    // 2. Persist to Firestore in background (rollback only if server write fails)
     setIsSavingBook(true);
-
     try {
-      if (!firestore) throw new Error('Firestore unavailable');
-
-      const bookData: any = {
-        title: bookTitle.trim(),
-        author: bookAuthor.trim() || 'المكتبة الأكاديمية',
-        category: bookCategory.trim(),
-        price: parseFloat(bookPrice) || 0,
-        description: bookDescription.trim(),
-        pageCount: parseInt(bookPages, 10) || (bookPagesList.length > 0 ? bookPagesList.length : 100),
-        coverUrl: bookCoverUrl.trim(),
-        pdfUrl: bookPdfUrl.trim(),
-        pages: bookPagesList,
-        units: bookUnits,
-        allowDownload: !!allowDownload,
-        isAvailable: true,
+      const firestorePayload: any = {
+        ...cleanBook,
         updatedAt: serverTimestamp(),
       };
-
-      if (editingBook) {
-        await updateDoc(doc(firestore, 'library_books', editingBook.id), bookData);
-        toast({ title: '✅ تم تحديث الكتاب والوحدات بنجاح' });
+      if (isEditing) {
+        await updateDoc(targetRef, firestorePayload);
       } else {
-        const newRef = doc(collection(firestore, 'library_books'));
-        bookData.id = newRef.id;
-        bookData.createdAt = serverTimestamp();
-        await setDoc(newRef, bookData);
-        toast({ title: '🎉 تم إضافة الكتاب والوحدات إلى المكتبة بنجاح' });
+        firestorePayload.createdAt = serverTimestamp();
+        await setDoc(targetRef, firestorePayload);
       }
-
-      setIsBookModalOpen(false);
     } catch (err: any) {
       console.error('Error saving book:', err);
-      toast({ variant: 'destructive', title: 'فشل حفظ الكتاب', description: err.message });
+      setLocalBooks(previousBooks);
+      AppCache.set('coll_library_books', previousBooks, 86_400_000);
+      toast({ variant: 'destructive', title: 'فشل حفظ الكتاب على الخادم', description: err.message });
     } finally {
       setIsSavingBook(false);
     }
   };
 
-  // Delete Book
+  // Delete Book (Optimistic instant UI + background Firestore delete)
   const handleDeleteBook = async (bookId: string, title: string) => {
     if (!confirm(`هل أنت متأكد من حذف كتاب (${title}) من المكتبة؟`)) return;
+    if (!firestore) return;
+
+    const previousBooks = localBooks;
+    const nextBooks = localBooks.filter((b) => b.id !== bookId);
+    setLocalBooks(nextBooks);
+    AppCache.set('coll_library_books', nextBooks, 86_400_000);
+    toast({ title: '🗑️ تم حذف الكتاب من المكتبة' });
 
     try {
-      if (!firestore) return;
       await deleteDoc(doc(firestore, 'library_books', bookId));
-      toast({ title: '🗑️ تم حذف الكتاب من المكتبة' });
     } catch (err: any) {
+      setLocalBooks(previousBooks);
+      AppCache.set('coll_library_books', previousBooks, 86_400_000);
       toast({ variant: 'destructive', title: 'فشل حذف الكتاب', description: err.message });
     }
   };
 
-  // Grant Access to Request
+  // Grant Access to Request (Optimistic instant UI + background Firestore write)
   const handleGrantRequest = async (req: LibraryRequest) => {
+    if (!firestore) return;
+
+    const previousRequests = localRequests;
+    const nextRequests: LibraryRequest[] = localRequests.map((r) =>
+      r.id === req.id
+        ? { ...r, status: 'granted', resolvedBy: user?.email || 'librarian' }
+        : r
+    );
+
+    // 1. Update UI immediately: removes from pending requests & moves to subscribers right away
+    setLocalRequests(nextRequests);
+    AppCache.set('query_library_requests_[]_', nextRequests, 86_400_000);
+
     try {
-      if (!firestore) return;
+      const cacheKey = `unlocked_books_${req.studentId}`;
+      const existing = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      if (!existing.includes(req.bookId)) {
+        existing.push(req.bookId);
+        localStorage.setItem(cacheKey, JSON.stringify(existing));
+      }
+    } catch (e) {}
 
-      // 1. Write book access in student's subcollection
+    toast({
+      title: '✅ تم قبول الطلب ومنح الوصول فوراً!',
+      description: `تم تفعيل كتاب (${req.bookTitle}) للطالب (${req.studentName}).`,
+    });
+
+    // 2. Persist to Firestore in background
+    try {
       const accessRef = doc(firestore, `students/${req.studentId}/bookAccess`, req.bookId);
-      await setDoc(accessRef, {
-        bookId: req.bookId,
-        bookTitle: req.bookTitle,
-        studentId: req.studentId,
-        studentName: req.studentName,
-        granted: true,
-        grantedAt: serverTimestamp(),
-        grantedBy: user?.email || 'librarian',
-      }, { merge: true });
+      const writes: Promise<any>[] = [
+        setDoc(accessRef, {
+          bookId: req.bookId,
+          bookTitle: req.bookTitle,
+          studentId: req.studentId,
+          studentName: req.studentName,
+          granted: true,
+          grantedAt: serverTimestamp(),
+          grantedBy: user?.email || 'librarian',
+        }, { merge: true }),
+      ];
 
-      // 2. Update request status to granted
       if (req.id && !req.id.startsWith('local_')) {
-        await updateDoc(doc(firestore, 'library_requests', req.id), {
-          status: 'granted',
-          resolvedAt: serverTimestamp(),
-          resolvedBy: user?.email || 'librarian',
-        });
+        writes.push(
+          updateDoc(doc(firestore, 'library_requests', req.id), {
+            status: 'granted',
+            resolvedAt: serverTimestamp(),
+            resolvedBy: user?.email || 'librarian',
+          })
+        );
       }
 
-      // 3. Update localStorage cache for instant student response
-      try {
-        const cacheKey = `unlocked_books_${req.studentId}`;
-        const existing = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-        if (!existing.includes(req.bookId)) {
-          existing.push(req.bookId);
-          localStorage.setItem(cacheKey, JSON.stringify(existing));
-        }
-      } catch (e) {}
-
-      toast({
-        title: '✅ تم منح الوصول بنجاح!',
-        description: `تم تفعيل كتاب (${req.bookTitle}) للطالب (${req.studentName}) بنجاح.`,
-      });
+      await Promise.all(writes);
     } catch (err: any) {
       console.error('Error granting access:', err);
-      toast({ variant: 'destructive', title: 'فشل تفعيل الوصول', description: err.message });
+      setLocalRequests(previousRequests);
+      AppCache.set('query_library_requests_[]_', previousRequests, 86_400_000);
+      toast({ variant: 'destructive', title: 'فشل تفعيل الوصول على الخادم', description: err.message });
     }
   };
 
-  // Reject Request
+  // Reject Request (Optimistic instant UI + background Firestore write)
   const handleRejectRequest = async (req: LibraryRequest) => {
+    if (!firestore) return;
+
+    const previousRequests = localRequests;
+    const nextRequests: LibraryRequest[] = localRequests.map((r) =>
+      r.id === req.id
+        ? { ...r, status: 'rejected', resolvedBy: user?.email || 'librarian' }
+        : r
+    );
+
+    setLocalRequests(nextRequests);
+    AppCache.set('query_library_requests_[]_', nextRequests, 86_400_000);
+    toast({ title: 'تم رفض طلب الكتاب' });
+
     try {
-      if (!firestore) return;
       if (req.id && !req.id.startsWith('local_')) {
         await updateDoc(doc(firestore, 'library_requests', req.id), {
           status: 'rejected',
@@ -432,9 +728,10 @@ export default function LibrarianPortalPage() {
           resolvedBy: user?.email || 'librarian',
         });
       }
-      toast({ title: 'تم رفض طلب الكتاب' });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'فشل رفض الطلب', description: err.message });
+      setLocalRequests(previousRequests);
+      AppCache.set('query_library_requests_[]_', previousRequests, 86_400_000);
+      toast({ variant: 'destructive', title: 'فشل رفض الطلب على الخادم', description: err.message });
     }
   };
 
@@ -523,7 +820,7 @@ export default function LibrarianPortalPage() {
     return requests?.filter(r => r.status === 'granted') || [];
   }, [requests]);
 
-  if (isUserLoading) {
+  if (isUserLoading || isCheckingRole) {
     return (
       <div 
         className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center p-4"
@@ -538,11 +835,8 @@ export default function LibrarianPortalPage() {
     );
   }
 
-  // If Not Authorized as Librarian: Deny direct access completely and redirect to /login
+  // If Not Authorized as Librarian: Show clear access-denied gate without creating a redirect loop
   if (!isLibrarian) {
-    if (typeof window !== 'undefined') {
-      window.location.replace('/login');
-    }
     return (
       <div 
         className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center p-4"
@@ -553,16 +847,35 @@ export default function LibrarianPortalPage() {
           <div className="w-16 h-16 rounded-3xl bg-red-600/10 border border-red-500/30 text-red-400 mx-auto flex items-center justify-center">
             <Lock className="w-8 h-8" />
           </div>
-          <h1 className="text-xl font-black text-white">منطقة إدارية محمية</h1>
+          <h1 className="text-xl font-black text-white">منطقة أمين المكتبة المحمية</h1>
           <p className="text-xs text-slate-400 leading-relaxed">
-            يجب تسجيل الدخول من صفحة الدخول الرسمية باستخدام حساب أمين المكتبة المعتمد.
+            فقط حساب أمين المكتبة المعتمد يُسمح له برفع ونشر الكتب وإدارة المكتبة.
+            {user?.email ? ` (الحساب الحالي: ${user.email})` : ''}
           </p>
-          <Button
-            onClick={() => { window.location.href = '/login'; }}
-            className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs"
-          >
-            الانتقال لصفحة تسجيل الدخول الرسمية
-          </Button>
+          <div className="space-y-2.5 pt-1">
+            {user && !user.isAnonymous ? (
+              <Button
+                onClick={handleLibrarianLogout}
+                className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs"
+              >
+                تسجيل الخروج والدخول بحساب أمين المكتبة
+              </Button>
+            ) : (
+              <Button
+                onClick={() => { window.location.href = '/login'; }}
+                className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs"
+              >
+                الانتقال لصفحة تسجيل الدخول الرسمية
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => { window.location.href = '/library'; }}
+              className="w-full h-10 rounded-xl border-[#1E293B] bg-transparent hover:bg-[#131C2E] text-slate-300 font-bold text-xs"
+            >
+              العودة إلى المكتبة
+            </Button>
+          </div>
         </Card>
       </div>
     );
@@ -640,6 +953,14 @@ export default function LibrarianPortalPage() {
 
       {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+        {!firestoreRoleSynced && (
+          <div className="mb-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
+            <div className="font-bold mb-1">تنبيه مزامنة صلاحية قاعدة البيانات (Firestore Role Sync)</div>
+            <p>
+              تم التحقق من حساب أمين المكتبة بنجاح، لكن مستند الصلاحية في قاعدة البيانات لم يتزامن بعد. لتفعيل الرفع والنشر، تأكد من ضبط مفاتيح Firebase Admin في أسرار الخادم أو تعيين <code className="font-mono font-bold">role: &quot;librarian&quot;</code> في مستند <code className="font-mono font-bold">users/{user?.uid}</code>.
+            </p>
+          </div>
+        )}
         {/* Quick Action & Status Banner */}
         <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B] flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="space-y-1 text-right w-full md:w-auto">
@@ -724,8 +1045,8 @@ export default function LibrarianPortalPage() {
                   : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
-              <KeyRound className="w-4 h-4" />
-              <span>إعدادات الأمان وكود الدخول</span>
+              <Sliders className="w-4 h-4" />
+              <span>حماية القارئ والعلامة المائية</span>
             </button>
           </div>
 
@@ -776,24 +1097,35 @@ export default function LibrarianPortalPage() {
                     </p>
 
                     <div className="text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-2 font-bold">
-                      <span className="tabular-nums">{book.pageCount ? `${book.pageCount} صفحة` : 'غير محدد'}</span>
-                      <span>·</span>
-                      <span className={book.pdfUrl ? 'text-[#2563EB] dark:text-[#3B82F6] font-black' : 'text-[#D97706] dark:text-[#F59E0B] font-black'}>
-                        {book.pdfUrl ? '✓ PDF متاح' : '⚠️ بدون PDF'}
-                      </span>
-                      <span>·</span>
+                      {book.units && book.units.length > 0 && (
+                        <>
+                          <span className="text-[#2563EB] dark:text-[#3B82F6] font-black tabular-nums">
+                            {book.units.length} وحدة ({book.units.reduce((acc, u) => acc + (u.files?.length || 0), 0)} ملف)
+                          </span>
+                          <span>·</span>
+                        </>
+                      )}
+                      {book.pages && book.pages.length > 0 && (
+                        <>
+                          <span className="text-amber-700 dark:text-[#F59E0B] font-black tabular-nums">
+                            {book.pages.length} صورة
+                          </span>
+                          <span>·</span>
+                        </>
+                      )}
+                      {book.pdfUrl && (!book.units || book.units.length === 0) && (
+                        <>
+                          <span className="text-[#2563EB] dark:text-[#3B82F6] font-black">PDF مرفق</span>
+                          <span>·</span>
+                        </>
+                      )}
                       {book.allowDownload ? (
                         <span className="text-blue-700 dark:text-[#3B82F6] font-black flex items-center gap-0.5">
                           <Download className="w-3 h-3 inline" /> متاح للتحميل
                         </span>
                       ) : (
                         <span className="text-amber-700 dark:text-[#F59E0B] font-black flex items-center gap-0.5">
-                          <EyeOff className="w-3 h-3 inline" /> معاينة فقط (محمي)
-                        </span>
-                      )}
-                      {book.pages && book.pages.length > 0 && (
-                        <span className="text-[#3B82F6] font-black tabular-nums">
-                          · {book.pages.length} ص مصورة
+                          <EyeOff className="w-3 h-3 inline" /> معاينة محمية
                         </span>
                       )}
                     </div>
@@ -802,9 +1134,18 @@ export default function LibrarianPortalPage() {
                   <div className="p-3 bg-slate-50 dark:bg-[#131C2E] border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2">
                     <Button
                       size="sm"
+                      onClick={() => setPreviewingBook(book)}
+                      className="flex-1 h-8 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>معاينة</span>
+                    </Button>
+
+                    <Button
+                      size="sm"
                       variant="outline"
                       onClick={() => handleOpenEditBook(book)}
-                      className="flex-1 h-8 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white text-xs font-black flex items-center justify-center gap-1.5"
+                      className="flex-1 h-8 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>تعديل</span>
@@ -814,7 +1155,7 @@ export default function LibrarianPortalPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => handleDeleteBook(book.id, book.title)}
-                      className="h-8 px-2.5 rounded-xl text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/10 text-xs font-bold"
+                      className="h-8 px-2.5 rounded-xl text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/10 text-xs font-bold cursor-pointer"
                       title="حذف الكتاب"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -845,10 +1186,21 @@ export default function LibrarianPortalPage() {
         {/* TAB 2: REQUESTS */}
         {activeTab === 'requests' && (
           <div className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-black text-slate-900 dark:text-slate-200">
                 طلبات الكتب المعلقة للمراجعة ({pendingRequests.length})
               </h2>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleRefreshRequests}
+                disabled={isRefreshingRequests}
+                className="h-8 px-3 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#131C2E] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#2563EB] dark:text-[#3B82F6] ${isRefreshingRequests ? 'animate-spin' : ''}`} />
+                <span>{isRefreshingRequests ? 'جارٍ التحديث...' : 'تحديث'}</span>
+              </Button>
             </div>
 
             {pendingRequests.length === 0 ? (
@@ -916,9 +1268,22 @@ export default function LibrarianPortalPage() {
         {/* TAB: SUBSCRIBERS / ACTIVE READERS */}
         {activeTab === 'subscribers' && (
           <div className="space-y-4 pt-2">
-            <h2 className="text-sm font-black text-slate-900 dark:text-slate-200">
-              سجل الاشتراكات المفعلة للكتب ({resolvedRequests.length})
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-black text-slate-900 dark:text-slate-200">
+                سجل الاشتراكات المفعلة للكتب ({resolvedRequests.length})
+              </h2>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleRefreshRequests}
+                disabled={isRefreshingRequests}
+                className="h-8 px-3 rounded-xl border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#131C2E] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#2563EB] dark:text-[#3B82F6] ${isRefreshingRequests ? 'animate-spin' : ''}`} />
+                <span>{isRefreshingRequests ? 'جارٍ التحديث...' : 'تحديث'}</span>
+              </Button>
+            </div>
 
             {resolvedRequests.length === 0 ? (
               <div className="text-center py-16 rounded-3xl border border-dashed border-slate-300 dark:border-[#1E293B] bg-white dark:bg-[#0F172A] p-8 space-y-2">
@@ -945,126 +1310,516 @@ export default function LibrarianPortalPage() {
           </div>
         )}
 
-        {/* TAB 4: LIBRARY SECURITY & ACCESS CODE SETTINGS */}
+        {/* TAB 4: READER SECURITY, WATERMARK & QR CONTROLS */}
         {activeTab === 'settings' && (
           <div className="space-y-6 pt-2">
-            <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-6 sm:p-8 rounded-3xl shadow-sm text-right space-y-6">
-              <div className="border-b border-slate-200 dark:border-[#1E293B] pb-4">
-                <h3 className="text-lg font-black text-slate-950 dark:text-white flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-[#F59E0B]" />
-                  <span>رمز الدخول العام وإعدادات قفل المكتبة (Library Access Code)</span>
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  المكتبة مغلقة برمز دخول؛ لن يتمكن أي طالب من الدخول وتصفح الكتب إلا بعد إدخال الرمز السري الذي تحدده هنا (مثل library123).
-                </p>
-              </div>
-
-              {/* Lock Toggle */}
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <span className="text-sm font-black text-amber-950 dark:text-amber-300">
-                    تفعيل قفل المكتبة برمز الدخول (Lock Library with Code)
-                  </span>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    عند التفعيل، تظهر شاشة قفل مشفرة وتطلب من الطالب الرمز قبل إظهار محتويات المكتبة.
+            {/* Live Interactive Reader Security Preview */}
+            <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-5 sm:p-6 rounded-3xl shadow-sm text-right space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-black text-slate-950 dark:text-white flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-[#2563EB]" />
+                    <span>معاينة حية لطبقة حماية القارئ (Live Protection Preview)</span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    عدّل الشفافية والمعلومات المعروضة أسفل هذه المعاينة لتتأكد أن الصور وملفات PDF واضحة ومقروءة بسهولة.
                   </p>
                 </div>
-                <Switch
-                  checked={isLibraryLocked}
-                  onCheckedChange={setIsLibraryLocked}
-                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setReaderSecurity(DEFAULT_LIBRARY_READER_SECURITY)}
+                  className="h-8 px-3 rounded-xl text-xs font-bold border-slate-300 dark:border-[#1E293B] cursor-pointer"
+                >
+                  استعادة الإعدادات المتوازنة
+                </Button>
               </div>
 
-              {/* Access Code Input */}
-              <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  رمز الدخول السري للمكتبة (Universal Access Code) *
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={libraryAccessCode}
-                    onChange={(e) => setLibraryAccessCode(e.target.value)}
-                    placeholder="library123"
-                    className="h-11 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-sm font-mono tracking-widest text-left rounded-xl flex-1 font-bold"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      navigator.clipboard.writeText(libraryAccessCode);
-                      toast({ title: '📋 تم نسخ كود المكتبة إلى الحافظة' });
-                    }}
-                    className="h-11 px-4 rounded-xl border-slate-300 dark:border-[#1E293B] text-xs font-bold flex items-center gap-1.5"
+              <div className="relative h-56 sm:h-64 w-full rounded-2xl overflow-hidden bg-[#090D16] border border-slate-800 flex items-center justify-center p-4">
+                {/* Mock Sample Document Page */}
+                <div className="w-full max-w-md bg-white text-slate-900 rounded-xl p-5 shadow-xl space-y-2.5 text-right select-none">
+                  <div className="h-3.5 w-2/3 bg-slate-800 rounded" />
+                  <div className="h-2 w-full bg-slate-300 rounded" />
+                  <div className="h-2 w-11/12 bg-slate-300 rounded" />
+                  <div className="h-2 w-4/5 bg-slate-300 rounded" />
+                  <div className="pt-2 grid grid-cols-2 gap-2">
+                    <div className="h-14 rounded-lg bg-blue-100 border border-blue-200 flex items-center justify-center text-[11px] font-bold text-blue-700">
+                      مخطط / صورة توضيحية
+                    </div>
+                    <div className="h-14 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-[11px] font-bold text-amber-700">
+                      ملخص المحاضرة
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Diagonal Preview */}
+                {readerSecurity.showDiagonalWatermark && (
+                  <div
+                    className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+                    style={{ opacity: readerSecurity.diagonalOpacity }}
+                    dir="ltr"
                   >
-                    <Copy className="w-4 h-4" />
-                    <span>نسخ</span>
-                  </Button>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-500">
-                  الرمز الافتراضي هو <code className="font-mono text-[#3B82F6] font-bold">library123</code>. يمكنك تغييره في أي وقت، وسيتحدث فوراً لجميع الطلاب.
-                </p>
-              </div>
+                    <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                      <defs>
+                        <pattern id="librarian-preview-diag" width="380" height="150" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
+                          <text x="16" y="55" fill="#ffffff" fontSize="12" fontWeight="700" fontFamily="monospace" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
+                            {[
+                              readerSecurity.diagonalShowName ? 'أحمد محمد' : '',
+                              readerSecurity.diagonalShowCode ? 'ID: 91157' : '',
+                              readerSecurity.diagonalShowPhone ? '01012345678' : '',
+                              readerSecurity.customWatermarkText?.trim() || '',
+                            ].filter(Boolean).join(' • ') || 'MOL5SATY'}
+                          </text>
+                        </pattern>
+                      </defs>
+                      <rect width="100%" height="100%" fill="url(#librarian-preview-diag)" />
+                    </svg>
+                  </div>
+                )}
 
-              {/* Library Icon Path */}
-              <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  أيقونة المكتبة في الشريط العلوي (Custom Library Icon Path / Route)
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={libraryIconPath}
-                    onChange={(e) => setLibraryIconPath(e.target.value)}
-                    placeholder="/icons/library.png أو رابط صورة سحابي"
-                    className="h-11 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
-                  />
-                  <label className="h-11 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
-                    <UploadCloud className="w-4 h-4" />
-                    <span>رفع أيقونة</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        try {
-                          const res = await uploadFileToCloudinary(file, 'image', 'library/icons');
-                          setLibraryIconPath(res.secure_url);
-                          toast({ title: '✅ تم رفع أيقونة المكتبة' });
-                        } catch (err: any) {
-                          toast({ variant: 'destructive', title: 'فشل الرفع', description: err.message });
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                {libraryIconPath && (
-                  <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B]">
-                    <img 
-                      src={normalizeImagePath(libraryIconPath)} 
-                      alt="Library Icon" 
-                      className="w-8 h-8 object-contain rounded-lg"
-                      onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
-                    />
-                    <span className="text-xs text-[#3B82F6] font-bold">
-                      معاينة الأيقونة في الهيدر: ستظهر بجوار الأساتذة في الشريط العلوي
-                    </span>
+                {/* Live Moving Badge Preview */}
+                {readerSecurity.showMovingWatermark && (
+                  <div
+                    className="absolute top-3 left-3 pointer-events-none select-none px-2.5 py-1 rounded-xl bg-slate-950/80 border border-blue-400/40 text-right font-mono"
+                    style={{ opacity: readerSecurity.movingOpacity }}
+                  >
+                    {readerSecurity.movingShowName && (
+                      <div className="text-[10px] font-bold text-white">أحمد محمد</div>
+                    )}
+                    <div className="text-[9px] text-amber-300 font-bold">
+                      {[
+                        readerSecurity.movingShowCode ? 'ID: 91157' : '',
+                        readerSecurity.movingShowPhone ? '01012345678' : '',
+                      ].filter(Boolean).join(' • ')}
+                    </div>
+                  </div>
+                )}
+
+                {/* Live QR Stamp Preview */}
+                {readerSecurity.showQrStamp && (
+                  <div
+                    className={`absolute pointer-events-none select-none p-1.5 rounded-xl bg-slate-950/85 border border-slate-700 flex items-center gap-2 ${
+                      readerSecurity.qrPosition === 'top-right'
+                        ? 'top-3 right-3'
+                        : readerSecurity.qrPosition === 'top-left'
+                        ? 'top-3 left-3'
+                        : readerSecurity.qrPosition === 'bottom-right'
+                        ? 'bottom-3 right-3'
+                        : 'bottom-3 left-3'
+                    }`}
+                    style={{ opacity: readerSecurity.qrOpacity }}
+                  >
+                    <div className="bg-white p-0.5 rounded">
+                      <QRCodeSVG value="91157" size={30} level="M" />
+                    </div>
+                    {(readerSecurity.qrShowName || readerSecurity.qrShowCode) && (
+                      <div className="text-right font-mono leading-tight">
+                        {readerSecurity.qrShowName && <div className="text-[10px] text-white font-bold">أحمد محمد</div>}
+                        {readerSecurity.qrShowCode && <div className="text-[9px] text-slate-300">91157</div>}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-
-              {/* Save Button */}
-              <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B] flex justify-end">
-                <Button
-                  onClick={handleSaveLibrarySettings}
-                  disabled={isSavingSettings}
-                  className="h-11 px-6 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-blue-600/20 cursor-pointer"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>{isSavingSettings ? 'جارٍ الحفظ...' : 'حفظ إعدادات أمان المكتبة'}</span>
-                </Button>
-              </div>
             </Card>
+
+            {/* Controls Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* 1. Diagonal Watermark Controls */}
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-5 rounded-3xl shadow-sm text-right space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1E293B] pb-3">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-950 dark:text-white">العلامة المائية المائلة (Diagonal Watermark)</h4>
+                    <p className="text-[11px] text-slate-500">تتكرر بشكل خفيف ومائل فوق صفحات الكتب والصور.</p>
+                  </div>
+                  <Switch
+                    checked={readerSecurity.showDiagonalWatermark}
+                    onCheckedChange={(checked) =>
+                      setReaderSecurity((prev) => ({ ...prev, showDiagonalWatermark: checked }))
+                    }
+                  />
+                </div>
+
+                {readerSecurity.showDiagonalWatermark && (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700 dark:text-slate-300">درجة الوضوح / الشفافية (Opacity)</span>
+                        <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] tabular-nums">
+                          {Math.round(readerSecurity.diagonalOpacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={60}
+                        step={1}
+                        value={Math.round(readerSecurity.diagonalOpacity * 100)}
+                        onChange={(e) =>
+                          setReaderSecurity((prev) => ({
+                            ...prev,
+                            diagonalOpacity: Number(e.target.value) / 100,
+                          }))
+                        }
+                        className="w-full accent-[#2563EB] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">البيانات المعروضة:</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { key: 'diagonalShowName', label: 'اسم الطالب' },
+                          { key: 'diagonalShowCode', label: 'كود الطالب' },
+                          { key: 'diagonalShowPhone', label: 'رقم الهاتف' },
+                        ].map((item) => {
+                          const active = Boolean((readerSecurity as any)[item.key]);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() =>
+                                setReaderSecurity((prev) => ({ ...prev, [item.key]: !active }))
+                              }
+                              className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                  : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        نص إضافي مخصص (اختياري)
+                      </Label>
+                      <Input
+                        value={readerSecurity.customWatermarkText || ''}
+                        onChange={(e) =>
+                          setReaderSecurity((prev) => ({ ...prev, customWatermarkText: e.target.value }))
+                        }
+                        placeholder="مثال: مكتبة ملخصاتي - ممنوع التداول"
+                        className="h-9 text-xs bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] rounded-xl"
+                      />
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              {/* 2. Moving Watermark Controls */}
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-5 rounded-3xl shadow-sm text-right space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1E293B] pb-3">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-950 dark:text-white">العلامة المائية المتحركة (Moving Watermark)</h4>
+                    <p className="text-[11px] text-slate-500">شارة عائمة تتحرك بهدوء فوق المحتوى لتوثيق هوية القارئ.</p>
+                  </div>
+                  <Switch
+                    checked={readerSecurity.showMovingWatermark}
+                    onCheckedChange={(checked) =>
+                      setReaderSecurity((prev) => ({ ...prev, showMovingWatermark: checked }))
+                    }
+                  />
+                </div>
+
+                {readerSecurity.showMovingWatermark && (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700 dark:text-slate-300">الشفافية (Opacity)</span>
+                        <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] tabular-nums">
+                          {Math.round(readerSecurity.movingOpacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={90}
+                        step={1}
+                        value={Math.round(readerSecurity.movingOpacity * 100)}
+                        onChange={(e) =>
+                          setReaderSecurity((prev) => ({
+                            ...prev,
+                            movingOpacity: Number(e.target.value) / 100,
+                          }))
+                        }
+                        className="w-full accent-[#2563EB] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">نمط الحركة:</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: 'corner_cycle', label: 'تنقل بالزوايا' },
+                          { id: 'wandering', label: 'حركة حرة' },
+                          { id: 'fixed', label: 'ثابتة' },
+                        ].map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() =>
+                              setReaderSecurity((prev) => ({
+                                ...prev,
+                                movingMovementType: mode.id as LibraryReaderSecurityConfig['movingMovementType'],
+                              }))
+                            }
+                            className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              readerSecurity.movingMovementType === mode.id
+                                ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">السرعة:</span>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[
+                          { id: 'ultra_slow', label: 'بطيء جداً' },
+                          { id: 'slow', label: 'هادئ' },
+                          { id: 'normal', label: 'متوسط' },
+                          { id: 'fast', label: 'سريع' },
+                        ].map((sp) => (
+                          <button
+                            key={sp.id}
+                            type="button"
+                            onClick={() =>
+                              setReaderSecurity((prev) => ({
+                                ...prev,
+                                movingSpeed: sp.id as LibraryReaderSecurityConfig['movingSpeed'],
+                              }))
+                            }
+                            className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                              readerSecurity.movingSpeed === sp.id
+                                ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                            }`}
+                          >
+                            {sp.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">البيانات المعروضة:</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { key: 'movingShowName', label: 'اسم الطالب' },
+                          { key: 'movingShowCode', label: 'كود الطالب' },
+                          { key: 'movingShowPhone', label: 'رقم الهاتف' },
+                        ].map((item) => {
+                          const active = Boolean((readerSecurity as any)[item.key]);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() =>
+                                setReaderSecurity((prev) => ({ ...prev, [item.key]: !active }))
+                              }
+                              className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                  : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              {/* 3. QR Verification Stamp Controls */}
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-5 rounded-3xl shadow-sm text-right space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1E293B] pb-3">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-950 dark:text-white flex items-center gap-1.5">
+                      <QrCode className="w-4 h-4 text-[#F59E0B]" />
+                      <span>ختم رمز QR الأمني (QR Stamp)</span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500">يظهر رمز QR مدمج في إحدى زوايا شاشة القارئ.</p>
+                  </div>
+                  <Switch
+                    checked={readerSecurity.showQrStamp}
+                    onCheckedChange={(checked) =>
+                      setReaderSecurity((prev) => ({ ...prev, showQrStamp: checked }))
+                    }
+                  />
+                </div>
+
+                {readerSecurity.showQrStamp && (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700 dark:text-slate-300">الشفافية (Opacity)</span>
+                        <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] tabular-nums">
+                          {Math.round(readerSecurity.qrOpacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={15}
+                        max={100}
+                        step={5}
+                        value={Math.round(readerSecurity.qrOpacity * 100)}
+                        onChange={(e) =>
+                          setReaderSecurity((prev) => ({
+                            ...prev,
+                            qrOpacity: Number(e.target.value) / 100,
+                          }))
+                        }
+                        className="w-full accent-[#2563EB] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">موقع ختم QR:</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { id: 'bottom-left', label: 'أسفل اليسار' },
+                          { id: 'bottom-right', label: 'أسفل اليمين' },
+                          { id: 'top-left', label: 'أعلى اليسار' },
+                          { id: 'top-right', label: 'أعلى اليمين' },
+                        ].map((pos) => (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() =>
+                              setReaderSecurity((prev) => ({
+                                ...prev,
+                                qrPosition: pos.id as LibraryReaderSecurityConfig['qrPosition'],
+                              }))
+                            }
+                            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              readerSecurity.qrPosition === pos.id
+                                ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">البيانات بجانب QR:</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { key: 'qrShowName', label: 'اسم الطالب' },
+                          { key: 'qrShowCode', label: 'كود الطالب' },
+                        ].map((item) => {
+                          const active = Boolean((readerSecurity as any)[item.key]);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() =>
+                                setReaderSecurity((prev) => ({ ...prev, [item.key]: !active }))
+                              }
+                              className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#2563EB]/15 border-[#3B82F6] text-blue-700 dark:text-blue-300'
+                                  : 'bg-slate-50 dark:bg-[#090D16] border-slate-200 dark:border-[#1E293B] text-slate-500'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              {/* 4. Optional Library Icon */}
+              <Card className="bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] p-5 rounded-3xl shadow-sm text-right space-y-4 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <div className="border-b border-slate-200 dark:border-[#1E293B] pb-3">
+                    <h4 className="text-sm font-black text-slate-950 dark:text-white">أيقونة المكتبة في الشريط العلوي (اختياري)</h4>
+                    <p className="text-[11px] text-slate-500">تظهر للطلاب فقط بجانب زر المكتبة في الشريط العلوي.</p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      value={libraryIconPath}
+                      onChange={(e) => setLibraryIconPath(e.target.value)}
+                      placeholder="/icons/library.png أو رابط صورة سحابي"
+                      className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
+                    />
+                    <label className="h-10 px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                      <UploadCloud className="w-4 h-4" />
+                      <span>رفع أيقونة</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const uploadedUrl = await uploadFileToCloudinary(file, 'library/icons');
+                            setLibraryIconPath(uploadedUrl);
+                            toast({ title: '✅ تم رفع أيقونة المكتبة' });
+                          } catch (err: any) {
+                            toast({ variant: 'destructive', title: 'فشل الرفع', description: err.message });
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {libraryIconPath && (
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-100 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B]">
+                      <div className="flex items-center gap-2.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={normalizeImagePath(libraryIconPath)}
+                          alt="Library Icon"
+                          className="w-8 h-8 object-contain rounded-lg"
+                          onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
+                        />
+                        <span className="text-xs text-[#3B82F6] font-bold">معاينة الأيقونة</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setLibraryIconPath('')}
+                        className="text-xs text-rose-500 hover:underline font-bold cursor-pointer"
+                      >
+                        إزالة
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Save Button */}
+                <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B]">
+                  <Button
+                    onClick={handleSaveLibrarySettings}
+                    disabled={isSavingSettings}
+                    className="w-full h-11 px-6 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{isSavingSettings ? 'جارٍ الحفظ...' : 'حفظ إعدادات حماية القارئ والمكتبة'}</span>
+                  </Button>
+                </div>
+              </Card>
+            </div>
           </div>
         )}
       </div>
@@ -1103,12 +1858,74 @@ export default function LibrarianPortalPage() {
 
               <div className="space-y-1.5 text-right">
                 <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">التصنيف / المادة</Label>
-                <Input
-                  value={bookCategory}
-                  onChange={(e) => setBookCategory(e.target.value)}
-                  placeholder="الطب البشري"
-                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold"
-                />
+                {isAddingCategory ? (
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomCategory();
+                        }
+                      }}
+                      placeholder="اسم التصنيف الجديد..."
+                      autoFocus
+                      className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleAddCustomCategory}
+                      className="h-10 px-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      حفظ
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setIsAddingCategory(false);
+                        setNewCategoryName('');
+                      }}
+                      className="h-10 px-2 rounded-xl text-slate-500 text-xs cursor-pointer"
+                    >
+                      ×
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={bookCategory}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW__') {
+                          setIsAddingCategory(true);
+                        } else {
+                          setBookCategory(e.target.value);
+                        }
+                      }}
+                      className="h-10 flex-1 bg-slate-50 dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs rounded-xl font-bold px-3 outline-none focus:ring-2 focus:ring-[#2563EB]/40 cursor-pointer"
+                    >
+                      {availableCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__ADD_NEW__">+ إضافة تصنيف جديد...</option>
+                    </select>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      onClick={() => setIsAddingCategory(true)}
+                      className="h-10 w-10 rounded-xl border-slate-300 dark:border-[#1E293B] bg-slate-50 dark:bg-[#090D16] text-[#2563EB] shrink-0 cursor-pointer"
+                      title="إضافة تصنيف مخصص"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1230,44 +2047,21 @@ export default function LibrarianPortalPage() {
               </div>
             </div>
 
-            {/* PDF document URL and file upload */}
-            <div className="space-y-2 text-right">
-              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">ملف الكتاب PDF الكامل (رابط أو رفع من جهازك)</Label>
-              <div className="flex gap-2">
-                <Input
-                  value={bookPdfUrl}
-                  onChange={(e) => setBookPdfUrl(e.target.value)}
-                  placeholder="https://... رابط ملف PDF أو ارفع من جهازك"
-                  className="h-10 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white text-xs font-mono text-left rounded-xl flex-1"
-                />
-                <label className="h-10 px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
-                  <UploadCloud className="w-4 h-4" />
-                  <span>رفع PDF</span>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    className="hidden"
-                    onChange={(e) => handleCloudinaryUpload(e, 'pdf')}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Multiple Pages Image Uploader */}
-            <div className="space-y-2 text-right p-3.5 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
-              <div className="flex items-center justify-between">
+            {/* 2. Multiple Book Pages (Images Only) */}
+            <div className="space-y-2.5 text-right p-4 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-[#F59E0B]" />
-                    <span>رفع صفحات الكتاب مصورة (اختيار عدة صفحات)</span>
+                  <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-[#F59E0B]" />
+                    <span>صفحات الكتاب (صور)</span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                    يمكنك تحديد عدة صور لصفحات الكتاب في وقت واحد لرفعها معاً وحفظها داخل الكتاب.
+                    ارفع صور صفحات الكتاب دفعة واحدة لتظهر للطالب في قسم الصور المخصص.
                   </p>
                 </div>
-                <label className="h-9 px-3 rounded-xl bg-[#D97706] hover:bg-amber-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                <label className="h-9 px-3.5 rounded-xl bg-[#D97706] hover:bg-amber-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
                   <Plus className="w-3.5 h-3.5" />
-                  <span>اختيار صفحات</span>
+                  <span>رفع صور الصفحات</span>
                   <input
                     type="file"
                     multiple
@@ -1281,7 +2075,7 @@ export default function LibrarianPortalPage() {
               {bookPagesList.length > 0 && (
                 <div className="pt-2 space-y-2">
                   <div className="text-[11px] font-bold text-[#F59E0B] flex items-center justify-between">
-                    <span>الصفحات المرفوعة ({bookPagesList.length} صفحة):</span>
+                    <span className="tabular-nums">الصور المرفوعة ({bookPagesList.length} صفحة):</span>
                     <button
                       type="button"
                       onClick={() => setBookPagesList([])}
@@ -1290,7 +2084,7 @@ export default function LibrarianPortalPage() {
                       مسح الكل
                     </button>
                   </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1 bg-white dark:bg-[#090D16] rounded-xl border border-slate-200 dark:border-[#1E293B]">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1.5 bg-white dark:bg-[#090D16] rounded-xl border border-slate-200 dark:border-[#1E293B]">
                     {bookPagesList.map((url, idx) => (
                       <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 dark:border-[#1E293B] bg-slate-100 dark:bg-[#0F172A]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1301,7 +2095,7 @@ export default function LibrarianPortalPage() {
                         <button
                           type="button"
                           onClick={() => setBookPagesList(prev => prev.filter((_, i) => i !== idx))}
-                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                         >
                           ×
                         </button>
@@ -1312,23 +2106,23 @@ export default function LibrarianPortalPage() {
               )}
             </div>
 
-            {/* Units & Collections System (نظام الوحدات والمجموعات للكتاب) */}
+            {/* 3. Units & Collections System (Clean Direct Uploads — No Raw Link Inputs) */}
             <div className="space-y-3 text-right p-4 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                     <FolderOpen className="w-4 h-4 text-[#3B82F6]" />
-                    <span>نظام الوحدات والمجموعات (Units & Collections System)</span>
+                    <span>نظام الوحدات والمجموعات</span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                    يمكنك تقسيم الكتاب إلى وحدات وفصول متعددة، وإضافة ملفات أو صور مستقلة لكل وحدة.
+                    قسّم الكتاب إلى وحدات أو فصول وارفع ملفات PDF أو صوراً مباشرة داخل كل وحدة.
                   </p>
                 </div>
                 <Button
                   type="button"
                   size="sm"
                   onClick={handleAddUnit}
-                  className="h-8 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 shrink-0"
+                  className="h-9 px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>إضافة وحدة</span>
@@ -1336,7 +2130,7 @@ export default function LibrarianPortalPage() {
               </div>
 
               {bookUnits.length > 0 && (
-                <div className="space-y-3 pt-2">
+                <div className="space-y-3 pt-1">
                   {bookUnits.map((unit, uIdx) => (
                     <div key={unit.id || uIdx} className="p-3.5 rounded-xl bg-white dark:bg-[#090D16] border border-slate-200 dark:border-[#1E293B] space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -1344,80 +2138,134 @@ export default function LibrarianPortalPage() {
                           value={unit.title}
                           onChange={(e) => handleUpdateUnitTitle(uIdx, e.target.value)}
                           placeholder={`عنوان الوحدة ${uIdx + 1} (مثال: الوحدة الأولى: الكيمياء العضوية)`}
-                          className="h-9 text-xs font-bold bg-slate-50 dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B]"
+                          className="h-9 text-xs font-bold bg-slate-50 dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] rounded-xl"
                         />
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
                           onClick={() => handleRemoveUnit(uIdx)}
-                          className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10 shrink-0"
+                          className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10 shrink-0 cursor-pointer"
                           title="حذف الوحدة"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
 
-                      {/* Files inside unit */}
-                      <div className="space-y-2 pe-3 border-e-2 border-[#3B82F6]/50">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            الملفات والصور داخل هذه الوحدة ({unit.files.length}):
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleAddFileToUnit(uIdx)}
-                            className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-[#3B82F6]/40 text-[#3B82F6]"
-                          >
-                            <Plus className="w-3 h-3 ms-1" />
-                            <span>إضافة ملف / صورة</span>
-                          </Button>
+                      {/* Direct separated upload buttons for PDFs vs Pictures inside this unit */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80 dark:border-[#1E293B]">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 tabular-nums">
+                          محتوى الوحدة ({unit.files.length})
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <label className="h-8 px-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer flex items-center gap-1 shadow-xs">
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>+ رفع ملف PDF</span>
+                            <input
+                              type="file"
+                              multiple
+                              accept="application/pdf"
+                              className="hidden"
+                              onChange={(e) => handleQuickUploadUnitFiles(e, uIdx, 'pdf')}
+                            />
+                          </label>
+                          <label className="h-8 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] cursor-pointer flex items-center gap-1 shadow-xs">
+                            <ImageIcon className="w-3.5 h-3.5" />
+                            <span>+ رفع صور</span>
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleQuickUploadUnitFiles(e, uIdx, 'image')}
+                            />
+                          </label>
                         </div>
-
-                        {unit.files.map((file, fIdx) => (
-                          <div key={file.id || fIdx} className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] space-y-2">
-                            <div className="flex items-center gap-2">
-                              <Input
-                                value={file.title}
-                                onChange={(e) => handleUpdateUnitFile(uIdx, fIdx, { title: e.target.value })}
-                                placeholder="اسم الملف أو المذكرة داخل الوحدة"
-                                className="h-8 text-[11px] bg-white dark:bg-[#090D16] flex-1 font-bold"
-                              />
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleRemoveFileFromUnit(uIdx, fIdx)}
-                                className="h-7 w-7 text-red-500 hover:text-red-600 shrink-0"
-                                title="حذف الملف"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </Button>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <Input
-                                value={file.fileUrl}
-                                onChange={(e) => handleUpdateUnitFile(uIdx, fIdx, { fileUrl: e.target.value })}
-                                placeholder="رابط الملف (PDF أو صورة) أو ارفع من جهازك"
-                                className="h-8 text-[10px] font-mono text-left bg-white dark:bg-[#090D16] flex-1"
-                              />
-                              <label className="h-8 px-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[10px] cursor-pointer flex items-center gap-1 shrink-0 shadow-xs">
-                                <UploadCloud className="w-3.5 h-3.5" />
-                                <span>رفع</span>
-                                <input
-                                  type="file"
-                                  accept="application/pdf,image/*"
-                                  className="hidden"
-                                  onChange={(e) => handleUploadUnitFile(e, uIdx, fIdx)}
-                                />
-                              </label>
-                            </div>
-                          </div>
-                        ))}
                       </div>
+
+                      {unit.files.length === 0 ? (
+                        <div className="text-[11px] text-slate-500 text-center py-3 rounded-lg bg-slate-50 dark:bg-[#0F172A] border border-dashed border-slate-200 dark:border-[#1E293B]">
+                          اختر &quot;رفع ملف PDF&quot; أو &quot;رفع صور&quot; لإضافة المحتوى داخل هذه الوحدة.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {unit.files.map((file, fIdx) => {
+                            const isImgItem =
+                              file.fileType === 'image' ||
+                              (/\.(jpe?g|png|webp|gif)$/i.test((file.fileUrl || '').split('?')[0]) &&
+                                !file.fileUrl.toLowerCase().includes('.pdf'));
+                            return (
+                              <div
+                                key={file.id || fIdx}
+                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] flex items-center gap-2.5"
+                              >
+                                {isImgItem && file.fileUrl ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={file.fileUrl}
+                                    alt={file.title}
+                                    className="w-9 h-9 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                                  />
+                                ) : (
+                                  <div
+                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                      isImgItem
+                                        ? 'bg-amber-500/15 text-amber-500'
+                                        : 'bg-blue-500/15 text-blue-500'
+                                    }`}
+                                  >
+                                    {isImgItem ? (
+                                      <ImageIcon className="w-4 h-4" />
+                                    ) : (
+                                      <FileText className="w-4 h-4" />
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <Input
+                                    value={file.title}
+                                    onChange={(e) => handleUpdateUnitFile(uIdx, fIdx, { title: e.target.value })}
+                                    placeholder="اسم الملف أو الصورة"
+                                    className="h-8 text-[11px] bg-white dark:bg-[#090D16] font-bold rounded-lg"
+                                  />
+                                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                                    <span className={isImgItem ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}>
+                                      {isImgItem ? 'صورة' : 'ملف PDF'}
+                                    </span>
+                                    <span className="text-slate-400">·</span>
+                                    <span className={file.fileUrl ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
+                                      {file.fileUrl ? 'تم الرفع وجاهز' : 'بانتظار الرفع'}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <label className="h-8 px-2.5 rounded-lg bg-slate-200 dark:bg-[#0F172A] hover:bg-slate-300 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-[10px] cursor-pointer flex items-center gap-1 shrink-0 border border-slate-300 dark:border-slate-700">
+                                  <UploadCloud className="w-3.5 h-3.5" />
+                                  <span>تغيير</span>
+                                  <input
+                                    type="file"
+                                    accept="application/pdf,image/*"
+                                    className="hidden"
+                                    onChange={(e) => handleUploadUnitFile(e, uIdx, fIdx)}
+                                  />
+                                </label>
+
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleRemoveFileFromUnit(uIdx, fIdx)}
+                                  className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10 shrink-0 cursor-pointer"
+                                  title="حذف الملف"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1450,6 +2298,17 @@ export default function LibrarianPortalPage() {
           </form>
         </DialogContent>
       </Dialog>
+      {/* LIVE BOOK PREVIEW MODAL FOR LIBRARIAN */}
+      {previewingBook && (
+        <ProtectedBookReader
+          book={previewingBook}
+          studentId={user?.uid || 'LIBRARIAN-PREVIEW'}
+          studentName="معاينة أمين المكتبة"
+          studentBarcode="LIB-PREVIEW"
+          securityConfigOverride={readerSecurity}
+          onClose={() => setPreviewingBook(null)}
+        />
+      )}
     </div>
   );
 }

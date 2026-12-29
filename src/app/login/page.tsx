@@ -276,11 +276,18 @@ function LoginFormContent() {
             }
             if (sessionRole.isLibrarian) {
                 resetFailedAttempts('universal');
+                clearAllStudentAuthSessions();
+                localStorage.removeItem('teacher_session');
+                localStorage.removeItem('teacherId');
+                localStorage.removeItem('teacher_accounts');
+                localStorage.setItem('is_librarian', 'true');
+                localStorage.setItem('library_unlocked', 'true');
+                window.dispatchEvent(new Event('library_unlocked_changed'));
                 window.location.href = '/librarian';
                 return;
             }
 
-            // Accurately resolve role: Standard non-student emails are Teacher by default
+            // Accurately resolve role: Check librarian role before teacher/student fallback
             const isStudentMail = isStudentEmail(userCredential.user.email) ||
                                   identifier.trim().toLowerCase().endsWith('@mol5saty.student') || 
                                   identifier.trim().toLowerCase().endsWith('@universe.student') ||
@@ -293,16 +300,40 @@ function LoginFormContent() {
                     const { doc, getDoc } = await import('firebase/firestore');
                     const uid = userCredential.user.uid;
 
-                    const teacherDoc = await getDoc(doc(firestore, 'teachers', uid));
-                    if (teacherDoc.exists()) {
-                        detectedRole = 'teacher';
+                    const [userDoc, libDoc] = await Promise.all([
+                        getDoc(doc(firestore, 'users', uid)).catch(() => null),
+                        getDoc(doc(firestore, 'librarians', uid)).catch(() => null),
+                    ]);
+
+                    const userRole =
+                        userDoc && userDoc.exists() && typeof userDoc.data()?.role === 'string'
+                            ? userDoc.data()!.role.trim().toLowerCase()
+                            : '';
+
+                    if (userRole === 'librarian' || (libDoc && libDoc.exists() && libDoc.data()?.active !== false)) {
+                        detectedRole = 'librarian';
+                    } else if (userRole) {
+                        detectedRole = userRole;
                     } else {
-                        const userDoc = await getDoc(doc(firestore, 'users', uid));
-                        if (userDoc.exists() && userDoc.data()?.role) {
-                            detectedRole = userDoc.data().role.toLowerCase();
+                        const teacherDoc = await getDoc(doc(firestore, 'teachers', uid)).catch(() => null);
+                        if (teacherDoc && teacherDoc.exists()) {
+                            detectedRole = 'teacher';
                         }
                     }
                 } catch (e) {}
+            }
+
+            if (detectedRole === 'librarian') {
+                resetFailedAttempts('universal');
+                clearAllStudentAuthSessions();
+                localStorage.removeItem('teacher_session');
+                localStorage.removeItem('teacherId');
+                localStorage.removeItem('teacher_accounts');
+                localStorage.setItem('is_librarian', 'true');
+                localStorage.setItem('library_unlocked', 'true');
+                window.dispatchEvent(new Event('library_unlocked_changed'));
+                window.location.href = '/librarian';
+                return;
             }
 
             const isStudent = detectedRole === 'student' && (isStudentAttempt || isStudentMail);

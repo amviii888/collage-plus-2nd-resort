@@ -69,6 +69,17 @@
       },
       "required": ["uid", "active"]
     },
+    "LibrarianRecord": {
+      "title": "LibrarianRecord",
+      "description": "Server- or admin-managed librarian grant controlling library publishing and settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "active"]
+    },
     "PhoneVerification": {
       "title": "PhoneVerification",
       "description": "WhatsApp bot verification state keyed by 6-digit verification code.",
@@ -140,6 +151,10 @@
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Server-managed administrator registry."
+    },
+    "/librarians/{uid}": {
+      "schema": { "$ref": "#/entities/LibrarianRecord" },
+      "description": "Server/admin-managed librarian authorization registry."
     },
     "/phone_verifications/{code}": {
       "schema": { "$ref": "#/entities/PhoneVerification" },

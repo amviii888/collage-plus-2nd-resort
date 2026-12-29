@@ -79,7 +79,7 @@ import { AttendanceHistoryModal } from '@/components/AttendanceHistoryModal';
 import { SeasonalHubCard } from '@/components/SeasonalHubCard';
 import { calculateLevelFromXP, getDisplayLevel, getStoredSeasons, getStoredRewards, getStudentClaimedRewards, claimStudentRewardLocally, SeasonReward, Season, AppThemeAsset } from '@/lib/seasons';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useStudent, useCollection, useAuth } from '@/firebase';
-import { doc, updateDoc, collection, setDoc, onSnapshot, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, collection, setDoc, onSnapshot, getDocs, getDoc } from 'firebase/firestore';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import type { Teacher, Student, Grade, Course } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -2796,6 +2796,8 @@ export default function ProfilePage() {
     }
   }, []);
 
+  const firestore = useFirestore();
+
   useEffect(() => {
     if (isUserLoading) return;
     if (!user || user.isAnonymous) {
@@ -2810,12 +2812,36 @@ export default function ProfilePage() {
     }
     let cancelled = false;
     (async () => {
-      const role = await fetchSessionRole(auth);
+      const [role, userSnap, libSnap] = await Promise.all([
+        fetchSessionRole(auth).catch(() => ({
+          isAdmin: false,
+          isLibrarian: false,
+          needsPasskeySetup: false,
+        })),
+        firestore ? getDoc(doc(firestore, 'users', user.uid)).catch(() => null) : Promise.resolve(null),
+        firestore ? getDoc(doc(firestore, 'librarians', user.uid)).catch(() => null) : Promise.resolve(null),
+      ]);
+      const docRole =
+        userSnap && userSnap.exists() && typeof userSnap.data()?.role === 'string'
+          ? userSnap.data()!.role.trim().toLowerCase()
+          : '';
+      const hasFirestoreLibrarian =
+        docRole === 'librarian' || Boolean(libSnap && libSnap.exists() && libSnap.data()?.active !== false);
+      const localLibrarian =
+        typeof window !== 'undefined' && localStorage.getItem('is_librarian') === 'true';
+      const resolvedLibrarian = Boolean(role.isLibrarian || hasFirestoreLibrarian || localLibrarian);
+
+      if (resolvedLibrarian && typeof window !== 'undefined') {
+        localStorage.setItem('is_librarian', 'true');
+        localStorage.removeItem('teacher_session');
+        localStorage.removeItem('teacherId');
+      }
+
       if (!cancelled) {
         setServerRole({
           checked: true,
           isAdmin: Boolean(role.isAdmin || isKnownAdmin),
-          isLibrarian: Boolean(role.isLibrarian),
+          isLibrarian: resolvedLibrarian,
           needsPasskeySetup: Boolean(role.needsPasskeySetup),
           error: false,
         });
@@ -2824,10 +2850,15 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [user, isUserLoading, auth]);
+  }, [user, isUserLoading, auth, firestore]);
 
   useEffect(() => {
     if (!hasMounted || isUserLoading) return;
+
+    if (serverRole.isLibrarian || (typeof window !== 'undefined' && localStorage.getItem('is_librarian') === 'true')) {
+      router.replace('/librarian');
+      return;
+    }
 
     if (isAssistant) {
       router.replace('/assistant/dashboard');
@@ -2839,9 +2870,8 @@ export default function ProfilePage() {
     if (!user && !currentSavedId) {
       router.replace('/login');
     }
-  }, [hasMounted, isUserLoading, isAssistant, user, offlineStudentId, storedTeacherId, router]);
+  }, [hasMounted, isUserLoading, serverRole.isLibrarian, isAssistant, user, offlineStudentId, storedTeacherId, router]);
 
-  const firestore = useFirestore();
   const teacherDocRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
     return doc(firestore, 'teachers', user.uid);
@@ -2884,10 +2914,7 @@ export default function ProfilePage() {
       return <SAdminProfile userId={user.uid} needsSetupInitial={serverRole.needsPasskeySetup} />;
   }
 
-  if (serverRole.isLibrarian) {
-      if (typeof window !== 'undefined') {
-          window.location.replace('/librarian');
-      }
+  if (serverRole.isLibrarian || (typeof window !== 'undefined' && localStorage.getItem('is_librarian') === 'true')) {
       return null;
   }
 

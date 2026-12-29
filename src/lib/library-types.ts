@@ -15,10 +15,60 @@ export interface BookUnit {
   files: BookUnitFile[];
 }
 
+export interface LibraryReaderSecurityConfig {
+  // Diagonal repeating watermark
+  showDiagonalWatermark: boolean;
+  diagonalOpacity: number; // 0.05 to 0.60
+  diagonalShowName: boolean;
+  diagonalShowCode: boolean;
+  diagonalShowPhone: boolean;
+  customWatermarkText?: string;
+
+  // Moving floating watermark badge
+  showMovingWatermark: boolean;
+  movingOpacity: number; // 0.10 to 0.90
+  movingMovementType: 'wandering' | 'corner_cycle' | 'fixed';
+  movingSpeed: 'ultra_slow' | 'slow' | 'normal' | 'fast';
+  movingShowName: boolean;
+  movingShowCode: boolean;
+  movingShowPhone: boolean;
+
+  // Corner QR verification stamp
+  showQrStamp: boolean;
+  qrPosition: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+  qrOpacity: number; // 0.15 to 1.0
+  qrShowName: boolean;
+  qrShowCode: boolean;
+}
+
+export const DEFAULT_LIBRARY_READER_SECURITY: LibraryReaderSecurityConfig = {
+  showDiagonalWatermark: true,
+  diagonalOpacity: 0.14,
+  diagonalShowName: true,
+  diagonalShowCode: true,
+  diagonalShowPhone: false,
+  customWatermarkText: '',
+
+  showMovingWatermark: true,
+  movingOpacity: 0.42,
+  movingMovementType: 'corner_cycle',
+  movingSpeed: 'slow',
+  movingShowName: true,
+  movingShowCode: true,
+  movingShowPhone: false,
+
+  showQrStamp: true,
+  qrPosition: 'bottom-left',
+  qrOpacity: 0.65,
+  qrShowName: true,
+  qrShowCode: true,
+};
+
 export interface LibrarySettings {
-  accessCode: string; // Universal library access code (e.g. library123)
+  accessCode?: string; // Legacy optional field (library is now open to students)
   iconPath?: string; // Custom icon path for library in header
   isLocked?: boolean;
+  readerSecurity?: Partial<LibraryReaderSecurityConfig>;
   updatedAt?: any;
   updatedBy?: string;
 }

@@ -146,9 +146,15 @@ export function getConfiguredAdminEmails(): string[] {
 }
 
 export function getConfiguredLibrarianEmails(): string[] {
-  const raw = stripEnvQuotes(process.env.LIBRARIAN_EMAILS || '');
+  const raw = [
+    process.env.LIBRARIAN_EMAILS || '',
+    process.env.LIBRARIAN_EMAIL || '',
+  ]
+    .map((v) => stripEnvQuotes(v))
+    .filter(Boolean)
+    .join(',');
   return raw
-    .split(',')
+    .split(/[\s,;]+/)
     .map((e) => stripEnvQuotes(e).toLowerCase())
     .filter(Boolean);
 }
@@ -364,25 +370,39 @@ export async function ensureFirestoreAdminRole(user: VerifiedFirebaseUser): Prom
   }
 }
 
-export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): Promise<void> {
+export async function ensureFirestoreLibrarianRole(user: VerifiedFirebaseUser): Promise<boolean> {
   try {
     const adminApp = getFirebaseAdmin();
-    if (!adminApp) return;
-    await withTimeout(
-      adminApp.db().collection('users').doc(user.uid).set(
-        {
-          uid: user.uid,
-          email: user.email,
-          role: 'librarian',
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      ),
-      1500,
-      undefined
+    if (!adminApp) return false;
+    const db = adminApp.db();
+    const now = new Date().toISOString();
+    const synced = await withTimeout(
+      Promise.all([
+        db.collection('users').doc(user.uid).set(
+          {
+            uid: user.uid,
+            email: user.email,
+            role: 'librarian',
+            updatedAt: now,
+          },
+          { merge: true }
+        ),
+        db.collection('librarians').doc(user.uid).set(
+          {
+            uid: user.uid,
+            email: user.email,
+            active: true,
+            updatedAt: now,
+          },
+          { merge: true }
+        ),
+      ]).then(() => true),
+      2500,
+      false
     );
+    return synced;
   } catch {
-    // Non-blocking sync when Admin SDK or Firestore is unavailable
+    return false;
   }
 }
 
@@ -440,31 +460,97 @@ export async function isAuthorizedAdminUser(user: VerifiedFirebaseUser | null): 
   return false;
 }
 
-export async function isAuthorizedLibrarianUser(user: VerifiedFirebaseUser | null): Promise<boolean> {
-  if (!user) return false;
-  if (await isAuthorizedAdminUser(user)) return true;
+function matchesConfiguredLibrarianEmail(userEmail: string, configuredEntries: string[]): boolean {
+  if (!userEmail || configuredEntries.length === 0) return false;
+  const cleanEmail = userEmail.toLowerCase().trim();
+  if (isStudentAccountEmail(cleanEmail)) return false;
 
-  const userEmail = (user.email || '').toLowerCase().trim();
-  const configuredEmails = getConfiguredLibrarianEmails();
-  if (userEmail && configuredEmails.includes(userEmail)) {
-    ensureFirestoreLibrarianRole(user).catch(() => {});
-    return true;
-  }
-
-  try {
-    const adminApp = getFirebaseAdmin();
-    if (adminApp) {
-      const userDoc: any = await withTimeout(
-        adminApp.db().collection('users').doc(user.uid).get(),
-        1500,
-        null
-      );
-      if (userDoc && userDoc.exists && userDoc.data()?.role === 'librarian') {
+  for (const entry of configuredEntries) {
+    if (!entry) continue;
+    if (entry.includes('@')) {
+      if (cleanEmail === entry) return true;
+    } else {
+      // Support env entries configured without domain suffix for standard accounts
+      if (
+        cleanEmail === `${entry}@mol5saty.com` ||
+        cleanEmail === `${entry}@gmail.com` ||
+        cleanEmail === `${entry}@library.com`
+      ) {
         return true;
       }
     }
-  } catch {}
+  }
   return false;
+}
+
+export async function resolveLibrarianAuthorization(
+  user: VerifiedFirebaseUser | null
+): Promise<{ isLibrarian: boolean; firestoreRoleSynced: boolean }> {
+  if (!user) return { isLibrarian: false, firestoreRoleSynced: false };
+
+  const userEmail = (user.email || '').toLowerCase().trim();
+  const claimRole = typeof user.claims?.role === 'string' ? user.claims.role.toLowerCase().trim() : '';
+  const hasLibrarianClaim = user.claims?.librarian === true || claimRole === 'librarian';
+  const configuredEmails = getConfiguredLibrarianEmails();
+  const matchesEnv = matchesConfiguredLibrarianEmail(userEmail, configuredEmails);
+
+  if (hasLibrarianClaim || matchesEnv) {
+    const syncedViaAdmin = await ensureFirestoreLibrarianRole(user);
+    if (syncedViaAdmin) {
+      return { isLibrarian: true, firestoreRoleSynced: true };
+    }
+    // Check via caller's token whether Firestore already has librarian role
+    if (user.idToken) {
+      const [userRest, libRest] = await Promise.all([
+        fetchFirestoreDocRest('users', user.uid, user.idToken),
+        fetchFirestoreDocRest('librarians', user.uid, user.idToken),
+      ]);
+      const restRole = typeof userRest?.data?.role === 'string' ? userRest.data.role.toLowerCase().trim() : '';
+      if (restRole === 'librarian' || libRest?.exists) {
+        return { isLibrarian: true, firestoreRoleSynced: true };
+      }
+    }
+    return { isLibrarian: true, firestoreRoleSynced: false };
+  }
+
+  // Check Firestore via Admin SDK when available
+  try {
+    const adminApp = getFirebaseAdmin();
+    if (adminApp) {
+      const db = adminApp.db();
+      const [userDoc, libDoc]: any[] = await withTimeout(
+        Promise.all([
+          db.collection('users').doc(user.uid).get().catch(() => null),
+          db.collection('librarians').doc(user.uid).get().catch(() => null),
+        ]),
+        2000,
+        [null, null]
+      );
+      const docRole = typeof userDoc?.data?.()?.role === 'string' ? userDoc.data()!.role.toLowerCase().trim() : '';
+      if (docRole === 'librarian' || (libDoc?.exists && libDoc.data()?.active !== false)) {
+        return { isLibrarian: true, firestoreRoleSynced: true };
+      }
+    }
+  } catch {}
+
+  // Fallback using caller's verified Firebase ID token against Firestore REST API
+  if (user.idToken) {
+    const [userRest, libRest] = await Promise.all([
+      fetchFirestoreDocRest('users', user.uid, user.idToken),
+      fetchFirestoreDocRest('librarians', user.uid, user.idToken),
+    ]);
+    const restRole = typeof userRest?.data?.role === 'string' ? userRest.data.role.toLowerCase().trim() : '';
+    if (restRole === 'librarian' || libRest?.exists) {
+      return { isLibrarian: true, firestoreRoleSynced: true };
+    }
+  }
+
+  return { isLibrarian: false, firestoreRoleSynced: false };
+}
+
+export async function isAuthorizedLibrarianUser(user: VerifiedFirebaseUser | null): Promise<boolean> {
+  const result = await resolveLibrarianAuthorization(user);
+  return result.isLibrarian;
 }
 
 function isStudentAccountEmail(email?: string | null): boolean {

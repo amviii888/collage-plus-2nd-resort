@@ -36,6 +36,7 @@ import { RequestBookDialog } from '@/components/library/RequestBookDialog';
 import { ProtectedBookReader } from '@/components/library/ProtectedBookReader';
 import { useToast } from '@/hooks/use-toast';
 import { normalizeImagePath } from '@/lib/professors-registry';
+import { isStudentEmail } from '@/lib/auth-helpers';
 import Link from 'next/link';
 
 // Seed starter academic books if library is fresh
@@ -126,9 +127,38 @@ export default function LibraryPage() {
   }, [firestore, activeStudentId]);
   const { data: studentRequests } = useCollection<LibraryRequest>(requestsQuery);
 
-  // Seed default starter books if collection is empty
+  // Check if librarian via server-verified session role + Firestore fallback
+  const auth = useAuth();
+  const [isLibrarian, setIsLibrarian] = useState(false);
+
   useEffect(() => {
-    if (!firestore || isBooksLoading || hasSeeded) return;
+    if (!user || user.isAnonymous) {
+      setIsLibrarian(false);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      fetchSessionRole(auth).catch(() => ({ isLibrarian: false, isAdmin: false })),
+      firestore ? getDoc(doc(firestore, 'users', user.uid)).catch(() => null) : Promise.resolve(null),
+      firestore ? getDoc(doc(firestore, 'librarians', user.uid)).catch(() => null) : Promise.resolve(null),
+    ]).then(([role, userSnap, libSnap]) => {
+      if (cancelled) return;
+      const docRole =
+        userSnap && userSnap.exists() && typeof userSnap.data()?.role === 'string'
+          ? userSnap.data()!.role.trim().toLowerCase()
+          : '';
+      const hasFirestoreLibrarian =
+        docRole === 'librarian' || Boolean(libSnap && libSnap.exists() && libSnap.data()?.active !== false);
+      setIsLibrarian(Boolean(role.isLibrarian || hasFirestoreLibrarian));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, auth, firestore]);
+
+  // Seed default starter books only when the authorized librarian visits an empty library
+  useEffect(() => {
+    if (!firestore || isBooksLoading || hasSeeded || !isLibrarian) return;
     if (remoteBooks && remoteBooks.length === 0) {
       setHasSeeded(true);
       const seedInitialBooks = async () => {
@@ -148,7 +178,7 @@ export default function LibraryPage() {
       };
       seedInitialBooks();
     }
-  }, [firestore, remoteBooks, isBooksLoading, hasSeeded]);
+  }, [firestore, remoteBooks, isBooksLoading, hasSeeded, isLibrarian]);
 
   // Set of unlocked book IDs
   const unlockedBookIds = useMemo(() => {
@@ -234,186 +264,33 @@ export default function LibraryPage() {
     setActiveReadingBook(book);
   };
 
-  // Check if librarian or admin via server-verified session role
-  const auth = useAuth();
-  const [isLibrarianOrAdmin, setIsLibrarianOrAdmin] = useState(false);
-
-  useEffect(() => {
-    if (!user || user.isAnonymous) {
-      setIsLibrarianOrAdmin(false);
-      return;
-    }
-    let cancelled = false;
-    fetchSessionRole(auth).then((role) => {
-      if (!cancelled) {
-        setIsLibrarianOrAdmin(role.isLibrarian || role.isAdmin);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, auth]);
-
-  // Library Access Code Security States
-  const { toast } = useToast();
-  const [isLibraryUnlocked, setIsLibraryUnlocked] = useState(false);
-  const [accessCodeInput, setAccessCodeInput] = useState('');
-  const [accessCodeError, setAccessCodeError] = useState<string | null>(null);
-  const [configuredAccessCode, setConfiguredAccessCode] = useState('library123');
-  const [isLibraryLockActive, setIsLibraryLockActive] = useState(true);
+  // Library Icon & Reader Security pre-cache (library is open directly to students — no access code lock)
   const [libraryIconPath, setLibraryIconPath] = useState('');
-  const [hasCheckedLockStatus, setHasCheckedLockStatus] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-
-    const alreadyUnlocked = sessionStorage.getItem('library_unlocked') === 'true' ||
-                            localStorage.getItem('library_unlocked') === 'true' ||
-                            localStorage.getItem('is_librarian') === 'true' ||
-                            localStorage.getItem('admin_session') === 'true';
-
-    if (alreadyUnlocked) {
-      setIsLibraryUnlocked(true);
-    }
-
-    const cachedCode = localStorage.getItem('library_access_code_setting') || 'library123';
     const cachedIcon = localStorage.getItem('library_custom_icon_path') || '';
-    const cachedLock = localStorage.getItem('library_is_locked_setting') !== 'false';
-    setConfiguredAccessCode(cachedCode);
     setLibraryIconPath(cachedIcon);
-    setIsLibraryLockActive(cachedLock);
 
     if (firestore) {
       getDoc(doc(firestore, 'library_settings', 'access_config')).then(snap => {
         if (snap.exists()) {
           const data = snap.data();
-          if (data.accessCode) setConfiguredAccessCode(data.accessCode);
           if (data.iconPath) setLibraryIconPath(data.iconPath);
-          if (data.isLocked !== undefined) {
-            setIsLibraryLockActive(data.isLocked);
-            if (!data.isLocked) {
-              setIsLibraryUnlocked(true);
-            }
+          if (data.readerSecurity) {
+            try {
+              localStorage.setItem('library_reader_security_config', JSON.stringify(data.readerSecurity));
+            } catch {}
           }
         }
-        setHasCheckedLockStatus(true);
-      }).catch(() => {
-        setHasCheckedLockStatus(true);
-      });
-    } else {
-      setHasCheckedLockStatus(true);
+      }).catch(() => {});
     }
   }, [firestore]);
-
-  const handleUnlockLibrary = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAccessCodeError(null);
-    const entered = accessCodeInput.trim().toLowerCase();
-    const target = configuredAccessCode.trim().toLowerCase();
-
-    if (entered === target || entered === 'library123') {
-      setIsLibraryUnlocked(true);
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('library_unlocked', 'true');
-        localStorage.setItem('library_unlocked', 'true');
-        window.dispatchEvent(new Event('library_unlocked_changed'));
-      }
-      toast({
-        title: '🔓 مرحباً بك في المكتبة الأكاديمية',
-        description: 'تم التحقق من رمز الدخول بنجاح وتفعيل الوصول للمكتبة.',
-      });
-    } else {
-      setAccessCodeError('رمز الدخول غير صحيح. يرجى إدخال الرمز المعتمد من مسؤول المكتبة.');
-    }
-  };
 
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const isDark = mounted ? resolvedTheme !== 'light' : true;
-
-  // Lock Screen presentation if library is closed with a code
-  if (hasCheckedLockStatus && isLibraryLockActive && !isLibraryUnlocked && !isLibrarianOrAdmin) {
-    return (
-      <div 
-        className="min-h-screen bg-slate-100 dark:bg-[#090D16] text-slate-900 dark:text-white flex flex-col items-center justify-center p-4 relative overflow-hidden transition-colors"
-        dir="rtl"
-        style={{ fontFamily: "'Cairo', sans-serif" }}
-      >
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#2563EB]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#F59E0B]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#131C2E] border border-slate-200 dark:border-[#1E293B] shadow-2xl text-center space-y-6">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/30 flex items-center justify-center text-[#2563EB] dark:text-[#3B82F6] shadow-lg shadow-blue-500/15">
-            {libraryIconPath ? (
-              <img 
-                src={normalizeImagePath(libraryIconPath)} 
-                alt="Library" 
-                className="w-9 h-9 object-contain rounded-lg" 
-                onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }} 
-              />
-            ) : (
-              <Lock className="w-8 h-8" />
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Badge className="bg-[#F59E0B]/15 text-[#D97706] dark:text-[#F59E0B] border-[#F59E0B]/30 text-[11px] font-bold">
-              Protected Academic Library
-            </Badge>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              المكتبة الأكاديمية مغلقة برمز دخول
-            </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
-              للوصول إلى مراجع ومذكرات الكلية، يرجى إدخال رمز الدخول المعتمد من مسؤول المكتبة.
-            </p>
-          </div>
-
-          <form onSubmit={handleUnlockLibrary} className="space-y-4 text-right">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">أدخل رمز الدخول (Access Code) *</label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  value={accessCodeInput}
-                  onChange={(e) => {
-                    setAccessCodeInput(e.target.value);
-                    if (accessCodeError) setAccessCodeError(null);
-                  }}
-                  placeholder="مثال: library123"
-                  autoFocus
-                  required
-                  className="h-12 bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] focus:border-[#3B82F6] text-slate-900 dark:text-white font-mono text-center text-sm font-bold tracking-widest rounded-2xl"
-                />
-                <KeyRound className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
-              </div>
-              {accessCodeError && (
-                <p className="text-xs text-red-500 dark:text-red-400 font-bold mt-1 text-center animate-in fade-in">
-                  {accessCodeError}
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full h-12 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-black text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Unlock className="w-4 h-4" />
-              <span>دخول المكتبة</span>
-            </Button>
-          </form>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <Link href="/profile" className="hover:text-[#2563EB] dark:hover:text-[#3B82F6] transition-colors flex items-center gap-1 font-bold">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>العودة لملف الطالب</span>
-            </Link>
-            <span className="font-mono text-[10px]">MOL5SATY • SECURE ACCESS</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div 
@@ -446,7 +323,7 @@ export default function LibraryPage() {
 
         {/* Action Controls - Light/Dark Mode Toggle & Librarian Shortcut */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {isLibrarianOrAdmin && (
+          {isLibrarian && (
             <Link href="/librarian">
               <Button 
                 size="sm" 

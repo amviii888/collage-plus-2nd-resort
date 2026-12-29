@@ -1,39 +1,99 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { 
-  X, 
-  ShieldAlert, 
-  ZoomIn, 
-  ZoomOut, 
-  Maximize2, 
-  Minimize2, 
-  BookOpen, 
-  Lock, 
-  Eye, 
+import { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  X,
+  ShieldAlert,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  BookOpen,
+  Lock,
   AlertTriangle,
   Download,
   ChevronLeft,
   ChevronRight,
-  Layers,
   FolderOpen,
   FileText,
-  QrCode
+  QrCode,
+  Rows3,
+  Square,
+  PanelBottomClose,
+  PanelBottomOpen,
+  RefreshCw,
+  Image as ImageIcon,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { QRCodeSVG } from 'qrcode.react';
-import { DynamicWatermark } from '@/components/security/DynamicWatermark';
-import type { LibraryBook, BookUnit, BookUnitFile } from '@/lib/library-types';
+import { useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import type {
+  LibraryBook,
+  BookUnit,
+  BookUnitFile,
+  LibraryReaderSecurityConfig,
+} from '@/lib/library-types';
+import { DEFAULT_LIBRARY_READER_SECURITY } from '@/lib/library-types';
 
 interface ProtectedBookReaderProps {
   book: LibraryBook;
   studentId: string;
   studentName: string;
   studentBarcode: string;
+  studentPhone?: string;
   teacherId?: string;
   forceCanvasStamp?: boolean;
+  securityConfigOverride?: Partial<LibraryReaderSecurityConfig>;
   onClose: () => void;
+}
+
+const ALLOWED_PROXY_HOSTS = ['res.cloudinary.com', 'firebasestorage.googleapis.com', 'storage.googleapis.com'];
+
+function isValidUrlString(str?: string): boolean {
+  if (!str || typeof str !== 'string') return false;
+  const trimmed = str.trim().toLowerCase();
+  return (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('/')
+  );
+}
+
+function isPdfResource(url?: string, explicitType?: string): boolean {
+  if (explicitType === 'pdf') return true;
+  if (!url || typeof url !== 'string') return false;
+  const clean = url.split('?')[0].split('#')[0].toLowerCase().trim();
+  return (
+    clean.endsWith('.pdf') ||
+    clean.includes('.pdf/') ||
+    url.toLowerCase().includes('/raw/upload/') ||
+    url.toLowerCase().includes('application/pdf')
+  );
+}
+
+function isImageResource(url?: string, explicitType?: string): boolean {
+  if (!url || typeof url !== 'string') return false;
+  if (isPdfResource(url, explicitType)) return false;
+  if (explicitType === 'image') return true;
+  const clean = url.split('?')[0].split('#')[0].toLowerCase().trim();
+  return (
+    /\.(jpe?g|png|webp|gif|svg|bmp|tiff?|heic|avif)$/i.test(clean) ||
+    url.toLowerCase().includes('/image/upload/')
+  );
+}
+
+function canUseInlineProxy(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && ALLOWED_PROXY_HOSTS.includes(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 export function ProtectedBookReader({
@@ -41,111 +101,331 @@ export function ProtectedBookReader({
   studentId,
   studentName,
   studentBarcode,
-  teacherId,
-  forceCanvasStamp = true,
-  onClose
+  studentPhone,
+  securityConfigOverride,
+  onClose,
 }: ProtectedBookReaderProps) {
+  const firestore = useFirestore();
   const [zoom, setZoom] = useState<number>(100);
   const [currentPage, setCurrentPage] = useState<number>(0);
+  const [viewMode, setViewMode] = useState<'single' | 'scroll'>('scroll');
+  const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [securityWarning, setSecurityWarning] = useState<string | null>(null);
+  const [pdfEngine, setPdfEngine] = useState<'native' | 'gview'>('native');
+  const [pdfLoadError, setPdfLoadError] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
 
-  // Units system navigation state
+  // Detect mobile UA so PDFs automatically default to Google Docs Embed Viewer on mobile where native PDF iframes fail
+  useEffect(() => {
+    if (typeof navigator !== 'undefined') {
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      if (isMobile) {
+        setPdfEngine('gview');
+      }
+    }
+  }, []);
+
+  // Load librarian-configured reader security settings
+  const [securityConfig, setSecurityConfig] = useState<LibraryReaderSecurityConfig>(() => {
+    if (securityConfigOverride) {
+      return { ...DEFAULT_LIBRARY_READER_SECURITY, ...securityConfigOverride };
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('library_reader_security_config');
+        if (cached) {
+          return { ...DEFAULT_LIBRARY_READER_SECURITY, ...JSON.parse(cached) };
+        }
+      } catch {}
+    }
+    return DEFAULT_LIBRARY_READER_SECURITY;
+  });
+
+  useEffect(() => {
+    if (securityConfigOverride) {
+      setSecurityConfig({ ...DEFAULT_LIBRARY_READER_SECURITY, ...securityConfigOverride });
+      return;
+    }
+    if (!firestore) return;
+    let cancelled = false;
+    getDoc(doc(firestore, 'library_settings', 'access_config'))
+      .then((snap) => {
+        if (cancelled || !snap.exists()) return;
+        const data = snap.data();
+        if (data?.readerSecurity && typeof data.readerSecurity === 'object') {
+          const merged = { ...DEFAULT_LIBRARY_READER_SECURITY, ...data.readerSecurity };
+          setSecurityConfig(merged);
+          try {
+            localStorage.setItem('library_reader_security_config', JSON.stringify(merged));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [firestore, securityConfigOverride]);
+
+  // Resolve student phone from prop or cached profile
+  const resolvedPhone = useMemo(() => {
+    if (studentPhone) return studentPhone;
+    if (typeof window === 'undefined') return '';
+    try {
+      const activeProfile = JSON.parse(localStorage.getItem('mol5saty_active_student_profile') || '{}');
+      return (
+        activeProfile?.phoneNumber ||
+        activeProfile?.phone ||
+        localStorage.getItem('verified_student_phone') ||
+        localStorage.getItem('student_phone') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }, [studentPhone]);
+
+  // Book-level pictures (uploaded via "صفحات الكتاب (صور)")
+  const bookValidPages = useMemo(
+    () => (Array.isArray(book.pages) ? book.pages : []).filter((u) => isValidUrlString(u) && !isPdfResource(u)),
+    [book.pages]
+  );
+  const hasBookPages = bookValidPages.length > 0;
+
+  // Units navigation state
   const hasUnits = Boolean(book.units && book.units.length > 0);
-  const [selectedUnitIndex, setSelectedUnitIndex] = useState<number>(0);
+  const hasAnyUnitFile = Boolean(book.units?.some((u) => (u.files?.length || 0) > 0));
+  const firstNonEmptyUnitIdx = Math.max(
+    0,
+    book.units?.findIndex((u) => (u.files?.length || 0) > 0) ?? 0
+  );
+  const [activeSection, setActiveSection] = useState<'units' | 'pages'>(() =>
+    hasAnyUnitFile ? 'units' : hasBookPages ? 'pages' : hasUnits ? 'units' : 'pages'
+  );
+  const [selectedUnitIndex, setSelectedUnitIndex] = useState<number>(firstNonEmptyUnitIdx);
+  // -1 means "view all images in this unit together"
   const [selectedFileIndex, setSelectedFileIndex] = useState<number>(0);
+  const [openDropdownUnitIdx, setOpenDropdownUnitIdx] = useState<number | null>(null);
+  const dropdownBarRef = useRef<HTMLDivElement>(null);
+
+  // Close unit dropdown when clicking outside
+  useEffect(() => {
+    if (openDropdownUnitIdx === null) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (dropdownBarRef.current && !dropdownBarRef.current.contains(e.target as Node)) {
+        setOpenDropdownUnitIdx(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openDropdownUnitIdx]);
 
   const activeUnit: BookUnit | undefined = hasUnits ? book.units?.[selectedUnitIndex] : undefined;
-  const activeUnitFile: BookUnitFile | undefined = activeUnit?.files?.[selectedFileIndex];
+  const activeUnitFiles = useMemo(() => activeUnit?.files || [], [activeUnit]);
+  const activeUnitImageUrls = useMemo(
+    () =>
+      activeUnitFiles
+        .filter((f) => isValidUrlString(f.fileUrl) && isImageResource(f.fileUrl, f.fileType))
+        .map((f) => f.fileUrl.trim()),
+    [activeUnitFiles]
+  );
+  const activeUnitFile: BookUnitFile | undefined =
+    activeSection === 'units' && selectedFileIndex >= 0
+      ? activeUnitFiles[selectedFileIndex]
+      : undefined;
 
-  // Active resource determination
-  const rawActivePdfUrl = activeUnitFile ? activeUnitFile.fileUrl : book.pdfUrl;
-  const rawActivePages = activeUnitFile?.pages && activeUnitFile.pages.length > 0 
-    ? activeUnitFile.pages 
-    : (book.pages || []);
+  // Determine available PDF and Image resources accurately (NEVER misclassify Cloudinary PDFs as images!)
+  const activePdfUrl = useMemo(() => {
+    if (activeSection === 'pages') return null;
+    if (activeUnitFile) {
+      if (
+        isValidUrlString(activeUnitFile.fileUrl) &&
+        isPdfResource(activeUnitFile.fileUrl, activeUnitFile.fileType)
+      ) {
+        return activeUnitFile.fileUrl.trim();
+      }
+      return null;
+    }
+    if (!hasUnits && book.pdfUrl && isValidUrlString(book.pdfUrl) && !isImageResource(book.pdfUrl)) {
+      return book.pdfUrl.trim();
+    }
+    return null;
+  }, [activeSection, activeUnitFile, hasUnits, book.pdfUrl]);
 
-  // Helper to verify if a string is a real valid URL/data URI rather than a text label like "Img 1" or "Page 1"
-  const isValidUrlString = (str?: string) => {
-    if (!str || typeof str !== 'string') return false;
-    const trimmed = str.trim().toLowerCase();
-    return (
-      trimmed.startsWith('http://') || 
-      trimmed.startsWith('https://') || 
-      trimmed.startsWith('data:') || 
-      trimmed.startsWith('/') ||
-      trimmed.includes('/image/upload/') ||
-      trimmed.includes('cloudinary.com')
-    );
-  };
+  const activePages = useMemo(() => {
+    if (activeSection === 'pages') {
+      return bookValidPages;
+    }
+    // Special "All images in this unit" gallery mode
+    if (activeSection === 'units' && selectedFileIndex === -1) {
+      return activeUnitImageUrls;
+    }
+    if (activeUnitFile) {
+      const unitFilePages = (Array.isArray(activeUnitFile.pages) ? activeUnitFile.pages : []).filter(
+        (u) => isValidUrlString(u) && !isPdfResource(u)
+      );
+      if (unitFilePages.length > 0) return unitFilePages;
+      if (
+        isValidUrlString(activeUnitFile.fileUrl) &&
+        isImageResource(activeUnitFile.fileUrl, activeUnitFile.fileType)
+      ) {
+        return [activeUnitFile.fileUrl.trim()];
+      }
+      return [];
+    }
+    if (!hasUnits && bookValidPages.length > 0) return bookValidPages;
+    return [];
+  }, [activeSection, bookValidPages, selectedFileIndex, activeUnitImageUrls, activeUnitFile, hasUnits]);
 
-  // Check if rawActivePdfUrl is actually an image (e.g. Cloudinary image upload, or jpg/png/webp)
-  const isImageResource = (url?: string) => {
-    if (!url || typeof url !== 'string') return false;
-    const clean = url.split('?')[0].toLowerCase();
-    return (
-      /\.(jpe?g|png|webp|gif|svg|bmp|tiff?|heic)$/i.test(clean) || 
-      url.includes('/image/upload/') ||
-      url.includes('cloudinary.com') ||
-      url.includes('f_auto') ||
-      url.includes('q_auto')
-    );
-  };
+  const hasBothPdfAndImages = Boolean(activePdfUrl && activePages.length > 0);
+  const [contentMode, setContentMode] = useState<'pdf' | 'images'>(() =>
+    activePdfUrl ? 'pdf' : 'images'
+  );
 
-  // Filter rawActivePages to ensure only real image URLs are used
-  const validPagesList = (rawActivePages && Array.isArray(rawActivePages))
-    ? rawActivePages.filter(isValidUrlString)
-    : [];
-
-  const activePages: string[] = (validPagesList.length > 0)
-    ? validPagesList
-    : (rawActivePdfUrl && isImageResource(rawActivePdfUrl) && isValidUrlString(rawActivePdfUrl))
-      ? [rawActivePdfUrl]
-      : [];
-
-  const activePdfUrl = (rawActivePdfUrl && !isImageResource(rawActivePdfUrl) && isValidUrlString(rawActivePdfUrl)) 
-    ? rawActivePdfUrl 
-    : null;
-
-  const hasMultiplePages = Boolean(activePages && activePages.length > 0);
-  const totalPagesCount = hasMultiplePages ? activePages.length : 0;
-
-  // Reset page when unit or file changes
+  // Sync content mode when switching sections, units, or files
   useEffect(() => {
     setCurrentPage(0);
-  }, [selectedUnitIndex, selectedFileIndex]);
+    setPdfLoadError(false);
+    if (activePdfUrl && activePages.length === 0) {
+      setContentMode('pdf');
+    } else if (!activePdfUrl && activePages.length > 0) {
+      setContentMode('images');
+    } else if (activePdfUrl) {
+      setContentMode('pdf');
+    }
+  }, [activeSection, selectedUnitIndex, selectedFileIndex, activePdfUrl, activePages.length]);
 
-  // Anti-print, anti-screenshot, anti-dev-tools keyboard traps
+  const showingImages = contentMode === 'images' && activePages.length > 0;
+  const showingPdf = contentMode === 'pdf' && Boolean(activePdfUrl);
+  const totalPagesCount = activePages.length;
+
+  // Compute safe PDF iframe URL
+  const pdfIframeSrc = useMemo(() => {
+    if (!activePdfUrl) return '';
+    if (pdfEngine === 'gview') {
+      return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(activePdfUrl)}`;
+    }
+    if (canUseInlineProxy(activePdfUrl)) {
+      return `/api/library/pdf-proxy?url=${encodeURIComponent(activePdfUrl)}#toolbar=0&navpanes=0&view=FitH`;
+    }
+    return `${activePdfUrl}#toolbar=0&navpanes=0&view=FitH`;
+  }, [activePdfUrl, pdfEngine]);
+
+  // Moving watermark animation state (smooth corner cycle or gentle bounce)
+  const [cornerIdx, setCornerIdx] = useState(0);
+  const [wanderPos, setWanderPos] = useState({ x: 24, y: 24 });
+  const wanderStateRef = useRef({ x: 24, y: 24, vx: 0.7, vy: 0.55 });
+
+  useEffect(() => {
+    if (!securityConfig.showMovingWatermark) return;
+    if (securityConfig.movingMovementType === 'corner_cycle') {
+      const intervalMs =
+        securityConfig.movingSpeed === 'ultra_slow'
+          ? 20000
+          : securityConfig.movingSpeed === 'slow'
+          ? 12000
+          : securityConfig.movingSpeed === 'fast'
+          ? 4000
+          : 7500;
+      const timer = setInterval(() => {
+        setCornerIdx((prev) => (prev + 1) % 4);
+      }, intervalMs);
+      return () => clearInterval(timer);
+    }
+
+    if (securityConfig.movingMovementType === 'wandering') {
+      let animId = 0;
+      let last = performance.now();
+      const mult =
+        securityConfig.movingSpeed === 'ultra_slow'
+          ? 0.25
+          : securityConfig.movingSpeed === 'slow'
+          ? 0.55
+          : securityConfig.movingSpeed === 'fast'
+          ? 1.8
+          : 1.0;
+
+      wanderStateRef.current.vx = (wanderStateRef.current.vx >= 0 ? 1 : -1) * 0.85 * mult;
+      wanderStateRef.current.vy = (wanderStateRef.current.vy >= 0 ? 1 : -1) * 0.65 * mult;
+
+      const tick = (now: number) => {
+        const dt = Math.min((now - last) / 16.6, 2.5);
+        last = now;
+        const rect = viewportRef.current?.getBoundingClientRect();
+        const maxX = Math.max(20, (rect?.width || 640) - 210);
+        const maxY = Math.max(20, (rect?.height || 400) - 70);
+        const st = wanderStateRef.current;
+        st.x += st.vx * dt;
+        st.y += st.vy * dt;
+        if (st.x <= 16) {
+          st.x = 16;
+          st.vx = Math.abs(st.vx);
+        } else if (st.x >= maxX) {
+          st.x = maxX;
+          st.vx = -Math.abs(st.vx);
+        }
+        if (st.y <= 16) {
+          st.y = 16;
+          st.vy = Math.abs(st.vy);
+        } else if (st.y >= maxY) {
+          st.y = maxY;
+          st.vy = -Math.abs(st.vy);
+        }
+        setWanderPos({ x: Math.round(st.x), y: Math.round(st.y) });
+        animId = requestAnimationFrame(tick);
+      };
+      animId = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(animId);
+    }
+  }, [
+    securityConfig.showMovingWatermark,
+    securityConfig.movingMovementType,
+    securityConfig.movingSpeed,
+  ]);
+
+  // Anti-print, anti-save, and keyboard page navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Prevent Print (Ctrl+P or Cmd+P)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        setSecurityWarning('الطباعة معطلة لحماية حقوق المحتوى الأكاديمي (Printing is disabled).');
-        return false;
+        setSecurityWarning('الطباعة معطلة لحماية حقوق المحتوى الأكاديمي.');
+        return;
       }
-      // Prevent Save (Ctrl+S or Cmd+S)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         setSecurityWarning('حفظ المستند محظور للحفاظ على سرية المواد.');
-        return false;
+        return;
       }
-      // Prevent View Source (Ctrl+U)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') {
         e.preventDefault();
-        return false;
+        return;
       }
-      // Detect PrintScreen
       if (e.key === 'PrintScreen' || e.code === 'PrintScreen') {
         e.preventDefault();
         setSecurityWarning('التقاط الشاشة محظور لحماية الملكية الفكرية للمكتبة.');
-        return false;
+        return;
+      }
+      if (e.key === 'Escape' && !document.fullscreenElement) {
+        if (openDropdownUnitIdx !== null) {
+          setOpenDropdownUnitIdx(null);
+          return;
+        }
+        onClose();
+        return;
+      }
+      if (showingImages && viewMode === 'single' && totalPagesCount > 1) {
+        if (e.key === 'ArrowLeft') {
+          setCurrentPage((prev) => Math.min(totalPagesCount - 1, prev + 1));
+        } else if (e.key === 'ArrowRight') {
+          setCurrentPage((prev) => Math.max(0, prev - 1));
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [onClose, showingImages, viewMode, totalPagesCount, openDropdownUnitIdx]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -155,121 +435,252 @@ export function ProtectedBookReader({
     }
   };
 
-  const watermarkPositions = [
-    'top-8 left-8',
-    'top-8 right-8',
-    'bottom-16 left-8',
-    'bottom-16 right-8',
-    'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
-  ];
+  // Build diagonal watermark string from librarian config
+  const diagonalStampText = useMemo(() => {
+    const parts: string[] = [];
+    if (securityConfig.diagonalShowName && studentName) parts.push(studentName);
+    if (securityConfig.diagonalShowCode && (studentBarcode || studentId)) {
+      parts.push(`ID: ${studentBarcode || studentId}`);
+    }
+    if (securityConfig.diagonalShowPhone && resolvedPhone) parts.push(resolvedPhone);
+    if (securityConfig.customWatermarkText?.trim()) parts.push(securityConfig.customWatermarkText.trim());
+    return parts.length > 0 ? parts.join('  •  ') : (studentBarcode || studentName || 'MOL5SATY');
+  }, [securityConfig, studentName, studentBarcode, studentId, resolvedPhone]);
 
-  const currentDate = new Date().toLocaleDateString('ar-EG', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  // Moving badge style
+  const movingBadgePositionStyle = useMemo<React.CSSProperties>(() => {
+    if (securityConfig.movingMovementType === 'wandering') {
+      return {
+        left: `${wanderPos.x}px`,
+        top: `${wanderPos.y}px`,
+      };
+    }
+    if (securityConfig.movingMovementType === 'fixed') {
+      return {
+        top: '18px',
+        left: '18px',
+      };
+    }
+    const corners: React.CSSProperties[] = [
+      { top: '18px', left: '18px' },
+      { top: '18px', right: '18px' },
+      { bottom: '22px', right: '18px' },
+      { bottom: '22px', left: '18px' },
+    ];
+    return {
+      ...corners[cornerIdx],
+      transition: 'all 0.9s cubic-bezier(0.4, 0, 0.2, 1)',
+    };
+  }, [securityConfig.movingMovementType, wanderPos, cornerIdx]);
+
+  const qrPositionClass =
+    securityConfig.qrPosition === 'top-right'
+      ? 'top-4 right-4'
+      : securityConfig.qrPosition === 'top-left'
+      ? 'top-4 left-4'
+      : securityConfig.qrPosition === 'bottom-right'
+      ? 'bottom-4 right-4'
+      : 'bottom-4 left-4';
+
+  const activeDownloadUrl = activePdfUrl || activePages[0] || book.pdfUrl || (book.pages && book.pages[0]) || '';
 
   return (
-    <div 
+    <div
       ref={containerRef}
       onContextMenu={(e) => e.preventDefault()}
       onCopy={(e) => e.preventDefault()}
-      className="fixed inset-0 z-50 bg-[#090D16] text-slate-100 flex flex-col select-none overflow-hidden"
+      className="fixed inset-0 z-50 bg-[#070A12] text-slate-100 flex flex-col select-none overflow-hidden"
+      dir="rtl"
       style={{
         userSelect: 'none',
         WebkitUserSelect: 'none',
+        fontFamily: "'Cairo', sans-serif",
       }}
     >
-      {/* Top Security Header */}
-      <header className="h-14 border-b border-[#1E293B] bg-[#0F172A]/95 backdrop-blur-md px-4 flex items-center justify-between z-30 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-[#3B82F6]">
-            <BookOpen className="w-5 h-5" />
+      {/* Clean Top Toolbar */}
+      <header className="min-h-14 border-b border-slate-800/90 bg-[#0D1321]/95 backdrop-blur-md px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 z-30 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 shrink-0">
+            <BookOpen className="w-4 h-4" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-white max-w-[220px] sm:max-w-md truncate">
+          <div className="min-w-0 text-right">
+            <h2 className="text-xs sm:text-sm font-black text-white truncate max-w-[160px] sm:max-w-xs md:max-w-md">
               {book.title}
             </h2>
-            <div className="flex items-center gap-2 text-[10px] text-slate-400">
-              <span className="text-[#F59E0B] font-medium">محتوى محمي مشفر</span>
+            <div className="flex items-center gap-1.5 text-[10px] text-slate-400 truncate">
+              <span className="text-amber-400 font-bold">نسخة محمية</span>
               <span>•</span>
-              <span>{book.author || 'المكتبة الأكاديمية'}</span>
+              <span className="truncate">{book.author || 'المكتبة الأكاديمية'}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Download button if allowDownload is enabled */}
-          {book.allowDownload ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                const targetUrl = book.pdfUrl || (book.pages && book.pages[0]) || '';
-                if (targetUrl) {
-                  window.open(targetUrl, '_blank');
-                }
-              }}
-              className="h-9 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>تحميل الكتاب</span>
-            </Button>
-          ) : (
-            <Badge className="bg-amber-500/15 border-amber-500/30 text-[#F59E0B] text-[10px] font-bold hidden sm:flex items-center gap-1">
-              <Lock className="w-3 h-3" />
-              <span>معاينة محمية فقط</span>
-            </Badge>
-          )}
-
-          {/* Multi-page controls if book has multiple pages */}
-          {hasMultiplePages && (
-            <div className="flex items-center gap-1 bg-[#131C2E] border border-[#1E293B] rounded-xl px-2 py-1 text-xs">
+        {/* Center/Right Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          {/* Switch between PDF and Page Images when a book has both */}
+          {hasBothPdfAndImages && (
+            <div className="flex items-center bg-[#131C2E] border border-slate-700/80 rounded-xl p-0.5 text-[11px] font-bold">
               <button
-                onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
-                disabled={currentPage === 0}
-                className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
-                title="الصفحة السابقة"
+                type="button"
+                onClick={() => setContentMode('pdf')}
+                className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all cursor-pointer ${
+                  contentMode === 'pdf' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
               >
-                <ChevronRight className="w-4 h-4" />
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF</span>
               </button>
-              <span className="font-mono text-slate-200 px-1 font-bold tabular-nums">
-                {currentPage + 1} / {totalPagesCount}
-              </span>
               <button
-                onClick={() => setCurrentPage(prev => Math.min(totalPagesCount - 1, prev + 1))}
-                disabled={currentPage >= totalPagesCount - 1}
-                className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
-                title="الصفحة التالية"
+                type="button"
+                onClick={() => setContentMode('images')}
+                className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all cursor-pointer ${
+                  contentMode === 'images' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>الصور ({activePages.length})</span>
               </button>
             </div>
           )}
 
-          {/* Zoom controls */}
-          <div className="hidden sm:flex items-center gap-1 bg-[#131C2E] border border-[#1E293B] rounded-xl px-2 py-1 text-xs font-mono">
-            <button 
-              onClick={() => setZoom(prev => Math.max(70, prev - 15))}
-              className="p-1 hover:text-[#3B82F6] cursor-pointer"
-              title="تصغير Zoom Out"
+          {/* PDF Engine Switcher (Direct Inline Proxy vs Google Docs Viewer) */}
+          {showingPdf && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setPdfLoadError(false);
+                setPdfEngine((prev) => (prev === 'native' ? 'gview' : 'native'));
+              }}
+              className="h-8 px-2.5 rounded-xl border border-slate-700/80 bg-[#131C2E] hover:bg-slate-800 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+              title="تبديل عارض PDF إذا لم يظهر الملف على جهازك"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-1 text-slate-300 font-bold tabular-nums">{zoom}%</span>
-            <button 
-              onClick={() => setZoom(prev => Math.min(160, prev + 15))}
-              className="p-1 hover:text-[#3B82F6] cursor-pointer"
-              title="تكبير Zoom In"
+              <RefreshCw className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden sm:inline">
+                {pdfEngine === 'native' ? 'عارض بديل للموبايل' : 'العارض المباشر'}
+              </span>
+            </Button>
+          )}
+
+          {/* Image Reading Controls: Scroll vs Single Page, Zoom, Thumbnails */}
+          {showingImages && (
+            <>
+              {totalPagesCount > 1 && (
+                <div className="flex items-center bg-[#131C2E] border border-slate-700/80 rounded-xl p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('scroll')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${
+                      viewMode === 'scroll' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="تصفح متواصل عمودي"
+                  >
+                    <Rows3 className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">متواصل</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('single')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${
+                      viewMode === 'single' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="صفحة بصفحة"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">صفحة</span>
+                  </button>
+                </div>
+              )}
+
+              {viewMode === 'single' && totalPagesCount > 1 && (
+                <div className="flex items-center gap-1 bg-[#131C2E] border border-slate-700/80 rounded-xl px-1.5 py-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
+                    disabled={currentPage === 0}
+                    className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                    title="الصفحة السابقة"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono text-slate-200 px-1 text-[11px] font-bold tabular-nums">
+                    {currentPage + 1} / {totalPagesCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((prev) => Math.min(totalPagesCount - 1, prev + 1))}
+                    disabled={currentPage >= totalPagesCount - 1}
+                    className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                    title="الصفحة التالية"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Zoom controls */}
+              <div className="flex items-center gap-0.5 bg-[#131C2E] border border-slate-700/80 rounded-xl px-1.5 py-0.5 text-xs font-mono">
+                <button
+                  type="button"
+                  onClick={() => setZoom((prev) => Math.max(60, prev - 15))}
+                  className="p-1 text-slate-300 hover:text-blue-400 cursor-pointer"
+                  title="تصغير"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom(100)}
+                  className="px-1 text-[11px] text-slate-200 font-bold tabular-nums cursor-pointer"
+                  title="إعادة الحجم الطبيعي"
+                >
+                  {zoom}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((prev) => Math.min(200, prev + 15))}
+                  className="p-1 text-slate-300 hover:text-blue-400 cursor-pointer"
+                  title="تكبير"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {totalPagesCount > 1 && viewMode === 'single' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowThumbnails((prev) => !prev)}
+                  className="h-8 w-8 p-0 rounded-xl border border-slate-700/80 bg-[#131C2E] hover:bg-slate-800 text-slate-300 cursor-pointer"
+                  title={showThumbnails ? 'إخفاء المصغرات' : 'إظهار مصغرات الصفحات'}
+                >
+                  {showThumbnails ? (
+                    <PanelBottomClose className="w-4 h-4" />
+                  ) : (
+                    <PanelBottomOpen className="w-4 h-4" />
+                  )}
+                </Button>
+              )}
+            </>
+          )}
+
+          {/* Download button only if allowed by librarian */}
+          {book.allowDownload && activeDownloadUrl && (
+            <Button
+              size="sm"
+              onClick={() => window.open(activeDownloadUrl, '_blank', 'noopener,noreferrer')}
+              className="h-8 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">تحميل</span>
+            </Button>
+          )}
 
           <Button
             size="sm"
             variant="ghost"
             onClick={toggleFullscreen}
-            className="h-9 w-9 p-0 rounded-xl border border-[#1E293B] bg-[#131C2E] hover:bg-[#1E293B] text-slate-300"
+            className="h-8 w-8 p-0 rounded-xl border border-slate-700/80 bg-[#131C2E] hover:bg-slate-800 text-slate-300 cursor-pointer hidden sm:flex"
             title="ملء الشاشة"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -279,7 +690,7 @@ export function ProtectedBookReader({
             size="sm"
             variant="ghost"
             onClick={onClose}
-            className="h-9 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 font-bold text-xs flex items-center gap-1.5"
+            className="h-8 px-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/25 font-bold text-xs flex items-center gap-1 cursor-pointer"
           >
             <X className="w-4 h-4" />
             <span>إغلاق</span>
@@ -287,189 +698,544 @@ export function ProtectedBookReader({
         </div>
       </header>
 
-      {/* Units Navigation Bar if book contains units */}
-      {hasUnits && book.units && (
-        <div className="h-12 border-b border-[#1E293B] bg-[#0F172A]/95 px-4 flex items-center gap-2 overflow-x-auto shrink-0 z-20">
-          <span className="text-[11px] font-bold text-[#F59E0B] shrink-0 flex items-center gap-1">
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>الوحدات ({book.units.length}):</span>
-          </span>
-          {book.units.map((unit, uIdx) => (
-            <button
-              key={unit.id || uIdx}
-              type="button"
-              onClick={() => { setSelectedUnitIndex(uIdx); setSelectedFileIndex(0); }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                selectedUnitIndex === uIdx
-                  ? 'bg-[#2563EB]/20 border border-[#3B82F6]/60 text-blue-300 ring-2 ring-blue-500/20'
-                  : 'bg-[#131C2E] border border-[#1E293B] text-slate-400 hover:text-white'
-              }`}
-            >
-              {unit.title || `الوحدة ${uIdx + 1}`}
-            </button>
-          ))}
-
-          {activeUnit && activeUnit.files && activeUnit.files.length > 1 && (
-            <div className="flex items-center gap-1.5 border-r border-[#1E293B] pr-2 mr-2 shrink-0">
-              {activeUnit.files.map((file, fIdx) => (
+      {/* Content Categorization & Interactive Unit Dropdown Bar */}
+      {(hasUnits || hasBookPages) && (
+        <div ref={dropdownBarRef} className="relative border-b border-slate-800/90 bg-[#0B101D] shrink-0 z-30">
+          <div className="min-h-12 px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+            {/* Scrollable Category & Unit Trigger Buttons */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              {/* Dedicated Book Pictures Button (when pages were uploaded via "صفحات الكتاب") */}
+              {hasBookPages && (
                 <button
-                  key={file.id || fIdx}
                   type="button"
-                  onClick={() => setSelectedFileIndex(fIdx)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
-                    selectedFileIndex === fIdx
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#131C2E] text-slate-300 hover:bg-[#1E293B] border border-[#1E293B]'
+                  onClick={() => {
+                    setActiveSection('pages');
+                    setOpenDropdownUnitIdx(null);
+                  }}
+                  className={`h-8 px-3 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap cursor-pointer border ${
+                    activeSection === 'pages'
+                      ? 'bg-amber-500/20 border-amber-400/60 text-amber-300 shadow-xs'
+                      : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
                   }`}
                 >
-                  <FileText className="w-3 h-3 inline ml-1" />
-                  {file.title || `ملف ${fIdx + 1}`}
+                  <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                  <span>صور الكتاب</span>
+                  <span className="text-[10px] opacity-80 font-mono tabular-nums">({bookValidPages.length})</span>
                 </button>
-              ))}
+              )}
+
+              {hasBookPages && hasUnits && (
+                <div className="h-5 w-px bg-slate-800 shrink-0 mx-0.5" />
+              )}
+
+              {/* Interactive Unit Dropdown Triggers */}
+              {hasUnits && book.units && (
+                <>
+                  <span className="text-[11px] font-bold text-slate-400 shrink-0 hidden sm:flex items-center gap-1">
+                    <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
+                    <span>الوحدات:</span>
+                  </span>
+                  {book.units.map((unit, uIdx) => {
+                    const isUnitActive = activeSection === 'units' && selectedUnitIndex === uIdx;
+                    const isDropdownOpen = openDropdownUnitIdx === uIdx;
+                    const filesCount = unit.files?.length || 0;
+                    return (
+                      <button
+                        key={unit.id || uIdx}
+                        type="button"
+                        onClick={() => {
+                          if (filesCount === 0) {
+                            setActiveSection('units');
+                            setSelectedUnitIndex(uIdx);
+                            setSelectedFileIndex(0);
+                            setOpenDropdownUnitIdx(null);
+                            return;
+                          }
+                          setOpenDropdownUnitIdx((prev) => (prev === uIdx ? null : uIdx));
+                        }}
+                        className={`h-8 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap cursor-pointer border ${
+                          isDropdownOpen
+                            ? 'bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/25'
+                            : isUnitActive
+                            ? 'bg-blue-600/20 border-blue-500/60 text-blue-300'
+                            : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                        }`}
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 opacity-80" />
+                        <span>{unit.title || `الوحدة ${uIdx + 1}`}</span>
+                        <span className="text-[10px] opacity-75 font-mono tabular-nums">({filesCount})</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            isDropdownOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
-          )}
+
+            {/* Active Item Indicator + Quick Next/Prev inside current Unit */}
+            {activeSection === 'units' && activeUnit && activeUnitFiles.length > 0 && (
+              <div className="hidden md:flex items-center gap-2 shrink-0 text-xs">
+                <span className="text-slate-400 truncate max-w-[200px] font-bold">
+                  {selectedFileIndex === -1
+                    ? `كل صور ${activeUnit.title}`
+                    : activeUnitFile?.title || `ملف ${selectedFileIndex + 1}`}
+                </span>
+                {activeUnitFiles.length > 1 && selectedFileIndex >= 0 && (
+                  <div className="flex items-center gap-0.5 bg-[#131C2E] border border-slate-800 rounded-lg p-0.5">
+                    <button
+                      type="button"
+                      disabled={selectedFileIndex <= 0}
+                      onClick={() => setSelectedFileIndex((prev) => Math.max(0, prev - 1))}
+                      className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                      title="الملف السابق"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-[10px] font-mono text-slate-300 px-1 tabular-nums">
+                      {selectedFileIndex + 1}/{activeUnitFiles.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={selectedFileIndex >= activeUnitFiles.length - 1}
+                      onClick={() =>
+                        setSelectedFileIndex((prev) => Math.min(activeUnitFiles.length - 1, prev + 1))
+                      }
+                      className="p-1 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                      title="الملف التالي"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Floating Unit Files Dropdown Panel (never clipped by horizontal scroll!) */}
+          {openDropdownUnitIdx !== null && book.units?.[openDropdownUnitIdx] && (() => {
+            const targetUnit = book.units[openDropdownUnitIdx];
+            const files = targetUnit.files || [];
+            const pdfEntries = files
+              .map((file, fIdx) => ({ file, fIdx }))
+              .filter(({ file }) => !isImageResource(file.fileUrl, file.fileType));
+            const imageEntries = files
+              .map((file, fIdx) => ({ file, fIdx }))
+              .filter(({ file }) => isImageResource(file.fileUrl, file.fileType));
+
+            return (
+              <div className="absolute top-full right-3 sm:right-5 left-3 sm:left-auto mt-1.5 sm:w-[400px] max-h-[65vh] overflow-y-auto rounded-2xl bg-[#0F172A]/98 backdrop-blur-xl border border-slate-700/90 shadow-2xl p-3 space-y-3 z-50">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="text-right">
+                    <div className="text-xs font-black text-white flex items-center gap-1.5">
+                      <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
+                      <span>{targetUnit.title || `الوحدة ${openDropdownUnitIdx + 1}`}</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-0.5 tabular-nums">
+                      اختر الملف أو الصورة لعرضها داخل القارئ ({files.length} عنصر)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenDropdownUnitIdx(null)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* PDF / Document Files Section */}
+                {pdfEntries.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-bold text-blue-400 px-1 flex items-center gap-1">
+                      <FileText className="w-3 h-3" />
+                      <span>ملفات PDF والمذكرات ({pdfEntries.length})</span>
+                    </div>
+                    <div className="space-y-1">
+                      {pdfEntries.map(({ file, fIdx }) => {
+                        const isSelected =
+                          activeSection === 'units' &&
+                          selectedUnitIndex === openDropdownUnitIdx &&
+                          selectedFileIndex === fIdx;
+                        return (
+                          <button
+                            key={file.id || fIdx}
+                            type="button"
+                            onClick={() => {
+                              setActiveSection('units');
+                              setSelectedUnitIndex(openDropdownUnitIdx);
+                              setSelectedFileIndex(fIdx);
+                              setOpenDropdownUnitIdx(null);
+                            }}
+                            className={`w-full p-2.5 rounded-xl flex items-center justify-between gap-2.5 text-right transition-all cursor-pointer border ${
+                              isSelected
+                                ? 'bg-blue-600/20 border-blue-500/60 text-white'
+                                : 'bg-[#131C2E]/80 border-slate-800/80 text-slate-200 hover:bg-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                                <FileText className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold truncate">
+                                  {file.title || `ملف ${fIdx + 1}`}
+                                </div>
+                                <div className="text-[10px] text-slate-400">مستند PDF</div>
+                              </div>
+                            </div>
+                            {isSelected && <Check className="w-4 h-4 text-blue-400 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Unit Images Section */}
+                {imageEntries.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between px-1">
+                      <div className="text-[10px] font-bold text-amber-400 flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3" />
+                        <span>صور الوحدة ({imageEntries.length})</span>
+                      </div>
+                      {imageEntries.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveSection('units');
+                            setSelectedUnitIndex(openDropdownUnitIdx);
+                            setSelectedFileIndex(-1);
+                            setOpenDropdownUnitIdx(null);
+                          }}
+                          className="text-[10px] font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                        >
+                          عرض كل الصور معاً
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      {imageEntries.map(({ file, fIdx }) => {
+                        const isSelected =
+                          activeSection === 'units' &&
+                          selectedUnitIndex === openDropdownUnitIdx &&
+                          selectedFileIndex === fIdx;
+                        return (
+                          <button
+                            key={file.id || fIdx}
+                            type="button"
+                            onClick={() => {
+                              setActiveSection('units');
+                              setSelectedUnitIndex(openDropdownUnitIdx);
+                              setSelectedFileIndex(fIdx);
+                              setOpenDropdownUnitIdx(null);
+                            }}
+                            className={`w-full p-2 rounded-xl flex items-center justify-between gap-2.5 text-right transition-all cursor-pointer border ${
+                              isSelected
+                                ? 'bg-amber-500/20 border-amber-400/60 text-white'
+                                : 'bg-[#131C2E]/80 border-slate-800/80 text-slate-200 hover:bg-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={file.fileUrl}
+                                alt={file.title}
+                                className="w-8 h-8 rounded-lg object-cover border border-slate-700 shrink-0 bg-slate-900"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold truncate">
+                                  {file.title || `صورة ${fIdx + 1}`}
+                                </div>
+                                <div className="text-[10px] text-amber-400/90">صورة</div>
+                              </div>
+                            </div>
+                            {isSelected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
-      {/* Security Warning Notification */}
+      {/* Security Warning Banner */}
       {securityWarning && (
-        <div className="bg-amber-500/20 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2 flex items-center justify-between animate-in fade-in">
+        <div className="bg-amber-500/20 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2 flex items-center justify-between shrink-0 z-30">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             <span>{securityWarning}</span>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={() => setSecurityWarning(null)}
-            className="text-amber-300 hover:text-white text-xs underline font-bold"
+            className="text-amber-300 hover:text-white text-xs underline font-bold cursor-pointer"
           >
             حسناً
           </button>
         </div>
       )}
 
-      {/* Reader Viewport */}
-      <div className="flex-1 relative overflow-auto bg-[#090D16] flex items-center justify-center p-2 sm:p-6">
-        {/* Real Dynamic Watermark Over Paper/PDF/Images with Audio TTS & Bounce */}
-        <DynamicWatermark
-          studentId={studentId}
-          teacherId={teacherId}
-          forceCanvasStamp={forceCanvasStamp}
-          previewStudent={{
-            name: studentName,
-            barcode: studentBarcode || studentId,
-          }}
-        />
-
-        {/* High-Res QR Verification Stamp */}
-        <div className="absolute bottom-4 right-4 z-30 pointer-events-none select-none p-2.5 rounded-2xl bg-[#0F172A]/95 border border-[#1E293B] backdrop-blur-md shadow-2xl flex items-center gap-3">
-          <div className="bg-white p-1 rounded-lg">
-            <QRCodeSVG value={studentBarcode || studentId || 'MOL5SATY-SECURE'} size={46} level="H" />
-          </div>
-          <div className="text-right font-mono">
-            <div className="text-[10px] text-[#F59E0B] font-extrabold">SECURE DIGITAL PASS</div>
-            <div className="text-[11px] text-white font-bold max-w-[130px] truncate">{studentName}</div>
-            <div className="text-[9px] text-slate-400">{studentBarcode || studentId}</div>
-          </div>
-        </div>
-
-        {/* Content Viewer */}
-        <div 
-          className="relative z-10 w-full max-w-4xl h-full flex flex-col items-center justify-center transition-transform duration-200"
-          style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
-        >
-          {/* Case 1: Multiple Pages uploaded as images */}
-          {hasMultiplePages && activePages && activePages.length > 0 ? (
-            <div className="w-full max-w-3xl flex flex-col items-center gap-3">
-              <div className="relative rounded-2xl overflow-hidden border border-[#1E293B] bg-[#0F172A] shadow-2xl w-full max-h-[75vh] flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activePages[currentPage]}
-                  alt={`الصفحة ${currentPage + 1}`}
-                  className="max-h-[75vh] w-auto object-contain select-none pointer-events-none"
-                  onContextMenu={(e) => e.preventDefault()}
-                  draggable={false}
-                />
-                {/* Invisible text-selection and drag barrier */}
-                <div 
-                  className="absolute inset-0 select-none" 
-                  onContextMenu={(e) => e.preventDefault()} 
-                />
-              </div>
-
-              {/* Bottom Quick Page Scroller */}
-              <div className="flex items-center gap-2 overflow-x-auto max-w-full p-2 bg-[#0F172A]/90 rounded-2xl border border-[#1E293B]">
-                {activePages.map((pgUrl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setCurrentPage(idx)}
-                    className={`relative w-12 h-16 rounded-lg overflow-hidden border transition-all shrink-0 cursor-pointer ${
-                      currentPage === idx
-                        ? 'border-[#3B82F6] ring-2 ring-blue-500/40 scale-105'
-                        : 'border-[#1E293B] opacity-60 hover:opacity-100'
-                    }`}
+      {/* Main Spacious Reader Stage + Configurable Non-Cluttered Protection Overlays */}
+      <div ref={viewportRef} className="flex-1 relative overflow-hidden bg-[#070A12]">
+        {/* Scrollable Content Layer */}
+        <div className="absolute inset-0 overflow-auto">
+          {showingPdf && activePdfUrl ? (
+            <div className="w-full h-full min-h-full flex flex-col">
+              {pdfLoadError ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                    <FileText className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-1 max-w-md">
+                    <h3 className="text-base font-black text-white">تعذر عرض ملف PDF في العارض المباشر</h3>
+                    <p className="text-xs text-slate-400">
+                      يمكنك التبديل إلى العارض السحابي البديل لعرض جميع صفحات الملف داخل التطبيق بنفس طبقة الحماية.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      setPdfLoadError(false);
+                      setPdfEngine((prev) => (prev === 'native' ? 'gview' : 'native'));
+                    }}
+                    className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 h-10 cursor-pointer"
                   >
+                    <RefreshCw className="w-4 h-4 ml-1.5" />
+                    تبديل عارض PDF الآن
+                  </Button>
+                </div>
+              ) : (
+                <iframe
+                  key={`${pdfEngine}-${pdfIframeSrc}`}
+                  src={pdfIframeSrc}
+                  className="w-full h-full border-0 bg-[#0D1321]"
+                  title={book.title}
+                  onError={() => setPdfLoadError(true)}
+                />
+              )}
+            </div>
+          ) : showingImages ? (
+            <div className="min-h-full w-full flex flex-col items-center py-5 sm:py-8 px-3 sm:px-8">
+              {viewMode === 'scroll' ? (
+                /* Continuous Vertical Scroll Mode - crisp, spacious, full-width reading */
+                <div
+                  className="flex flex-col items-center gap-5 sm:gap-7 transition-all duration-150"
+                  style={{ width: `${Math.min(100, zoom)}%`, maxWidth: `${Math.round(920 * (zoom / 100))}px` }}
+                >
+                  {activePages.map((pgUrl, idx) => (
+                    <div
+                      key={`${pgUrl}-${idx}`}
+                      className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={pgUrl}
+                        alt={`صفحة ${idx + 1}`}
+                        loading={idx < 2 ? 'eager' : 'lazy'}
+                        className="w-full h-auto block select-none pointer-events-none"
+                        onContextMenu={(e) => e.preventDefault()}
+                        draggable={false}
+                      />
+                      {totalPagesCount > 1 && (
+                        <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-sm text-[10px] font-mono text-slate-200 border border-white/10">
+                          {idx + 1} / {totalPagesCount}
+                        </div>
+                      )}
+                      <div className="absolute inset-0 select-none" onContextMenu={(e) => e.preventDefault()} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                /* Single-Page Cinema Mode */
+                <div
+                  className="my-auto flex flex-col items-center transition-all duration-150"
+                  style={{ width: `${Math.min(100, zoom)}%`, maxWidth: `${Math.round(920 * (zoom / 100))}px` }}
+                >
+                  <div className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl flex items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={pgUrl} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
-                    <span className="absolute bottom-0 inset-x-0 bg-[#090D16]/85 text-[9px] text-white font-mono text-center">
-                      {idx + 1}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : activePdfUrl ? (
-            /* Case 2: Full PDF URL */
-            <div className="w-full h-full rounded-2xl overflow-hidden border border-[#1E293B] bg-[#0F172A] shadow-2xl relative">
-              <iframe
-                src={`${activePdfUrl}#toolbar=0&navpanes=0&scrollbar=1`}
-                className="w-full h-full border-0 pointer-events-auto"
-                title={book.title}
-              />
-              <div 
-                className="absolute inset-0 pointer-events-none select-none" 
-                onContextMenu={(e) => e.preventDefault()} 
-              />
-            </div>
-          ) : (
-            /* Case 3: Cover and Details if file not yet uploaded */
-            <div className="w-full max-w-2xl bg-[#131C2E] border border-[#1E293B] rounded-3xl p-6 sm:p-10 shadow-2xl text-center space-y-6 my-auto">
-              <div className="w-20 h-20 rounded-3xl bg-blue-500/10 border border-blue-500/30 text-[#3B82F6] mx-auto flex items-center justify-center">
-                <BookOpen className="w-10 h-10" />
-              </div>
-
-              <div>
-                <Badge variant="outline" className="border-amber-500/30 text-[#F59E0B] bg-amber-500/10 mb-2 font-bold">
-                  تم التحقق من صلاحية الوصول
-                </Badge>
-                <h1 className="text-2xl font-black text-white">{book.title}</h1>
-                <p className="text-xs text-slate-300 mt-1">
-                  المؤلف: {book.author || 'الأستاذ المعتمد'} • {book.pageCount ? `${book.pageCount} صفحة` : 'نسخة رقمية معتمدة'}
-                </p>
-              </div>
-
-              {book.coverUrl && (
-                <div className="max-w-xs mx-auto rounded-2xl overflow-hidden border border-[#1E293B] shadow-lg">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={book.coverUrl} alt="Cover" className="w-full h-auto object-cover" />
+                    <img
+                      src={activePages[currentPage]}
+                      alt={`صفحة ${currentPage + 1}`}
+                      className="w-full h-auto max-h-[82vh] object-contain select-none pointer-events-none"
+                      onContextMenu={(e) => e.preventDefault()}
+                      draggable={false}
+                    />
+                    <div className="absolute inset-0 select-none" onContextMenu={(e) => e.preventDefault()} />
+                  </div>
                 </div>
               )}
-
-              <div className="p-4 rounded-2xl bg-[#0F172A] border border-[#1E293B] text-right space-y-2 text-sm text-slate-300">
-                <div className="font-bold text-xs text-[#3B82F6]">نبذة عن الكتاب:</div>
-                <p className="leading-relaxed text-xs text-slate-300 font-medium">
-                  {book.description || 'كتاب دراسي ومذكرة مرجعية مخصصة للمطالعة الأكاديمية ومراجعة المحاضرات.'}
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300 flex items-center justify-center gap-2 font-bold">
-                <ShieldAlert className="w-4 h-4 text-[#3B82F6] shrink-0" />
-                <span>هذا الكتاب مرخص رسمياً لحسابك. جميع صفحات الكتاب محمية برقم الهوية الأكاديمية الخاص بك.</span>
+            </div>
+          ) : (
+            /* Fallback: No PDF or Pages attached yet */
+            <div className="min-h-full w-full flex items-center justify-center p-4 sm:p-8">
+              <div className="w-full max-w-xl bg-[#0F172A] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
+                <div className="w-16 h-16 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 mx-auto flex items-center justify-center">
+                  <BookOpen className="w-8 h-8" />
+                </div>
+                <div>
+                  <Badge variant="outline" className="border-amber-500/30 text-amber-400 bg-amber-500/10 mb-2 font-bold">
+                    تم التحقق من صلاحية الوصول
+                  </Badge>
+                  <h1 className="text-xl font-black text-white">{book.title}</h1>
+                  <p className="text-xs text-slate-400 mt-1">
+                    المؤلف: {book.author || 'المكتبة الأكاديمية'}
+                  </p>
+                </div>
+                {book.coverUrl && (
+                  <div className="max-w-[220px] mx-auto rounded-2xl overflow-hidden border border-slate-800 shadow-lg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={book.coverUrl} alt="Cover" className="w-full h-auto object-cover" />
+                  </div>
+                )}
+                <div className="p-4 rounded-2xl bg-[#090D16] border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                  لم يتم إرفاق ملف PDF أو صفحات مصورة لهذا الكتاب بعد. يرجى التواصل مع أمين المكتبة لرفع الملف.
+                </div>
+                <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300 flex items-center justify-center gap-2 font-bold">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>الكتاب مرخص رسمياً لحسابك وجاهز فور رفع المحتوى.</span>
+                </div>
               </div>
             </div>
           )}
         </div>
+
+        {/* PROTECTION LAYER 1: Configurable Diagonal Watermark (spacious & non-cluttered) */}
+        {securityConfig.showDiagonalWatermark && (
+          <div
+            className="absolute inset-0 pointer-events-none select-none z-20 overflow-hidden"
+            style={{ opacity: Math.max(0.04, Math.min(0.65, securityConfig.diagonalOpacity)) }}
+            dir="ltr"
+          >
+            <svg className="w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern
+                  id="library-clean-diagonal-watermark"
+                  width="520"
+                  height="240"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(-22)"
+                >
+                  <text
+                    x="30"
+                    y="80"
+                    fill="#ffffff"
+                    fontSize="14"
+                    fontWeight="700"
+                    fontFamily="system-ui, -apple-system, monospace"
+                    style={{ textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}
+                  >
+                    {diagonalStampText}
+                  </text>
+                  <text
+                    x="280"
+                    y="200"
+                    fill="#93c5fd"
+                    fontSize="13"
+                    fontWeight="700"
+                    fontFamily="system-ui, -apple-system, monospace"
+                    style={{ textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}
+                  >
+                    {diagonalStampText}
+                  </text>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#library-clean-diagonal-watermark)" />
+            </svg>
+          </div>
+        )}
+
+        {/* PROTECTION LAYER 2: Configurable Moving Floating Watermark Badge */}
+        {securityConfig.showMovingWatermark && (
+          <div
+            className="absolute pointer-events-none select-none z-20"
+            style={{
+              ...movingBadgePositionStyle,
+              opacity: Math.max(0.08, Math.min(0.95, securityConfig.movingOpacity)),
+            }}
+          >
+            <div className="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-blue-400/30 backdrop-blur-sm shadow-lg text-right font-mono">
+              {securityConfig.movingShowName && (
+                <div className="text-[11px] font-bold text-white leading-tight whitespace-nowrap">
+                  {studentName || 'طالب مسجل'}
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 text-[10px] text-amber-300/95 font-bold whitespace-nowrap tabular-nums">
+                {securityConfig.movingShowCode && (
+                  <span>ID: {studentBarcode || studentId}</span>
+                )}
+                {securityConfig.movingShowCode && securityConfig.movingShowPhone && resolvedPhone && (
+                  <span className="text-slate-500">•</span>
+                )}
+                {securityConfig.movingShowPhone && resolvedPhone && (
+                  <span className="text-slate-200">{resolvedPhone}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PROTECTION LAYER 3: Single Clean Compact QR Verification Stamp */}
+        {securityConfig.showQrStamp && (
+          <div
+            className={`absolute ${qrPositionClass} z-20 pointer-events-none select-none p-2 rounded-2xl bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-xl flex items-center gap-2.5`}
+            style={{ opacity: Math.max(0.15, Math.min(1, securityConfig.qrOpacity)) }}
+          >
+            <div className="bg-white p-1 rounded-lg shrink-0">
+              <QRCodeSVG value={studentBarcode || studentId || 'MOL5SATY'} size={38} level="M" />
+            </div>
+            {(securityConfig.qrShowName || securityConfig.qrShowCode) && (
+              <div className="text-right font-mono leading-tight">
+                <div className="text-[8px] text-amber-400 font-extrabold uppercase tracking-wider flex items-center justify-end gap-1">
+                  <QrCode className="w-2.5 h-2.5" />
+                  <span>VERIFIED</span>
+                </div>
+                {securityConfig.qrShowName && (
+                  <div className="text-[11px] text-white font-bold max-w-[120px] truncate">
+                    {studentName}
+                  </div>
+                )}
+                {securityConfig.qrShowCode && (
+                  <div className="text-[9px] text-slate-300 tabular-nums">
+                    {studentBarcode || studentId}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Collapsible Bottom Thumbnail Strip (Single-Page Image Mode Only) */}
+      {showingImages && viewMode === 'single' && totalPagesCount > 1 && showThumbnails && (
+        <div className="border-t border-slate-800/90 bg-[#0D1321]/95 px-4 py-2.5 flex items-center justify-center gap-2 overflow-x-auto shrink-0 z-30">
+          {activePages.map((pgUrl, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setCurrentPage(idx)}
+              className={`relative w-11 h-14 rounded-lg overflow-hidden border transition-all shrink-0 cursor-pointer ${
+                currentPage === idx
+                  ? 'border-blue-500 ring-2 ring-blue-500/40 scale-105'
+                  : 'border-slate-800 opacity-60 hover:opacity-100'
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={pgUrl} alt={`Page ${idx + 1}`} className="w-full h-full object-cover" />
+              <span className="absolute bottom-0 inset-x-0 bg-black/80 text-[9px] text-white font-mono text-center">
+                {idx + 1}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

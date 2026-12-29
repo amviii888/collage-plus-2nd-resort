@@ -45,14 +45,17 @@ export function BottomNav() {
   }, [pathname, hasMounted]);
 
   const [isLibraryUnlocked, setIsLibraryUnlocked] = useState(false);
+  const [isLibrarian, setIsLibrarian] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const checkUnlocked = () => {
+        const librarian = localStorage.getItem('is_librarian') === 'true';
         const unlocked = localStorage.getItem('library_unlocked') === 'true' ||
                          sessionStorage.getItem('library_unlocked') === 'true' ||
-                         localStorage.getItem('is_librarian') === 'true' ||
+                         librarian ||
                          localStorage.getItem('admin_session') === 'true';
+        setIsLibrarian(librarian);
         setIsLibraryUnlocked(unlocked);
       };
       checkUnlocked();
@@ -63,17 +66,25 @@ export function BottomNav() {
         window.removeEventListener('storage', checkUnlocked);
       };
     }
-  }, []);
+  }, [pathname]);
 
   const navItems = useMemo(() => {
+    if (isLibrarian || pathname.startsWith('/librarian')) {
+        return [];
+    }
+
     if (isAssistant) {
         return [
             { href: '/assistant/dashboard', icon: ClipboardList, label: 'الحضور' },
         ];
     }
     
-    // Explicit teacher role check: Authenticated teacher account always overrides stale student session
-    const isTeacher = !!(user && !user.isAnonymous && user.email && !isStudentEmail(user.email));
+    // Explicit teacher role check: Authenticated teacher account or local teacher session never sees Library button
+    const hasLocalTeacher = typeof window !== 'undefined' && (
+      localStorage.getItem('teacher_session') === 'true' ||
+      !!localStorage.getItem('teacherId')
+    );
+    const isTeacher = !!(user && !user.isAnonymous && user.email && !isStudentEmail(user.email)) || hasLocalTeacher;
 
     if (isTeacher) {
        return [
@@ -83,20 +94,14 @@ export function BottomNav() {
     }
 
     // Default for all students (authenticated, anonymous, student barcode, or visitor):
-    const items = [
+    return [
         { href: '/discover', icon: Compass, label: 'الأساتذة' },
+        { href: '/library', icon: BookOpen, label: 'المكتبة' },
+        { href: '/profile', icon: GraduationCap, label: 'بوابتي' },
     ];
-
-    if (isLibraryUnlocked || isTeacher) {
-      items.push({ href: '/library', icon: BookOpen, label: 'المكتبة' });
-    }
-
-    items.push({ href: '/profile', icon: GraduationCap, label: 'بوابتي' });
-
-    return items;
-  }, [isAssistant, user, isStudentSession, isLibraryUnlocked]);
+  }, [isLibrarian, pathname, isAssistant, user, isStudentSession]);
   
-  if (!hasMounted) {
+  if (!hasMounted || navItems.length === 0) {
     return null;
   }
 

@@ -66,6 +66,7 @@ export interface SessionRoleResult {
   uid: string | null;
   isAdmin: boolean;
   isLibrarian: boolean;
+  firestoreRoleSynced?: boolean;
   hasAdminSession: boolean;
   needsPasskeySetup: boolean;
   roleCheckError?: boolean;
@@ -82,15 +83,16 @@ export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleR
     uid: userUid,
     isAdmin: isKnownAdmin,
     isLibrarian: false,
+    firestoreRoleSynced: false,
     hasAdminSession: false,
     needsPasskeySetup: false,
-    roleCheckError: false,
+    roleCheckError: true,
   };
 
   try {
     const headers = await buildAuthHeaders(auth);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3000);
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     const res = await fetch('/api/auth/session-role', {
       method: 'GET',
@@ -109,6 +111,7 @@ export async function fetchSessionRole(auth?: Auth | null): Promise<SessionRoleR
       uid: data.uid ?? userUid,
       isAdmin: Boolean(data.isAdmin || isKnownAdmin),
       isLibrarian: Boolean(data.isLibrarian),
+      firestoreRoleSynced: Boolean(data.firestoreRoleSynced),
       hasAdminSession: Boolean(data.hasAdminSession),
       needsPasskeySetup: Boolean(data.needsPasskeySetup),
       roleCheckError: false,

@@ -87,6 +87,13 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     }
     return false;
   });
+  const router = useRouter();
+  const [isLibrarianSession, setIsLibrarianSession] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('is_librarian') === 'true';
+    }
+    return false;
+  });
   const [isTeacherSession, setIsTeacherSession] = useState(() => {
     if (typeof window !== 'undefined') {
       return !!(
@@ -103,17 +110,38 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
         setIsStudentSession(!!(localStorage.getItem('viewingStudentId') || localStorage.getItem('student_barcode') || localStorage.getItem('app_student_auth_session')));
         setIsParentSession(!!localStorage.getItem('parentForStudentBarcode'));
         setIsAssistantSession(!!(localStorage.getItem('assistantForTeacherId') || localStorage.getItem('assistantTeacherName')));
+        setIsLibrarianSession(localStorage.getItem('is_librarian') === 'true');
         setIsTeacherSession(
-          localStorage.getItem('teacher_session') === 'true' || 
-          !!localStorage.getItem('teacherId')
+          localStorage.getItem('is_librarian') !== 'true' && (
+            localStorage.getItem('teacher_session') === 'true' || 
+            !!localStorage.getItem('teacherId')
+          )
         );
     } catch(e) {
         setIsStudentSession(false);
         setIsParentSession(false);
         setIsAssistantSession(false);
+        setIsLibrarianSession(false);
         setIsTeacherSession(false);
     }
   }, [pathname]);
+
+  // Keep librarian strictly inside the Librarian Dashboard (and library preview / auth routes)
+  useEffect(() => {
+    if (!isClient || isUserLoading) return;
+    if (!isLibrarianSession || !user || user.isAnonymous) return;
+    const allowedForLibrarian =
+      pathname.startsWith('/librarian') ||
+      pathname.startsWith('/library') ||
+      pathname.startsWith('/login') ||
+      pathname.startsWith('/terms') ||
+      pathname.startsWith('/privacy') ||
+      pathname.startsWith('/support') ||
+      pathname.startsWith('/offline');
+    if (!allowedForLibrarian) {
+      router.replace('/librarian');
+    }
+  }, [isClient, isUserLoading, isLibrarianSession, user, pathname, router]);
 
   useEffect(() => {
     const handleLanguageChange = (lng: string) => {
@@ -205,6 +233,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     '/', '/login', '/teacher-signup', '/student-signup', '/admin/login',
     '/assistant-login', '/parent-login', '/signup-options', '/student-login',
     '/admin/canvas/login', '/admin/access', '/offline', '/forgot-password',
+    '/librarian',
     '/terms', '/terms-of-service', '/terms-and-conditions',
     '/privacy', '/privacy-policy',
     '/support', '/delete-account',
@@ -229,7 +258,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
   }
 
   const isRealUser = !!user;
-  const isAuthenticated = isRealUser || isStudentSession || isParentSession || isAssistantSession || isTeacherSession;
+  const isAuthenticated = isRealUser || isStudentSession || isParentSession || isAssistantSession || isTeacherSession || isLibrarianSession;
   const isProtected = !isPublicRoute && !pathname.startsWith('/admin/');
 
   const showAuthSplash = isUserLoading && isProtected && !isAuthenticated;
@@ -239,7 +268,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     return <UnauthorizedAccess />;
   }
 
-  const showNav = !noNavRoutes.includes(pathname) && !pathname.startsWith('/admin/');
+  const showNav = !noNavRoutes.includes(cleanedPathname) && !pathname.startsWith('/admin/') && !pathname.startsWith('/librarian');
 
   return (
     <I18nextProvider i18n={i18n}>
