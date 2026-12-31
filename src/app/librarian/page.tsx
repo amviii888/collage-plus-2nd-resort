@@ -35,7 +35,8 @@ import {
   Save,
   QrCode,
   Sliders,
-  RefreshCw
+  RefreshCw,
+  BarChart3
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { uploadFileToCloudinary, uploadMultiplePagesToCloudinary } from '@/lib/cloudinary';
@@ -84,6 +85,7 @@ import { FolderOpen, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { fetchSessionRole } from '@/lib/admin-client';
 import { ProtectedBookReader } from '@/components/library/ProtectedBookReader';
+import { LibrarianFinancialAnalysis } from '@/components/librarian/LibrarianFinancialAnalysis';
 import { QRCodeSVG } from 'qrcode.react';
 import { AppCache } from '@/lib/cache';
 
@@ -98,7 +100,7 @@ export default function LibrarianPortalPage() {
   const isDark = mounted ? resolvedTheme !== 'light' : true;
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'books' | 'requests' | 'subscribers' | 'settings'>('books');
+  const [activeTab, setActiveTab] = useState<'books' | 'requests' | 'subscribers' | 'analytics' | 'settings'>('books');
 
   // Reader Security & Library Icon Settings state (access code lock removed since students enter directly)
   const [libraryIconPath, setLibraryIconPath] = useState('');
@@ -649,7 +651,7 @@ export default function LibrarianPortalPage() {
     const previousRequests = localRequests;
     const nextRequests: LibraryRequest[] = localRequests.map((r) =>
       r.id === req.id
-        ? { ...r, status: 'granted', resolvedBy: user?.email || 'librarian' }
+        ? { ...r, status: 'granted', resolvedAt: new Date().toISOString(), resolvedBy: user?.email || 'librarian' }
         : r
     );
 
@@ -712,7 +714,7 @@ export default function LibrarianPortalPage() {
     const previousRequests = localRequests;
     const nextRequests: LibraryRequest[] = localRequests.map((r) =>
       r.id === req.id
-        ? { ...r, status: 'rejected', resolvedBy: user?.email || 'librarian' }
+        ? { ...r, status: 'rejected', resolvedAt: new Date().toISOString(), resolvedBy: user?.email || 'librarian' }
         : r
     );
 
@@ -1027,7 +1029,7 @@ export default function LibrarianPortalPage() {
 
             <button
               onClick={() => setActiveTab('subscribers')}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer tabular-nums ${
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer tabular-nums whitespace-nowrap ${
                 activeTab === 'subscribers'
                   ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
@@ -1038,8 +1040,20 @@ export default function LibrarianPortalPage() {
             </button>
 
             <button
+              onClick={() => setActiveTab('analytics')}
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'analytics'
+                  ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>التحليل المالي</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('settings')}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'settings'
                   ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
@@ -1310,7 +1324,15 @@ export default function LibrarianPortalPage() {
           </div>
         )}
 
-        {/* TAB 4: READER SECURITY, WATERMARK & QR CONTROLS */}
+        {/* TAB 4: FINANCIAL ANALYSIS (Local Analytics) */}
+        {activeTab === 'analytics' && (
+          <LibrarianFinancialAnalysis
+            books={books || []}
+            requests={requests || []}
+          />
+        )}
+
+        {/* TAB 5: READER SECURITY, WATERMARK & QR CONTROLS */}
         {activeTab === 'settings' && (
           <div className="space-y-6 pt-2">
             {/* Live Interactive Reader Security Preview */}

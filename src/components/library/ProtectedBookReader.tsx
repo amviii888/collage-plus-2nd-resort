@@ -25,6 +25,9 @@ import {
   Image as ImageIcon,
   ChevronDown,
   Check,
+  Bookmark,
+  BookmarkCheck,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +41,13 @@ import type {
   LibraryReaderSecurityConfig,
 } from '@/lib/library-types';
 import { DEFAULT_LIBRARY_READER_SECURITY } from '@/lib/library-types';
+import {
+  getOfflineAssetObjectUrl,
+  cacheSingleAssetInBackground,
+  saveBookForOfflineReading,
+  isBookSavedOffline,
+  removeSavedOfflineBook,
+} from '@/lib/offline-library-vault';
 
 interface ProtectedBookReaderProps {
   book: LibraryBook;
@@ -48,6 +58,7 @@ interface ProtectedBookReaderProps {
   teacherId?: string;
   forceCanvasStamp?: boolean;
   securityConfigOverride?: Partial<LibraryReaderSecurityConfig>;
+  onOfflineSavedChange?: () => void;
   onClose: () => void;
 }
 
@@ -103,6 +114,7 @@ export function ProtectedBookReader({
   studentBarcode,
   studentPhone,
   securityConfigOverride,
+  onOfflineSavedChange,
   onClose,
 }: ProtectedBookReaderProps) {
   const firestore = useFirestore();
@@ -300,9 +312,119 @@ export function ProtectedBookReader({
   const showingPdf = contentMode === 'pdf' && Boolean(activePdfUrl);
   const totalPagesCount = activePages.length;
 
-  // Compute safe PDF iframe URL
+  // Offline IndexedDB Vault: resolve local cached PDF & images + background auto-cache
+  const [offlinePdfBlobUrl, setOfflinePdfBlobUrl] = useState<string | null>(null);
+  const [offlineImageMap, setOfflineImageMap] = useState<Record<string, string>>({});
+  const [isSavedOffline, setIsSavedOffline] = useState<boolean>(false);
+  const [isSavingOffline, setIsSavingOffline] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    isBookSavedOffline(book.id).then((saved) => {
+      if (!cancelled) setIsSavedOffline(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [book.id]);
+
+  // Resolve cached PDF blob from IndexedDB first (enables 100% offline protected viewing)
+  useEffect(() => {
+    let cancelled = false;
+    let createdBlobUrl: string | null = null;
+    setOfflinePdfBlobUrl(null);
+
+    if (!activePdfUrl) return;
+
+    (async () => {
+      const localUrl = await getOfflineAssetObjectUrl(activePdfUrl);
+      if (cancelled) {
+        if (localUrl) URL.revokeObjectURL(localUrl);
+        return;
+      }
+      if (localUrl) {
+        createdBlobUrl = localUrl;
+        setOfflinePdfBlobUrl(localUrl);
+      } else if (typeof navigator === 'undefined' || navigator.onLine) {
+        // Quietly cache PDF in IndexedDB for future offline access inside the app
+        cacheSingleAssetInBackground(activePdfUrl, book.id, true).catch(() => {});
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
+    };
+  }, [activePdfUrl, book.id]);
+
+  // Resolve cached Image blobs from IndexedDB for offline viewing
+  useEffect(() => {
+    let cancelled = false;
+    const createdUrls: string[] = [];
+
+    if (!activePages.length) {
+      setOfflineImageMap({});
+      return;
+    }
+
+    (async () => {
+      const resolved: Record<string, string> = {};
+      for (const pageUrl of activePages) {
+        const localUrl = await getOfflineAssetObjectUrl(pageUrl);
+        if (cancelled) {
+          if (localUrl) URL.revokeObjectURL(localUrl);
+          createdUrls.forEach((u) => URL.revokeObjectURL(u));
+          return;
+        }
+        if (localUrl) {
+          resolved[pageUrl] = localUrl;
+          createdUrls.push(localUrl);
+        }
+      }
+      if (!cancelled) {
+        setOfflineImageMap(resolved);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [activePages]);
+
+  const handleToggleSaveOffline = async () => {
+    if (isSavingOffline) return;
+    setIsSavingOffline(true);
+    try {
+      if (isSavedOffline) {
+        await removeSavedOfflineBook(book.id);
+        setIsSavedOffline(false);
+        onOfflineSavedChange?.();
+      } else {
+        await saveBookForOfflineReading(book, studentId);
+        setIsSavedOffline(true);
+        onOfflineSavedChange?.();
+        // Immediately resolve newly cached PDF blob if open
+        if (activePdfUrl && !offlinePdfBlobUrl) {
+          const freshBlob = await getOfflineAssetObjectUrl(activePdfUrl);
+          if (freshBlob) setOfflinePdfBlobUrl(freshBlob);
+        }
+      }
+    } catch {
+      // ignore storage quota errors gracefully
+    } finally {
+      setIsSavingOffline(false);
+    }
+  };
+
+  // Compute safe PDF iframe URL (prefers local offline IndexedDB blob when available!)
   const pdfIframeSrc = useMemo(() => {
     if (!activePdfUrl) return '';
+    if (offlinePdfBlobUrl) {
+      return `${offlinePdfBlobUrl}#toolbar=0&navpanes=0&view=FitH`;
+    }
     if (pdfEngine === 'gview') {
       return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(activePdfUrl)}`;
     }
@@ -310,7 +432,7 @@ export function ProtectedBookReader({
       return `/api/library/pdf-proxy?url=${encodeURIComponent(activePdfUrl)}#toolbar=0&navpanes=0&view=FitH`;
     }
     return `${activePdfUrl}#toolbar=0&navpanes=0&view=FitH`;
-  }, [activePdfUrl, pdfEngine]);
+  }, [activePdfUrl, offlinePdfBlobUrl, pdfEngine]);
 
   // Moving watermark animation state (smooth corner cycle or gentle bounce)
   const [cornerIdx, setCornerIdx] = useState(0);
@@ -663,6 +785,31 @@ export function ProtectedBookReader({
               )}
             </>
           )}
+
+          {/* Save to In-App Offline Protected Vault button */}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleToggleSaveOffline}
+            disabled={isSavingOffline}
+            className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer ${
+              isSavedOffline
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                : 'border-slate-700/80 bg-[#131C2E] hover:bg-slate-800 text-slate-200'
+            }`}
+            title={isSavedOffline ? 'محفوظ للقراءة بدون إنترنت (اضغط للإزالة)' : 'حفظ داخل التطبيق للقراءة بدون إنترنت'}
+          >
+            {isSavingOffline ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />
+            ) : isSavedOffline ? (
+              <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Bookmark className="w-3.5 h-3.5 text-amber-400" />
+            )}
+            <span className="hidden sm:inline">
+              {isSavingOffline ? 'جارٍ الحفظ...' : isSavedOffline ? 'محفوظ بدون إنترنت' : 'حفظ بدون إنترنت'}
+            </span>
+          </Button>
 
           {/* Download button only if allowed by librarian */}
           {book.allowDownload && activeDownloadUrl && (
@@ -1037,7 +1184,7 @@ export function ProtectedBookReader({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={pgUrl}
+                        src={offlineImageMap[pgUrl] || pgUrl}
                         alt={`صفحة ${idx + 1}`}
                         loading={idx < 2 ? 'eager' : 'lazy'}
                         className="w-full h-auto block select-none pointer-events-none"
@@ -1062,7 +1209,7 @@ export function ProtectedBookReader({
                   <div className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl flex items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={activePages[currentPage]}
+                      src={offlineImageMap[activePages[currentPage]] || activePages[currentPage]}
                       alt={`صفحة ${currentPage + 1}`}
                       className="w-full h-auto max-h-[82vh] object-contain select-none pointer-events-none"
                       onContextMenu={(e) => e.preventDefault()}
