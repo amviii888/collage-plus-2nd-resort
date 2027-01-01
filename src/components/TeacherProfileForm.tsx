@@ -20,8 +20,9 @@ import { grades as defaultGrades } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { CldUploadButton } from 'next-cloudinary';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { UploadCloud, Key, CheckCircle, ShieldCheck, Plus, BookOpen, GraduationCap, Trash2, Mail, Lock, Building2 } from 'lucide-react';
-import { saveTeacherCodeMappingToCloudAndLocal, normalizeImagePath, getTeacherCustomAvatar } from '@/lib/professors-registry';
+import { UploadCloud, Key, CheckCircle, ShieldCheck, Plus, BookOpen, GraduationCap, Trash2, Mail, Lock, Building2, Loader2 } from 'lucide-react';
+import { saveTeacherCodeMappingToCloudAndLocal, saveAdminTeacherCodeMapping, normalizeImagePath, getTeacherCustomAvatar } from '@/lib/professors-registry';
+import { uploadFileToCloudinary } from '@/lib/cloudinary';
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: 'الاسم يجب أن يكون حرفين على الأقل.' }),
@@ -46,6 +47,8 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
   const { user } = useUser();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingPfp, setIsUploadingPfp] = useState(false);
+  const [isUploadingHero, setIsUploadingHero] = useState(false);
   const [isSendingReset, setIsSendingReset] = useState(false);
   
   // Doctor 2-4 Letter Code State (editable anytime by the teacher)
@@ -329,13 +332,17 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
 
         await setDoc(doc(firestore, 'public_teachers', currentTeacherId), {
           id: currentTeacherId,
+          ...(activeDoctorCode ? { code: activeDoctorCode, teacherCode: activeDoctorCode } : {}),
           name: payload.name,
           facultyAr: finalFaculty,
           bio: payload.bio,
+          descriptionAr: payload.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${payload.name}.`,
           subjects: finalSubjects,
+          subjectAr: finalSubjects[0] || 'المقررات الجامعية',
           gradesTaught: finalGrades,
           profilePictureUrl: finalPfp,
           avatarUrl: finalPfp,
+          appIconPath: finalPfp,
           heroImageUrl: finalHero,
           updatedAt: nowIso,
         }, { merge: true });
@@ -351,19 +358,50 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
         }, { merge: true });
 
         if (activeDoctorCode) {
-          await setDoc(doc(firestore, 'teacher_codes', activeDoctorCode), {
+          const codeUpdatePayload = {
             id: currentTeacherId,
             code: activeDoctorCode,
             name: payload.name,
             subjectAr: finalSubjects[0] || 'المقررات الجامعية',
+            subjectEn: finalSubjects[0] || 'Faculty',
             titleAr: `أستاذ ${finalSubjects[0] || 'المقررات الجامعية'}`,
+            titleEn: `Professor of ${finalSubjects[0] || 'Faculty'}`,
             facultyAr: finalFaculty || 'الجامعة والكلية',
+            facultyEn: 'Faculty & University',
+            profilePictureUrl: finalPfp,
             avatarUrl: finalPfp,
+            appIconPath: finalPfp,
             heroImageUrl: finalHero,
             descriptionAr: payload.bio || `البوابة الأكاديمية الرسمية لمحاضرات ${payload.name}.`,
+            descriptionEn: `Official academic portal for ${payload.name}.`,
             appNameAr: `منصة ${payload.name} [${activeDoctorCode}]`,
+            appNameEn: `${payload.name} Portal [${activeDoctorCode}]`,
             updatedAt: nowIso,
-          }, { merge: true });
+          };
+          await setDoc(doc(firestore, 'teacher_codes', activeDoctorCode), codeUpdatePayload, { merge: true });
+          saveAdminTeacherCodeMapping({
+            id: currentTeacherId,
+            code: activeDoctorCode,
+            name: payload.name,
+            titleAr: codeUpdatePayload.titleAr,
+            titleEn: codeUpdatePayload.titleEn,
+            subjectAr: codeUpdatePayload.subjectAr,
+            subjectEn: codeUpdatePayload.subjectEn,
+            facultyAr: codeUpdatePayload.facultyAr,
+            facultyEn: codeUpdatePayload.facultyEn,
+            avatarUrl: finalPfp,
+            heroImageUrl: finalHero,
+            appIconPath: finalPfp,
+            appIconEmoji: (teacher as any)?.appIconEmoji || '⚡',
+            appNameAr: codeUpdatePayload.appNameAr,
+            appNameEn: codeUpdatePayload.appNameEn,
+            themeColor: (teacher as any)?.themeColor || '#2563eb',
+            coursesCount: Number((teacher as any)?.coursesCount || 0),
+            studentsCount: Number((teacher as any)?.studentsCount || 0),
+            descriptionAr: codeUpdatePayload.descriptionAr,
+            descriptionEn: codeUpdatePayload.descriptionEn,
+            assignedThemeId: (teacher as any)?.assignedThemeId || 'default',
+          });
         }
       }
 
@@ -387,7 +425,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
             const accounts = JSON.parse(stored);
             const updatedAccs = accounts.map((acc: any) => {
               if (acc.id === currentTeacherId) {
-                return { ...acc, name: payload.name, profilePictureUrl: finalPfp };
+                return { ...acc, name: payload.name, profilePictureUrl: finalPfp, heroImageUrl: finalHero };
               }
               return acc;
             });
@@ -397,6 +435,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
       }
 
       AppCache.clear(`doc_teachers/${currentTeacherId}`);
+      AppCache.clear(`doc_public_teachers/${currentTeacherId}`);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('connected_professors_updated'));
         window.dispatchEvent(new Event('admin_teacher_codes_updated'));
@@ -429,29 +468,51 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
     }
   };
 
-  const handlePfpFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePfpFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          form.setValue('profilePictureUrl', reader.result, { shouldValidate: true, shouldDirty: true });
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    setIsUploadingPfp(true);
+    try {
+      const uploadedUrl = await uploadFileToCloudinary(file, 'teachers/profiles');
+      form.setValue('profilePictureUrl', uploadedUrl, { shouldValidate: true, shouldDirty: true });
+      toast({
+        title: 'تم رفع الصورة الشخصية بنجاح',
+        description: 'اضغط على "حفظ التغييرات" لتحديثها لدى جميع الطلاب.',
+      });
+    } catch (err: any) {
+      console.error('Profile picture upload error:', err);
+      toast({
+        variant: 'destructive',
+        title: 'فشل رفع الصورة',
+        description: err?.message || 'تعذر رفع الصورة إلى الخادم. يرجى المحاولة مرة أخرى.',
+      });
+    } finally {
+      setIsUploadingPfp(false);
+      e.target.value = '';
     }
   };
 
-  const handleHeroFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHeroFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          form.setValue('heroImageUrl', reader.result, { shouldValidate: true, shouldDirty: true });
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    setIsUploadingHero(true);
+    try {
+      const uploadedUrl = await uploadFileToCloudinary(file, 'teachers/banners');
+      form.setValue('heroImageUrl', uploadedUrl, { shouldValidate: true, shouldDirty: true });
+      toast({
+        title: 'تم رفع صورة الغلاف بنجاح',
+        description: 'اضغط على "حفظ التغييرات" ليظهر الغلاف لدى جميع الطلاب.',
+      });
+    } catch (err: any) {
+      console.error('Hero banner upload error:', err);
+      toast({
+        variant: 'destructive',
+        title: 'فشل رفع الغلاف',
+        description: err?.message || 'تعذر رفع صورة الغلاف إلى الخادم. يرجى المحاولة مرة أخرى.',
+      });
+    } finally {
+      setIsUploadingHero(false);
+      e.target.value = '';
     }
   };
 
@@ -624,10 +685,14 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
                 <div className="space-y-3 w-full">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs text-muted-foreground mb-1 block">رفع صورة مباشرة من الجهاز</Label>
+                      <Label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
+                        <span>رفع صورة مباشرة من الجهاز</span>
+                        {isUploadingPfp && <Loader2 className="w-3 h-3 animate-spin text-blue-500" />}
+                      </Label>
                       <Input
                         type="file"
                         accept="image/*"
+                        disabled={isUploadingPfp}
                         onChange={handlePfpFileChange}
                         className="bg-background text-xs border-input h-9 rounded-xl text-foreground"
                       />
@@ -644,7 +709,7 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
                   </div>
                   {typeof process !== 'undefined' && process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME && (
                     <CldUploadButton
-                        uploadPreset="unsigned_pfp_upload"
+                        uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'unsigned_pfp_upload'}
                         className="bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-xl text-xs font-medium h-9 px-3 w-full flex items-center justify-center gap-2 border border-border cursor-pointer"
                         onSuccess={handlePfpUpload}
                     >
@@ -679,10 +744,14 @@ export function TeacherProfileForm({ teacher }: TeacherProfileFormProps) {
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-muted-foreground mb-1 block">رفع صورة بنر من الجهاز</Label>
+                  <Label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
+                    <span>رفع صورة بنر من الجهاز</span>
+                    {isUploadingHero && <Loader2 className="w-3 h-3 animate-spin text-blue-500" />}
+                  </Label>
                   <Input
                     type="file"
                     accept="image/*"
+                    disabled={isUploadingHero}
                     onChange={handleHeroFileChange}
                     className="bg-background text-xs border-input h-9 rounded-xl text-foreground"
                   />

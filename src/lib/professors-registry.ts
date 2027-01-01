@@ -657,15 +657,16 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
  */
 export async function resolveProfessorFromCloudOrLocal(
   code: string | null | undefined, 
-  firestore?: any
+  firestore?: any,
+  options?: { forceRefresh?: boolean }
 ): Promise<ProfessorItem | undefined> {
   if (!code) return undefined;
   const normalized = code.trim().toUpperCase();
   if (normalized.length < 2 || normalized.length > 4) return undefined;
 
-  // 1. Check local memory / custom mappings
+  // 1. Check local memory / custom mappings (skip when forceRefresh is requested to pick up teacher profile updates)
   const localProf = findProfessorByCode(normalized);
-  if (localProf) return localProf;
+  if (localProf && !options?.forceRefresh) return localProf;
 
   // 2. Query public sanitized server lookup (works before sign-in on /student-signup)
   if (typeof window !== 'undefined') {
@@ -705,26 +706,27 @@ export async function resolveProfessorFromCloudOrLocal(
 
         if (pubDoc) {
           const data = pubDoc.data() as any;
+          const resolvedPfp = data.profilePictureUrl || data.avatarUrl || '';
           const prof: ProfessorItem = {
             id: data.id || pubDoc.id,
             code: normalized,
             name: data.name || 'أستاذ المادة',
-            titleAr: data.titleAr || `أستاذ ${data.subjectAr || data.subject || ''}`,
-            titleEn: data.titleEn || `Professor of ${data.subjectEn || data.subject || ''}`,
-            subjectAr: data.subjectAr || data.subject || 'الجامعة',
-            subjectEn: data.subjectEn || data.subject || 'Faculty',
+            titleAr: data.titleAr || `أستاذ ${data.subjectAr || (Array.isArray(data.subjects) ? data.subjects[0] : '') || data.subject || ''}`,
+            titleEn: data.titleEn || `Professor of ${data.subjectEn || (Array.isArray(data.subjects) ? data.subjects[0] : '') || data.subject || ''}`,
+            subjectAr: data.subjectAr || (Array.isArray(data.subjects) ? data.subjects[0] : '') || data.subject || 'الجامعة',
+            subjectEn: data.subjectEn || (Array.isArray(data.subjects) ? data.subjects[0] : '') || data.subject || 'Faculty',
             facultyAr: data.facultyAr || 'الجامعة والكلية',
             facultyEn: data.facultyEn || 'Faculty & University',
-            avatarUrl: data.avatarUrl || '',
+            avatarUrl: resolvedPfp,
             heroImageUrl: data.heroImageUrl || '',
-            appIconPath: data.appIconPath || '',
+            appIconPath: data.appIconPath || resolvedPfp,
             appIconEmoji: data.appIconEmoji || '⚡',
             appNameAr: data.appNameAr || `منصة ${data.name} [${normalized}]`,
             appNameEn: data.appNameEn || `${data.name} Portal [${normalized}]`,
             themeColor: data.themeColor || '#2563eb',
             coursesCount: data.coursesCount || 3,
             studentsCount: data.studentsCount || 100,
-            descriptionAr: data.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${data.name}.`,
+            descriptionAr: data.bio || data.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${data.name}.`,
             descriptionEn: data.descriptionEn || `Official academic portal for ${data.name}.`,
             assignedThemeId: data.assignedThemeId || 'default'
           };
@@ -735,7 +737,8 @@ export async function resolveProfessorFromCloudOrLocal(
         // Ignore if public_teachers query fails
       }
 
-      // 3b. Direct exact-code lookup in teacher_codes (allowed pre-auth with zero PII)
+      // 3b. Direct exact-code lookup in teacher_codes (allowed pre-auth with zero PII),
+      // enriched with live public_teachers/{id} so teacher self-updates to pfp/cover always appear!
       const upperSnap = await getDoc(doc(firestore, 'teacher_codes', normalized)).catch(() => null);
       const codeSnap = upperSnap && upperSnap.exists()
         ? upperSnap
@@ -743,27 +746,48 @@ export async function resolveProfessorFromCloudOrLocal(
 
       if (codeSnap && codeSnap.exists()) {
         const data = codeSnap.data() as any;
+        const resolvedTeacherId = data.id || codeSnap.id;
+        let livePub: Record<string, any> | null = null;
+        if (resolvedTeacherId) {
+          const pubByIdSnap = await getDoc(doc(firestore, 'public_teachers', resolvedTeacherId)).catch(() => null);
+          if (pubByIdSnap && pubByIdSnap.exists()) {
+            livePub = pubByIdSnap.data() as any;
+          }
+        }
+        const resolvedName = livePub?.name || data.name || 'أستاذ المادة';
+        const resolvedPfp =
+          livePub?.profilePictureUrl ||
+          livePub?.avatarUrl ||
+          data.profilePictureUrl ||
+          data.avatarUrl ||
+          '';
+        const resolvedHero = livePub?.heroImageUrl || data.heroImageUrl || '';
+        const resolvedSubAr =
+          (Array.isArray(livePub?.subjects) && livePub.subjects[0]) ||
+          livePub?.subjectAr ||
+          data.subjectAr ||
+          'الجامعة';
         const prof: ProfessorItem = {
-          id: data.id || codeSnap.id,
+          id: resolvedTeacherId,
           code: normalized,
-          name: data.name || 'أستاذ المادة',
-          titleAr: data.titleAr || `أستاذ ${data.subjectAr || ''}`,
-          titleEn: data.titleEn || `Professor of ${data.subjectEn || ''}`,
-          subjectAr: data.subjectAr || 'الجامعة',
-          subjectEn: data.subjectEn || 'Faculty',
-          facultyAr: data.facultyAr || 'الجامعة والكلية',
+          name: resolvedName,
+          titleAr: data.titleAr || `أستاذ ${resolvedSubAr}`,
+          titleEn: data.titleEn || `Professor of ${data.subjectEn || resolvedSubAr}`,
+          subjectAr: resolvedSubAr,
+          subjectEn: data.subjectEn || resolvedSubAr || 'Faculty',
+          facultyAr: livePub?.facultyAr || data.facultyAr || 'الجامعة والكلية',
           facultyEn: data.facultyEn || 'Faculty & University',
-          avatarUrl: data.avatarUrl || '',
-          heroImageUrl: data.heroImageUrl || '',
-          appIconPath: data.appIconPath || '',
+          avatarUrl: resolvedPfp,
+          heroImageUrl: resolvedHero,
+          appIconPath: livePub?.appIconPath || data.appIconPath || resolvedPfp,
           appIconEmoji: data.appIconEmoji || '⚡',
-          appNameAr: data.appNameAr || `منصة ${data.name} [${normalized}]`,
-          appNameEn: data.appNameEn || `${data.name} Portal [${normalized}]`,
+          appNameAr: data.appNameAr || `منصة ${resolvedName} [${normalized}]`,
+          appNameEn: data.appNameEn || `${resolvedName} Portal [${normalized}]`,
           themeColor: data.themeColor || '#2563eb',
           coursesCount: data.coursesCount || 3,
           studentsCount: data.studentsCount || 100,
-          descriptionAr: data.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${data.name}.`,
-          descriptionEn: data.descriptionEn || `Official academic portal for ${data.name}.`,
+          descriptionAr: livePub?.bio || livePub?.descriptionAr || data.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${resolvedName}.`,
+          descriptionEn: data.descriptionEn || `Official academic portal for ${resolvedName}.`,
           assignedThemeId: data.assignedThemeId || data.customTheme?.themeClass || 'default'
         };
         saveAdminTeacherCodeMapping(prof);
@@ -830,7 +854,7 @@ export async function resolveProfessorFromCloudOrLocal(
     }
   }
 
-  return undefined;
+  return localProf;
 }
 
 /**
@@ -851,41 +875,119 @@ export function findProfessorByCode(code: string | null | undefined): ProfessorI
   return getActiveRegisteredProfessors().find(p => p.code.toUpperCase() === normalized);
 }
 
+function collectStoredStudentProfessorCodes(studentId?: string): string[] {
+  if (typeof window === 'undefined') return [];
+  const merged: string[] = [];
+  const addCode = (val: unknown) => {
+    if (typeof val !== 'string') return;
+    const clean = val.trim().toUpperCase();
+    if (clean.length >= 2 && clean.length <= 4 && !merged.includes(clean)) {
+      merged.push(clean);
+    }
+  };
+  const addCodeList = (raw: string | null) => {
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(addCode);
+      }
+    } catch {}
+  };
+  const addFromProfile = (raw: string | null) => {
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.connectedProfessors)) {
+          parsed.connectedProfessors.forEach(addCode);
+        }
+        addCode(parsed.activeProfessorCode);
+        addCode(parsed.professorCode);
+      }
+    } catch {}
+  };
+
+  if (studentId) {
+    addCodeList(localStorage.getItem(`student_connected_professors_${studentId}`));
+    addFromProfile(localStorage.getItem(`cached_student_profile_${studentId}`));
+  }
+  addCodeList(localStorage.getItem('student_connected_professors_active'));
+  addFromProfile(localStorage.getItem('mol5saty_active_student_profile'));
+  addCode(localStorage.getItem('active_connected_professor_code'));
+
+  return merged;
+}
+
+/**
+ * Retrieve all stored professor codes connected to the student (normalized uppercase)
+ */
+export function getStudentConnectedProfessorCodes(studentId?: string): string[] {
+  return collectStoredStudentProfessorCodes(studentId);
+}
+
+/**
+ * Merge and persist multiple professor codes for a student without overwriting existing ones
+ */
+export function syncStudentConnectedProfessorCodes(studentId: string, incomingCodes: string[]): string[] {
+  if (typeof window === 'undefined') return [];
+  const existing = collectStoredStudentProfessorCodes(studentId);
+  const merged = [...existing];
+  for (const raw of incomingCodes || []) {
+    if (typeof raw !== 'string') continue;
+    const clean = raw.trim().toUpperCase();
+    if (clean.length >= 2 && clean.length <= 4 && !merged.includes(clean)) {
+      merged.push(clean);
+    }
+  }
+
+  try {
+    if (studentId) {
+      localStorage.setItem(`student_connected_professors_${studentId}`, JSON.stringify(merged));
+    }
+    localStorage.setItem('student_connected_professors_active', JSON.stringify(merged));
+
+    // Keep cached student profile in sync too
+    const activeProfileRaw = localStorage.getItem('mol5saty_active_student_profile');
+    if (activeProfileRaw) {
+      try {
+        const parsed = JSON.parse(activeProfileRaw);
+        if (parsed && typeof parsed === 'object') {
+          parsed.connectedProfessors = merged;
+          localStorage.setItem('mol5saty_active_student_profile', JSON.stringify(parsed));
+        }
+      } catch {}
+    }
+
+    window.dispatchEvent(new Event('connected_professors_updated'));
+  } catch (e) {
+    console.error('Failed to sync connected professor codes:', e);
+  }
+
+  return merged;
+}
+
 /**
  * Retrieve list of professors connected to the student
  */
 export function getStudentConnectedProfessors(studentId?: string): ProfessorItem[] {
   if (typeof window === 'undefined') return [];
   try {
-    const key = studentId ? `student_connected_professors_${studentId}` : 'student_connected_professors_active';
-    const stored = localStorage.getItem(key);
-    let codes: string[] = [];
-    if (stored) {
-      try {
-        codes = JSON.parse(stored);
-      } catch (e) {}
-    }
-    // Also check global fallback
-    const globalStored = localStorage.getItem('student_connected_professors_active');
-    if (globalStored && (!codes || codes.length === 0)) {
-      try {
-        codes = JSON.parse(globalStored);
-      } catch (e) {}
-    }
-
-    // Also check active connected professor code or selected icon
-    const activeCode = localStorage.getItem('active_connected_professor_code');
-    if (activeCode && (!codes || !codes.includes(activeCode))) {
-      codes = [...(codes || []), activeCode];
-    }
-
-    if (!Array.isArray(codes) || codes.length === 0) {
+    const codes = collectStoredStudentProfessorCodes(studentId);
+    if (codes.length === 0) {
       return [];
     }
 
-    const mapped = codes
-      .map(c => findProfessorByCode(c))
-      .filter((p): p is ProfessorItem => Boolean(p));
+    const seenKeys = new Set<string>();
+    const mapped: ProfessorItem[] = [];
+    for (const c of codes) {
+      const prof = findProfessorByCode(c);
+      if (!prof) continue;
+      const dedupeKey = (prof.id || prof.code || c).toUpperCase();
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      mapped.push(prof);
+    }
 
     return mapped;
   } catch (e) {
@@ -895,7 +997,7 @@ export function getStudentConnectedProfessors(studentId?: string): ProfessorItem
 }
 
 /**
- * Add a professor 2 to 4 letter code to the student's connected collection
+ * Add a professor 2 to 4 letter code to the student's connected collection (appends without removing existing teachers)
  */
 export function addProfessorCodeToStudent(
   studentId: string, 
@@ -913,23 +1015,37 @@ export function addProfessorCodeToStudent(
 
   if (typeof window !== 'undefined') {
     try {
-      const specificKey = `student_connected_professors_${studentId}`;
-      const existingSpecific: string[] = JSON.parse(localStorage.getItem(specificKey) || '[]');
-      const globalKey = 'student_connected_professors_active';
-      const existingGlobal: string[] = JSON.parse(localStorage.getItem(globalKey) || '[]');
+      const existingAll = collectStoredStudentProfessorCodes(studentId);
+      const alreadyExists = existingAll.includes(normalized);
+      const updated = alreadyExists ? existingAll : [...existingAll, normalized];
 
-      if (existingSpecific.includes(normalized)) {
-        return { success: true, professor, alreadyExists: true };
+      if (studentId) {
+        localStorage.setItem(`student_connected_professors_${studentId}`, JSON.stringify(updated));
+      }
+      localStorage.setItem('student_connected_professors_active', JSON.stringify(updated));
+
+      // Keep cached student profile synchronized so future reads include all added teachers
+      const activeProfileRaw = localStorage.getItem('mol5saty_active_student_profile');
+      if (activeProfileRaw) {
+        try {
+          const parsed = JSON.parse(activeProfileRaw);
+          if (parsed && typeof parsed === 'object') {
+            parsed.connectedProfessors = updated;
+            localStorage.setItem('mol5saty_active_student_profile', JSON.stringify(parsed));
+          }
+        } catch {}
       }
 
-      const updated = Array.from(new Set([...existingSpecific, ...existingGlobal, normalized]));
-      localStorage.setItem(specificKey, JSON.stringify(updated));
-      localStorage.setItem(globalKey, JSON.stringify(updated));
-
-      // Also set active professor branding automatically if it's the first or primary professor
-      setActiveProfessorBranding(professor, studentId);
+      // Only auto-switch branding when connecting the student's first professor so existing teachers & theme stay intact
+      if (existingAll.length === 0) {
+        setActiveProfessorBranding(professor, studentId);
+      }
 
       window.dispatchEvent(new Event('connected_professors_updated'));
+
+      if (alreadyExists) {
+        return { success: true, professor, alreadyExists: true };
+      }
     } catch (e) {
       console.error('Error saving professor code locally:', e);
     }

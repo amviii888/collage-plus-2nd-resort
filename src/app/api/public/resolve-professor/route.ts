@@ -10,34 +10,38 @@ function buildSanitizedProfessor(
   teacherData: Record<string, any> | null
 ): ProfessorItem {
   const name = String(
-    codeData?.name || teacherData?.name || teacherData?.displayName || 'أستاذ المادة'
+    teacherData?.name || teacherData?.displayName || codeData?.name || 'أستاذ المادة'
   ).trim();
   const subjectAr = String(
-    codeData?.subjectAr ||
-      (Array.isArray(teacherData?.subjects) ? teacherData.subjects[0] : '') ||
+    (Array.isArray(teacherData?.subjects) && teacherData.subjects[0] ? teacherData.subjects[0] : '') ||
+      codeData?.subjectAr ||
       teacherData?.subject ||
       'الجامعة'
   ).trim();
   const subjectEn = String(
     codeData?.subjectEn ||
-      (Array.isArray(teacherData?.subjects) ? teacherData.subjects[0] : '') ||
+      (Array.isArray(teacherData?.subjects) && teacherData.subjects[0] ? teacherData.subjects[0] : '') ||
       teacherData?.subject ||
       'Faculty'
   ).trim();
   const avatarUrl = String(
-    codeData?.avatarUrl ||
-      codeData?.profilePictureUrl ||
-      teacherData?.profilePictureUrl ||
+    teacherData?.profilePictureUrl ||
       teacherData?.avatarUrl ||
+      codeData?.avatarUrl ||
+      codeData?.profilePictureUrl ||
       ''
   ).trim();
   const heroImageUrl = String(
-    codeData?.heroImageUrl ||
-      teacherData?.heroImageUrl ||
+    teacherData?.heroImageUrl ||
+      codeData?.heroImageUrl ||
       ''
   ).trim();
   const appIconPath = String(
-    codeData?.appIconPath || teacherData?.appIconPath || ''
+    teacherData?.appIconPath ||
+      teacherData?.profilePictureUrl ||
+      codeData?.appIconPath ||
+      avatarUrl ||
+      ''
   ).trim();
 
   return {
@@ -48,28 +52,28 @@ function buildSanitizedProfessor(
     titleEn: String(codeData?.titleEn || `Professor of ${subjectEn}`).trim(),
     subjectAr,
     subjectEn,
-    facultyAr: String(codeData?.facultyAr || 'الجامعة والكلية').trim(),
-    facultyEn: String(codeData?.facultyEn || 'Faculty & University').trim(),
+    facultyAr: String(teacherData?.facultyAr || codeData?.facultyAr || 'الجامعة والكلية').trim(),
+    facultyEn: String(teacherData?.facultyEn || codeData?.facultyEn || 'Faculty & University').trim(),
     avatarUrl,
     heroImageUrl,
     appIconPath,
-    appIconEmoji: String(codeData?.appIconEmoji || teacherData?.appIconEmoji || '⚡'),
-    appNameAr: String(codeData?.appNameAr || teacherData?.appNameAr || `منصة ${name} [${code}]`),
-    appNameEn: String(codeData?.appNameEn || teacherData?.appNameEn || `${name} Portal [${code}]`),
-    themeColor: String(codeData?.themeColor || teacherData?.themeColor || '#2563eb'),
+    appIconEmoji: String(teacherData?.appIconEmoji || codeData?.appIconEmoji || '⚡'),
+    appNameAr: String(teacherData?.appNameAr || codeData?.appNameAr || `منصة ${name} [${code}]`),
+    appNameEn: String(teacherData?.appNameEn || codeData?.appNameEn || `${name} Portal [${code}]`),
+    themeColor: String(teacherData?.themeColor || codeData?.themeColor || '#2563eb'),
     coursesCount: Number(codeData?.coursesCount ?? teacherData?.coursesCount ?? 3),
     studentsCount: Number(codeData?.studentsCount ?? teacherData?.studentsCount ?? 100),
     descriptionAr: String(
-      codeData?.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${name}.`
+      teacherData?.bio || codeData?.descriptionAr || `البوابة الأكاديمية الرسمية لمحاضرات ${name}.`
     ),
     descriptionEn: String(
       codeData?.descriptionEn || `Official academic portal for ${name}.`
     ),
     assignedThemeId: String(
-      codeData?.assignedThemeId ||
-        teacherData?.assignedThemeId ||
-        codeData?.customTheme?.themeClass ||
+      teacherData?.assignedThemeId ||
         teacherData?.customTheme?.themeClass ||
+        codeData?.assignedThemeId ||
+        codeData?.customTheme?.themeClass ||
         'default'
     ),
   };

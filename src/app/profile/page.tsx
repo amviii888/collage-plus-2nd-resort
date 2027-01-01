@@ -1318,8 +1318,15 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
     }, [connectedProfessors]);
 
     const [selectedAppIcon, setSelectedAppIcon] = useState<string>(() => {
-        if (typeof window !== 'undefined' && activeStudentId) {
-            return localStorage.getItem('student_app_icon_' + activeStudentId) || 'default';
+        if (typeof window !== 'undefined') {
+            const manual = (activeStudentId ? localStorage.getItem('student_app_icon_manual_' + activeStudentId) : null) ||
+                           localStorage.getItem('app_active_selected_icon_manual');
+            if (manual) return manual;
+            const connected = getStudentConnectedProfessors(activeStudentId);
+            if (connected.length > 1) return 'default';
+            if (activeStudentId) {
+                return localStorage.getItem('student_app_icon_' + activeStudentId) || 'default';
+            }
         }
         return 'default';
     });
@@ -1329,8 +1336,10 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
         if (typeof window !== 'undefined') {
             if (activeStudentId) {
                 localStorage.setItem('student_app_icon_' + activeStudentId, iconId);
+                localStorage.setItem('student_app_icon_manual_' + activeStudentId, iconId);
             }
             localStorage.setItem('app_active_selected_icon', iconId);
+            localStorage.setItem('app_active_selected_icon_manual', iconId);
 
             const matchedProf = connectedProfessors.find(p => p.code.toLowerCase() === iconId.toLowerCase());
             if (matchedProf) {

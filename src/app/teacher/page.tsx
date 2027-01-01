@@ -255,6 +255,13 @@ export default function TeacherProfilePage() {
         return doc(firestore, 'teachers', teacherId);
     }, [firestore, teacherId]);
     const { data: cloudTeacher, isLoading: isTeacherLoading } = useDoc<Teacher>(teacherRef);
+
+    const publicTeacherRef = useMemoFirebase(() => {
+        if (!firestore || !teacherId) return null;
+        return doc(firestore, 'public_teachers', teacherId);
+    }, [firestore, teacherId]);
+    const { data: publicTeacher } = useDoc<any>(publicTeacherRef);
+
     const isOwner = user && !user.isAnonymous && user.uid === teacherId;
 
     const matchedProf = useMemo(() => {
@@ -291,30 +298,46 @@ export default function TeacherProfilePage() {
     }, [teacherId, cloudTeacher]);
 
     const teacher: Teacher | null = useMemo(() => {
-        if (cloudTeacher) {
-            const customAvatar = (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) ||
-                                 (cloudTeacher.id ? localStorage.getItem(`custom_teacher_avatar_${cloudTeacher.id}`) : null) ||
-                                 (cloudTeacher as any).profilePictureUrl || 
-                                 (cloudTeacher as any).avatarUrl || 
-                                 matchedProf?.avatarUrl || 
-                                 '';
+        const liveCloud = cloudTeacher || publicTeacher;
+        if (liveCloud) {
+            const livePfp =
+                (cloudTeacher as any)?.profilePictureUrl ||
+                (cloudTeacher as any)?.avatarUrl ||
+                publicTeacher?.profilePictureUrl ||
+                publicTeacher?.avatarUrl ||
+                (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) ||
+                (liveCloud.id ? localStorage.getItem(`custom_teacher_avatar_${liveCloud.id}`) : null) ||
+                matchedProf?.avatarUrl ||
+                '';
 
-            const rawHero = (cloudTeacher as any).heroImageUrl || matchedProf?.heroImageUrl || '';
-            const normalizedPfp = normalizeImagePath(customAvatar);
+            const rawHero =
+                (cloudTeacher as any)?.heroImageUrl ||
+                publicTeacher?.heroImageUrl ||
+                (teacherId ? localStorage.getItem(`custom_teacher_hero_${teacherId}`) : null) ||
+                matchedProf?.heroImageUrl ||
+                '';
+            const normalizedPfp = normalizeImagePath(livePfp);
             const normalizedHero = normalizeImagePath(rawHero);
 
             return {
-                ...cloudTeacher,
-                assistantCode: cloudTeacher.assistantCode || '',
+                ...(publicTeacher || {}),
+                ...(cloudTeacher || {}),
+                id: cloudTeacher?.id || publicTeacher?.id || teacherId || '',
+                name: cloudTeacher?.name || publicTeacher?.name || matchedProf?.name || 'الأستاذ',
+                bio: cloudTeacher?.bio || publicTeacher?.bio || matchedProf?.descriptionAr || '',
+                subjects: (cloudTeacher?.subjects && cloudTeacher.subjects.length > 0)
+                    ? cloudTeacher.subjects
+                    : (publicTeacher?.subjects && publicTeacher.subjects.length > 0 ? publicTeacher.subjects : (matchedProf?.subjectAr ? [matchedProf.subjectAr] : [])),
+                assistantCode: (cloudTeacher as any)?.assistantCode || '',
                 profilePictureUrl: normalizedPfp,
                 avatarUrl: normalizedPfp,
-                heroImageUrl: normalizedHero || cloudTeacher.heroImageUrl || matchedProf?.heroImageUrl || '',
+                heroImageUrl: normalizedHero,
             } as Teacher;
         }
         if (matchedProf) {
-            const customAvatar = (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) || matchedProf.avatarUrl || matchedProf.appIconPath || '';
+            const customAvatar = matchedProf.avatarUrl || matchedProf.appIconPath || (teacherId ? localStorage.getItem(`custom_teacher_avatar_${teacherId}`) : null) || '';
             const normalizedPfp = normalizeImagePath(customAvatar);
-            const normalizedHero = normalizeImagePath(matchedProf.heroImageUrl);
+            const normalizedHero = normalizeImagePath(matchedProf.heroImageUrl || (teacherId ? localStorage.getItem(`custom_teacher_hero_${teacherId}`) : ''));
             return {
                 id: matchedProf.id || teacherId!,
                 name: matchedProf.name,
@@ -335,13 +358,14 @@ export default function TeacherProfilePage() {
         if (teacherId) {
             const customAvatar = localStorage.getItem(`custom_teacher_avatar_${teacherId}`) || '';
             const normalizedPfp = normalizeImagePath(customAvatar);
+            const normalizedHero = normalizeImagePath(localStorage.getItem(`custom_teacher_hero_${teacherId}`) || '');
             return {
                 id: teacherId,
                 name: 'الأستاذ',
                 email: 'teacher@faculty.mol5saty.com',
                 bio: 'البوابة الأكاديمية الرسمية للأستاذ.',
                 profilePictureUrl: normalizedPfp,
-                heroImageUrl: '',
+                heroImageUrl: normalizedHero,
                 subjects: ['المقررات الجامعية'],
                 gradesTaught: ['الفرقة الأولى', 'الفرقة الثانية', 'الفرقة الثالثة', 'الفرقة الرابعة'],
                 assistantCode: '',
@@ -352,7 +376,7 @@ export default function TeacherProfilePage() {
             } as Teacher;
         }
         return null;
-    }, [cloudTeacher, matchedProf, teacherId]);
+    }, [cloudTeacher, publicTeacher, matchedProf, teacherId]);
 
     const isLoading = isAuthLoading || (isTeacherLoading && !matchedProf) || !isClient || !teacherId;
 
@@ -460,46 +484,61 @@ export default function TeacherProfilePage() {
                     </div>
                 </div>
                 
-                {/* Clean Modern Academic Profile Header */}
-                <div className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-right">
-                    <div className="flex flex-col md:flex-row items-center gap-4 sm:gap-5">
-                        <div className="relative shrink-0">
-                            <Avatar className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shadow-sm">
-                                <AvatarImage src={normalizeImagePath(teacher.profilePictureUrl)} alt={teacher.name} className="object-cover" />
-                                <AvatarFallback className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-2xl font-black">
-                                    {(teacher.name || 'أ').trim().charAt(0)}
-                                </AvatarFallback>
-                            </Avatar>
-                            <div className="absolute -bottom-1 -left-1 px-1.5 py-0.5 rounded-md bg-blue-600 text-[10px] text-white font-bold shadow-xs">
-                                معتمد
-                            </div>
+                {/* Clean Modern Academic Profile Header with Live Cover Banner & Profile Picture */}
+                <div className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#131C2E] shadow-xs overflow-hidden">
+                    {normalizeImagePath(teacher.heroImageUrl) ? (
+                        <div className="relative h-40 sm:h-52 md:h-60 w-full overflow-hidden bg-slate-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={normalizeImagePath(teacher.heroImageUrl)}
+                                alt={teacher.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
                         </div>
+                    ) : null}
 
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2 justify-center md:justify-start flex-wrap">
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                                    {teacher.name}
-                                </h1>
-                                {doctorCode && (
-                                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
-                                        [{doctorCode}]
-                                    </span>
+                    <div className={`p-5 sm:p-6 flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-right ${normalizeImagePath(teacher.heroImageUrl) ? '-mt-12 sm:-mt-14 relative z-10' : ''}`}>
+                        <div className="flex flex-col md:flex-row items-center gap-4 sm:gap-5">
+                            <div className="relative shrink-0">
+                                <Avatar className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-4 border-white dark:border-[#131C2E] bg-slate-100 dark:bg-slate-800 shadow-lg">
+                                    <AvatarImage src={normalizeImagePath(teacher.profilePictureUrl)} alt={teacher.name} className="object-cover" />
+                                    <AvatarFallback className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-2xl font-black">
+                                        {(teacher.name || 'أ').trim().charAt(0)}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div className="absolute -bottom-1 -left-1 px-1.5 py-0.5 rounded-md bg-blue-600 text-[10px] text-white font-bold shadow-xs">
+                                    معتمد
+                                </div>
+                            </div>
+
+                            <div className={`space-y-1 ${normalizeImagePath(teacher.heroImageUrl) ? 'md:pt-10' : ''}`}>
+                                <div className="flex items-center gap-2 justify-center md:justify-start flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                                        {teacher.name}
+                                    </h1>
+                                    {doctorCode && (
+                                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
+                                            [{doctorCode}]
+                                        </span>
+                                    )}
+                                </div>
+
+                                <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                                    {teacher.bio || matchedProf?.titleAr || 'أستاذ المادة والمنظومة الأكاديمية'}
+                                </p>
+
+                                {teacher.subjects && teacher.subjects.length > 0 && (
+                                    <div className="flex items-center gap-1.5 pt-1 justify-center md:justify-start flex-wrap">
+                                        {teacher.subjects.map(sub => (
+                                            <span key={sub} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                                                {t(sub)}
+                                            </span>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
-
-                            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                                {matchedProf?.titleAr || 'أستاذ المادة والمنظومة الأكاديمية'}
-                            </p>
-
-                            {teacher.subjects && teacher.subjects.length > 0 && (
-                                <div className="flex items-center gap-1.5 pt-1 justify-center md:justify-start flex-wrap">
-                                    {teacher.subjects.map(sub => (
-                                        <span key={sub} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                                            {t(sub)}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
                         </div>
                     </div>
                 </div>

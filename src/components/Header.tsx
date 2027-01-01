@@ -16,7 +16,7 @@ import { useOnlineStatus } from '@/hooks/use-online-status';
 import { cn } from '@/lib/utils';
 import { InstallPwaButton } from './InstallPwaButton';
 import { isStudentEmail, getStudentBarcodeFromEmail, clearAllStudentAuthSessions, performFullLogout } from '@/lib/auth-helpers';
-import { findProfessorByCode, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from '@/lib/professors-registry';
+import { findProfessorByCode, getStudentConnectedProfessors, getStudentConnectedProfessorCodes, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE } from '@/lib/professors-registry';
 import { useTranslation } from 'react-i18next';
 import { applyThemeMode, syncDomThemeFromStorage } from '@/lib/theme-sync';
 
@@ -346,12 +346,49 @@ export function Header() {
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const updateBranding = () => {
-                if (isTeacher) {
+                if (isTeacher || !isStudent) {
                     setActiveProfBranding(null);
                     return;
                 }
+
+                const sid = localStorage.getItem('viewingStudentId') || user?.uid || '';
+                const connectedCodes = getStudentConnectedProfessorCodes(sid);
+                const connectedProfs = getStudentConnectedProfessors(sid);
+                const manualIcon = (
+                    (sid ? localStorage.getItem('student_app_icon_manual_' + sid) : null) ||
+                    localStorage.getItem('app_active_selected_icon_manual') ||
+                    ''
+                ).trim().toLowerCase();
+
+                // 1. If the student explicitly chose the default app icon in customization settings
+                if (manualIcon === 'default') {
+                    setActiveProfBranding(null);
+                    return;
+                }
+
+                // 2. If the student explicitly picked a specific teacher icon in customization settings
+                if (manualIcon) {
+                    const chosenProf =
+                        connectedProfs.find((p) => p.code.toLowerCase() === manualIcon) ||
+                        findProfessorByCode(manualIcon);
+                    setActiveProfBranding(chosenProf || null);
+                    return;
+                }
+
+                // 3. Multiple teachers connected with no manual override -> show the normal app name/logo
+                if (connectedCodes.length > 1 || connectedProfs.length > 1) {
+                    setActiveProfBranding(null);
+                    return;
+                }
+
+                // 4. Single teacher connected -> show that teacher's branding
+                if (connectedProfs.length === 1) {
+                    setActiveProfBranding(connectedProfs[0]);
+                    return;
+                }
+
                 const activeCode = localStorage.getItem('active_connected_professor_code');
-                if (activeCode && isStudent) {
+                if (activeCode) {
                     const prof = findProfessorByCode(activeCode);
                     if (prof) {
                         setActiveProfBranding(prof);
@@ -363,10 +400,16 @@ export function Header() {
 
             updateBranding();
             window.addEventListener('app_branding_changed', updateBranding);
+            window.addEventListener('app_icon_changed', updateBranding);
             window.addEventListener('connected_professors_updated', updateBranding);
+            window.addEventListener('admin_teacher_codes_updated', updateBranding);
+            window.addEventListener('storage', updateBranding);
             return () => {
                 window.removeEventListener('app_branding_changed', updateBranding);
+                window.removeEventListener('app_icon_changed', updateBranding);
                 window.removeEventListener('connected_professors_updated', updateBranding);
+                window.removeEventListener('admin_teacher_codes_updated', updateBranding);
+                window.removeEventListener('storage', updateBranding);
             };
         }
     }, [user, isTeacher, isStudent]);

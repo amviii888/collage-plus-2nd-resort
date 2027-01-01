@@ -434,15 +434,30 @@ function LoginFormContent() {
                         localStorage.setItem('mol5saty_active_student_profile', JSON.stringify(sData));
                         localStorage.setItem('student_logged_in', 'true');
 
-                        // Automatically apply connected professor branding and theme as default
-                        const profCode = (sData as any).activeProfessorCode || (sData as any).professorCode || ((sData as any).connectedProfessors && (sData as any).connectedProfessors[0]);
-                        if (profCode) {
+                        // Hydrate ALL connected professors for this student and apply primary branding
+                        const rawCodes: string[] = [];
+                        if (Array.isArray((sData as any).connectedProfessors)) {
+                            (sData as any).connectedProfessors.forEach((c: any) => {
+                                if (typeof c === 'string' && c.trim()) rawCodes.push(c.trim().toUpperCase());
+                            });
+                        }
+                        const primaryProfCode = ((sData as any).activeProfessorCode || (sData as any).professorCode || rawCodes[0] || '').trim().toUpperCase();
+                        if (primaryProfCode && !rawCodes.includes(primaryProfCode)) {
+                            rawCodes.unshift(primaryProfCode);
+                        }
+                        const uniqueCodes = Array.from(new Set(rawCodes));
+
+                        if (uniqueCodes.length > 0) {
                             try {
-                                const { resolveProfessorFromCloudOrLocal, setActiveProfessorBranding } = await import('@/lib/professors-registry');
-                                const prof = await resolveProfessorFromCloudOrLocal(profCode, firestore);
-                                if (prof) {
-                                    setActiveProfessorBranding(prof, userCredential.user.uid);
-                                    const profTheme = prof.assignedThemeId || 'default';
+                                const { resolveProfessorFromCloudOrLocal, setActiveProfessorBranding, syncStudentConnectedProfessorCodes } = await import('@/lib/professors-registry');
+                                const resolvedList = await Promise.all(
+                                    uniqueCodes.map((code) => resolveProfessorFromCloudOrLocal(code, firestore).catch(() => undefined))
+                                );
+                                syncStudentConnectedProfessorCodes(userCredential.user.uid, uniqueCodes);
+                                const primaryProf = resolvedList.find((p) => p && p.code.toUpperCase() === primaryProfCode) || resolvedList.find(Boolean);
+                                if (primaryProf) {
+                                    setActiveProfessorBranding(primaryProf, userCredential.user.uid);
+                                    const profTheme = primaryProf.assignedThemeId || 'default';
                                     if (profTheme && profTheme !== 'default') {
                                         localStorage.setItem('student-equipped-theme-' + userCredential.user.uid, profTheme);
                                         localStorage.setItem('app_active_global_theme', profTheme);

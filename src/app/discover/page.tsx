@@ -24,7 +24,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
+import { collection, doc, query, where, setDoc, arrayUnion } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,8 +40,11 @@ import {
 import { isStudentEmail } from '@/lib/auth-helpers';
 import { 
   getStudentConnectedProfessors, 
+  getStudentConnectedProfessorCodes,
+  syncStudentConnectedProfessorCodes,
   addProfessorCodeToStudent, 
   findProfessorByCode, 
+  resolveProfessorFromCloudOrLocal,
   setActiveProfessorBranding, 
   getTeacherCustomAvatar,
   ProfessorItem,
@@ -211,7 +214,14 @@ export default function MyDoctorsPage() {
   // Selected professor detail modal
   const [selectedProfessor, setSelectedProfessor] = useState<ProfessorItem | null>(null);
 
-  // Sync student ID & connected professors
+  // Fetch signed-in student's Firestore doc so all connected teachers persist across sessions & devices
+  const studentDocRef = useMemoFirebase(() => {
+    if (!firestore || !user?.uid || isTeacher) return null;
+    return doc(firestore, 'students', user.uid);
+  }, [firestore, user?.uid, isTeacher]);
+  const { data: studentCloudDoc } = useDoc<any>(studentDocRef);
+
+  // Sync student ID & connected professors (both local + cloud)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const storedId = localStorage.getItem('viewingStudentId') || user?.uid || 'offline_active_student';
@@ -223,6 +233,17 @@ export default function MyDoctorsPage() {
       };
 
       loadList();
+
+      // Always force-refresh connected teachers from cloud so teacher self-updated photos & covers appear immediately
+      const storedCodes = getStudentConnectedProfessorCodes(storedId);
+      if (storedCodes.length > 0) {
+        Promise.all(
+          storedCodes.map((c) => resolveProfessorFromCloudOrLocal(c, firestore, { forceRefresh: true }).catch(() => undefined))
+        ).then(() => {
+          loadList();
+        }).catch(() => {});
+      }
+
       window.addEventListener('connected_professors_updated', loadList);
       window.addEventListener('admin_teacher_codes_updated', loadList);
       window.addEventListener('storage', loadList);
@@ -232,9 +253,42 @@ export default function MyDoctorsPage() {
         window.removeEventListener('storage', loadList);
       };
     }
-  }, [user]);
+  }, [user, firestore]);
 
-  const handleAddDoctor = (e: React.FormEvent) => {
+  // Merge cloud student's connectedProfessors with local list so multiple teachers always appear together
+  useEffect(() => {
+    if (isTeacher || !studentCloudDoc) return;
+    const targetId = activeStudentId || user?.uid || 'offline_active_student';
+    const cloudCodes: string[] = [];
+    if (Array.isArray(studentCloudDoc.connectedProfessors)) {
+      studentCloudDoc.connectedProfessors.forEach((c: any) => {
+        if (typeof c === 'string' && c.trim()) cloudCodes.push(c.trim().toUpperCase());
+      });
+    }
+    if (typeof studentCloudDoc.activeProfessorCode === 'string' && studentCloudDoc.activeProfessorCode.trim()) {
+      cloudCodes.push(studentCloudDoc.activeProfessorCode.trim().toUpperCase());
+    }
+    if (typeof studentCloudDoc.professorCode === 'string' && studentCloudDoc.professorCode.trim()) {
+      cloudCodes.push(studentCloudDoc.professorCode.trim().toUpperCase());
+    }
+    if (cloudCodes.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      await Promise.all(
+        Array.from(new Set(cloudCodes)).map((c) => resolveProfessorFromCloudOrLocal(c, firestore, { forceRefresh: true }).catch(() => undefined))
+      );
+      if (cancelled) return;
+      syncStudentConnectedProfessorCodes(targetId, cloudCodes);
+      setConnectedProfessors(getStudentConnectedProfessors(targetId));
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isTeacher, studentCloudDoc, activeStudentId, user?.uid, firestore]);
+
+  const handleAddDoctor = async (e: React.FormEvent) => {
     e.preventDefault();
     setInputError('');
     setIsSubmitting(true);
@@ -246,26 +300,47 @@ export default function MyDoctorsPage() {
       return;
     }
 
-    const result = addProfessorCodeToStudent(activeStudentId, cleanCode);
-    if (!result.success) {
-      setInputError(result.error || 'كود الدكتور غير مسجل في المنظومة الأكاديمية أو لم يفعله المشرف بعد.');
-      setIsSubmitting(false);
-      return;
-    }
+    try {
+      // Force-resolve latest profile picture, cover, and metadata from cloud before adding
+      await resolveProfessorFromCloudOrLocal(cleanCode, firestore, { forceRefresh: true });
 
-    const prof = result.professor;
-    if (prof) {
-      // Refresh list immediately
-      const updated = getStudentConnectedProfessors(activeStudentId);
-      setConnectedProfessors(updated);
+      const result = addProfessorCodeToStudent(activeStudentId, cleanCode);
+      if (!result.success) {
+        setInputError(result.error || 'كود الدكتور غير مسجل في المنظومة الأكاديمية أو لم يفعله المشرف بعد.');
+        setIsSubmitting(false);
+        return;
+      }
 
-      toast({
-        title: result.alreadyExists ? 'الدكتور مضاف بالفعل! 🎓' : 'تم ربط الدكتور بنجاح! 🎉',
-        description: `أهلاً بك في بوابة ${prof.name} [${cleanCode}]. تم تحديث مقرراتك وهويتك الأكاديمية.`,
-      });
+      const prof = result.professor;
+      if (prof) {
+        // Persist the appended list to Firestore so all connected teachers stay saved across sessions & devices
+        if (firestore && user?.uid && !isTeacher) {
+          const allCodes = getStudentConnectedProfessorCodes(activeStudentId || user.uid);
+          setDoc(
+            doc(firestore, 'students', user.uid),
+            {
+              connectedProfessors: arrayUnion(...(allCodes.length > 0 ? allCodes : [cleanCode])),
+            },
+            { merge: true }
+          ).catch(() => {});
+        }
 
-      setProfessorCodeInput('');
-      setIsAddModalOpen(false);
+        // Refresh list immediately
+        const updated = getStudentConnectedProfessors(activeStudentId);
+        setConnectedProfessors(updated);
+
+        toast({
+          title: result.alreadyExists ? 'الدكتور مضاف بالفعل! 🎓' : 'تمت إضافة الدكتور بنجاح! 🎉',
+          description: result.alreadyExists
+            ? `${prof.name} [${cleanCode}] موجود بالفعل ضمن قائمة دكاترتك.`
+            : `تمت إضافة ${prof.name} [${cleanCode}] إلى قائمة دكاترتك (لديك الآن ${updated.length} ${updated.length === 1 ? 'دكتور' : 'دكاترة'}).`,
+        });
+
+        setProfessorCodeInput('');
+        setIsAddModalOpen(false);
+      }
+    } catch {
+      setInputError('حدث خطأ أثناء التحقق من كود الدكتور. يرجى المحاولة مرة أخرى.');
     }
 
     setIsSubmitting(false);
