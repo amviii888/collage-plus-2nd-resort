@@ -1152,7 +1152,7 @@ export default function AdminTeacherManagementPage() {
                                                 className="h-10 text-xs font-mono"
                                                 dir="ltr"
                                             />
-                                            <CldUploadButton uploadPreset="teachers_preset" onSuccess={handlePfpUpload} className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 h-10 px-3 shrink-0 inline-flex items-center justify-center rounded-xl text-xs font-bold transition-colors">
+                                            <CldUploadButton uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "unsigned_pfp_upload"} onSuccess={handlePfpUpload} className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 h-10 px-3 shrink-0 inline-flex items-center justify-center rounded-xl text-xs font-bold transition-colors">
                                                 <UploadCloud className="w-3.5 h-3.5 ml-1" /> {t('Upload')}
                                             </CldUploadButton>
                                         </div>
