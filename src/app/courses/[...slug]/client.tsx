@@ -638,14 +638,28 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 }
             } catch {}
         }
-        return `/api/stream/hls?videoId=${encodeURIComponent(parsedVideo.videoId)}&path=playlist.m3u8${cdnParam}`;
-    }, [isBunnyVideo, parsedVideo?.videoId, parsedVideo?.hlsUrl]);
+        const libParam = parsedVideo.libraryId ? `&lib=${encodeURIComponent(parsedVideo.libraryId)}` : '';
+        return `/api/stream/hls?videoId=${encodeURIComponent(parsedVideo.videoId)}&path=playlist.m3u8${cdnParam}${libParam}`;
+    }, [isBunnyVideo, parsedVideo?.videoId, parsedVideo?.hlsUrl, parsedVideo?.libraryId]);
     const useNativeVideo = Boolean(
         isDirectVideo || (isBunnyVideo && (bunnyHlsProxyUrl || parsedVideo?.hlsUrl) && !useBunnyIframeFallback)
     );
     const nativeMediaUrl = (hlsLoadSourceFallbackDirect && parsedVideo?.hlsUrl)
         ? parsedVideo.hlsUrl
         : (bunnyHlsProxyUrl || parsedVideo?.hlsUrl || embedUrl || '');
+    const activeIframeSrc = useMemo(() => {
+        if (!embedUrl) return '';
+        if (isBunnyVideo && useBunnyIframeFallback && wantToPlayRef.current) {
+            try {
+                const u = new URL(embedUrl);
+                u.searchParams.set('autoplay', 'true');
+                return u.toString();
+            } catch {
+                return embedUrl.replace('autoplay=false', 'autoplay=true');
+            }
+        }
+        return embedUrl;
+    }, [embedUrl, isBunnyVideo, useBunnyIframeFallback]);
     const iframeOrigin = useMemo(() => {
         if (!embedUrl) return '*';
         try {
@@ -1040,9 +1054,6 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             if (Hls.isSupported()) {
                 let recoveredMediaError = false;
                 let retriedNetworkError = false;
-                // Disable worker (blob: Web Worker fails under strict CSP / Service Workers / WebViews outside dev preview)
-                // autoStartLoad: false lets us lock the exact target quality in MANIFEST_PARSED before downloading a single segment,
-                // eliminating the double-fetch + buffer-flush startup lag.
                 const hls = new Hls({
                     enableWorker: false,
                     autoStartLoad: false,
@@ -1055,7 +1066,10 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     startLevel: -1,
                 });
                 hlsInstanceRef.current = hls;
-                hls.loadSource(nativeMediaUrl);
+
+                hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+                    hls.loadSource(nativeMediaUrl);
+                });
                 hls.attachMedia(videoEl);
 
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -1077,6 +1091,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 hls.on(Hls.Events.FRAG_BUFFERED, () => {
                     if (wantToPlayRef.current && videoEl.paused && videoEl.readyState >= 2) {
                         videoEl.play().catch(() => {});
+                    } else if (!videoEl.paused && videoEl.readyState >= 2) {
+                        setIsBuffering(false);
                     }
                 });
 
@@ -1092,12 +1108,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 hls.on(Hls.Events.ERROR, (_event, data) => {
                     if (!data.fatal) return;
+                    const httpStatus = Number((data as any)?.response?.code || 0);
+                    const isAuthOrMissing = httpStatus === 401 || httpStatus === 403 || httpStatus === 404 || httpStatus === 422;
+
                     if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredMediaError) {
                         recoveredMediaError = true;
                         hls.recoverMediaError();
                         return;
                     }
-                    if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !retriedNetworkError) {
+                    if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !retriedNetworkError && !isAuthOrMissing) {
                         retriedNetworkError = true;
                         hls.startLoad();
                         return;
@@ -1108,11 +1127,21 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         hlsInstanceRef.current = null;
                     }
 
+                    // If the server HLS proxy explicitly returned 401/403/404, Bunny CDN requires the embed player
+                    // (e.g. MediaCage DRM or still encoding) — jump directly to the Bunny iframe without stalling.
+                    if (isAuthOrMissing && isBunnyVideo) {
+                        setIsBuffering(false);
+                        setAvailableQualities([720, 480]);
+                        setUseBunnyIframeFallback(true);
+                        return;
+                    }
+
                     if (!hlsLoadSourceFallbackDirect && parsedVideo?.hlsUrl && nativeMediaUrl !== parsedVideo.hlsUrl) {
                         setHlsLoadSourceFallbackDirect(true);
                         return;
                     }
 
+                    setIsBuffering(false);
                     if (isBunnyVideo) {
                         setAvailableQualities([720, 480]);
                         setUseBunnyIframeFallback(true);
@@ -1137,6 +1166,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         setHlsLoadSourceFallbackDirect(true);
                         return;
                     }
+                    setIsBuffering(false);
                     if (isBunnyVideo) {
                         setAvailableQualities([720, 480]);
                         setUseBunnyIframeFallback(true);
@@ -1147,16 +1177,48 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     videoEl.removeEventListener('error', onErr);
                 };
             } else if (isBunnyVideo) {
+                setIsBuffering(false);
                 setAvailableQualities([720, 480]);
                 setUseBunnyIframeFallback(true);
             }
         } else {
             videoEl.src = nativeMediaUrl;
+            videoEl.load();
             const rate = pendingSpeedRef.current || 1;
             videoEl.defaultPlaybackRate = rate;
             videoEl.playbackRate = rate;
         }
     }, [videoElement, useNativeVideo, nativeMediaUrl, isBunnyVideo, hlsLoadSourceFallbackDirect, parsedVideo?.hlsUrl, applyHlsQuality, buildSafariQualityUrl]);
+
+    // Safety watchdog: never allow the "Loading video..." spinner to freeze forever at 00:00
+    useEffect(() => {
+        if (!isBuffering || isPlaying) return;
+
+        const timeoutMs = useNativeVideo
+            ? (isBunnyVideo ? 6500 : 12000)
+            : (isYouTubeVideo ? 5000 : 2500);
+
+        const timer = setTimeout(() => {
+            if (useNativeVideo && isBunnyVideo) {
+                const vid = nativeVideoRef.current;
+                if (!vid || (vid.readyState < 2 && vid.currentTime === 0)) {
+                    setIsBuffering(false);
+                    setAvailableQualities([720, 480]);
+                    setUseBunnyIframeFallback(true);
+                }
+                return;
+            }
+            if (!useNativeVideo && !isYouTubeVideo && !hasConfirmedIframePlayRef.current) {
+                setIsBuffering(false);
+                return;
+            }
+            if (isYouTubeVideo) {
+                setIsBuffering(false);
+            }
+        }, timeoutMs);
+
+        return () => clearTimeout(timer);
+    }, [isBuffering, isPlaying, useNativeVideo, isBunnyVideo, isYouTubeVideo]);
 
     // Mount official YouTube IFrame Player API when playing YouTube videos
     useEffect(() => {
@@ -1243,6 +1305,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 } catch {}
                             }
                         },
+                        onError: () => {
+                            if (cancelled) return;
+                            wantToPlayRef.current = false;
+                            setIsPlaying(false);
+                            setIsBuffering(false);
+                        },
                     },
                 });
                 ytPlayerRef.current = player;
@@ -1297,24 +1365,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             player.loaded = true;
             bunnyPlayerRef.current = player;
 
-            // Request Bunny's Receiver to re-emit its ready event in case it fired before Player() attached
-            try {
-                iframeRef.current.contentWindow?.postMessage(JSON.stringify({
-                    context: 'player.js',
-                    version: '0.0.11',
-                    method: 'addEventListener',
-                    value: 'ready',
-                }), iframeOrigin || '*');
-            } catch {}
-
-            player.on('ready', () => {
-                playerReadyRef.current = true;
-                player.loaded = true;
-                try {
-                    player.getDuration?.((d: number) => {
-                        if (typeof d === 'number' && d > 0) setDuration(d);
-                    });
-                } catch {}
+            const bindPlayerListeners = () => {
+                if (player.__listenersBound) return;
+                player.__listenersBound = true;
 
                 player.on('play', () => {
                     hasConfirmedIframePlayRef.current = true;
@@ -1332,10 +1385,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     setIsPlaying(false);
                     setIsBuffering(false);
                 });
+
                 player.on('ended', () => {
                     hasConfirmedIframePlayRef.current = false;
                     wantToPlayRef.current = false;
                     setIsPlaying(false);
+                    setIsBuffering(false);
+                });
+
+                player.on('error', () => {
                     setIsBuffering(false);
                 });
 
@@ -1347,8 +1405,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 player.on('timeupdate', (val: any) => {
                     lastRealTimeUpdateRef.current = Date.now();
-                    if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof val?.seconds === 'number' && !isNaN(val.seconds)) {
-                        setCurrentTime(val.seconds);
+                    if (typeof val?.seconds === 'number' && !isNaN(val.seconds)) {
+                        if (val.seconds > 0) {
+                            hasConfirmedIframePlayRef.current = true;
+                            setIsBuffering(false);
+                            setHasStarted(true);
+                        }
+                        if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700) {
+                            setCurrentTime(val.seconds);
+                        }
                     }
                     if (typeof val?.duration === 'number' && val.duration > 0) setDuration(val.duration);
                 });
@@ -1362,6 +1427,30 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                         applyPlaybackSpeed(targetRate);
                     }
                 });
+            };
+
+            // Bind immediately so events work even if Bunny iframe emitted "ready" before Player.js finished loading
+            bindPlayerListeners();
+
+            // Request Bunny's Receiver to re-emit its ready event in case it fired before Player() attached
+            try {
+                iframeRef.current.contentWindow?.postMessage(JSON.stringify({
+                    context: 'player.js',
+                    version: '0.0.11',
+                    method: 'addEventListener',
+                    value: 'ready',
+                }), iframeOrigin || '*');
+            } catch {}
+
+            player.on('ready', () => {
+                playerReadyRef.current = true;
+                player.loaded = true;
+                bindPlayerListeners();
+                try {
+                    player.getDuration?.((d: number) => {
+                        if (typeof d === 'number' && d > 0) setDuration(d);
+                    });
+                } catch {}
 
                 if (pendingSpeedRef.current !== 1) {
                     applyPlaybackSpeed(pendingSpeedRef.current);
@@ -1528,9 +1617,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     if (typeof data.info.playerState === 'number') {
                         if (data.info.playerState === 1) {
                             setIsPlaying(true);
+                            setIsBuffering(false);
                             setHasStarted(true);
                         } else if (data.info.playerState === 2 || data.info.playerState === 0 || data.info.playerState === -1) {
                             setIsPlaying(false);
+                            setIsBuffering(false);
                         }
                     }
                     return;
@@ -1564,6 +1655,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 if (evtName === 'play' || evtName === 'playing') {
                     hasConfirmedIframePlayRef.current = true;
                     setIsPlaying(true);
+                    setIsBuffering(false);
                     setHasStarted(true);
                     if (pendingSpeedRef.current !== 1) {
                         applyPlaybackSpeed(pendingSpeedRef.current);
@@ -1574,7 +1666,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     }
                 } else if (evtName === 'pause' || evtName === 'ended') {
                     hasConfirmedIframePlayRef.current = false;
+                    wantToPlayRef.current = false;
                     setIsPlaying(false);
+                    setIsBuffering(false);
                 } else if (evtName === 'playbackratechange' || evtName === 'ratechange' || evtName === 'playbackRate') {
                     if (Date.now() - lastSpeedSetAtRef.current < 600) return;
                     const reportedRate = Number(data.value?.playbackRate ?? data.value ?? data.playbackRate);
@@ -1594,8 +1688,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     const dur = typeof data.value?.duration === 'number' ? data.value.duration
                         : (typeof data.duration === 'number' ? data.duration
                         : (typeof data.timeDuration === 'number' ? data.timeDuration : 0));
-                    if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700 && typeof rawSec === 'number' && !isNaN(rawSec) && rawSec >= 0) {
-                        setCurrentTime(rawSec);
+                    if (typeof rawSec === 'number' && !isNaN(rawSec) && rawSec >= 0) {
+                        if (rawSec > 0) {
+                            hasConfirmedIframePlayRef.current = true;
+                            setIsBuffering(false);
+                            setHasStarted(true);
+                        }
+                        if (!isSeekingRef.current && Date.now() - lastSeekAtRef.current >= 700) {
+                            setCurrentTime(rawSec);
+                        }
                     }
                     if (dur > 0) setDuration(dur);
                 }
@@ -2244,7 +2345,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             setCurrentTime(vid.currentTime || 0);
                                                             const actualPlaying = !vid.paused && !vid.ended;
                                                             setIsPlaying(prev => prev === actualPlaying ? prev : actualPlaying);
-                                                            if (actualPlaying && vid.readyState >= 3) {
+                                                            if (actualPlaying && (vid.readyState >= 2 || vid.currentTime > 0)) {
                                                                 setIsBuffering(false);
                                                             }
                                                         }
@@ -2256,7 +2357,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                         const vid = e.currentTarget;
                                                         wantToPlayRef.current = true;
                                                         setHasStarted(true);
-                                                        if (vid.readyState >= 3) {
+                                                        if (vid.readyState >= 2) {
                                                             setIsPlaying(true);
                                                             setIsBuffering(false);
                                                         } else {
@@ -2304,12 +2405,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                             ) : (
                                                 <iframe
                                                     ref={iframeRef}
-                                                    key={embedUrl}
+                                                    key={activeIframeSrc || embedUrl}
                                                     onLoad={handleIframeLoad}
                                                     className="relative z-10 w-full h-full pointer-events-auto"
                                                     width="100%"
                                                     height="100%"
-                                                    src={embedUrl}
+                                                    src={activeIframeSrc || embedUrl}
                                                     title={title}
                                                     frameBorder="0"
                                                     referrerPolicy="strict-origin-when-cross-origin"
@@ -2320,18 +2421,21 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                 ></iframe>
                                             )}
 
-                                            {/* Full-Frame Security & Anti-PiP Shield (Blocks right-click & iframe hijacking, click to Play/Pause) */}
-                                            <div 
-                                                className="absolute inset-0 z-20 pointer-events-auto cursor-pointer"
-                                                onClick={togglePlayPause}
-                                                onDoubleClick={togglePlayerFullscreen}
-                                                onContextMenu={(e) => {
-                                                    e.preventDefault();
-                                                    e.stopPropagation();
-                                                    return false;
-                                                }}
-                                                onDragStart={(e) => e.preventDefault()}
-                                            />
+                                            {/* Full-Frame Security & Anti-PiP Shield for Native Video & YouTube.
+                                                For cross-origin Bunny/Drive iframes, allow direct native click-through so browser autoplay policy never blocks unmuted Play! */}
+                                            {(useNativeVideo || isYouTubeVideo) && (
+                                                <div 
+                                                    className="absolute inset-0 z-20 pointer-events-auto cursor-pointer"
+                                                    onClick={togglePlayPause}
+                                                    onDoubleClick={togglePlayerFullscreen}
+                                                    onContextMenu={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        return false;
+                                                    }}
+                                                    onDragStart={(e) => e.preventDefault()}
+                                                />
+                                            )}
 
                                             {/* Pre-Play Centered Button & Active Buffering Indicator (eliminates silent black screen) */}
                                             {isBuffering ? (
@@ -2343,7 +2447,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                         </span>
                                                     </div>
                                                 </div>
-                                            ) : !hasStarted && !isPlaying ? (
+                                            ) : (useNativeVideo || isYouTubeVideo) && !hasStarted && !isPlaying ? (
                                                 <div className="absolute inset-0 z-[25] pointer-events-none flex items-center justify-center bg-gradient-to-t from-black/70 via-black/25 to-black/40">
                                                     <div className="flex flex-col items-center gap-3">
                                                         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#2563EB]/95 border-2 border-white/25 shadow-2xl shadow-blue-600/40 flex items-center justify-center">
