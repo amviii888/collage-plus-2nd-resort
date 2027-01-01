@@ -110,6 +110,10 @@ export default function LibrarianPortalPage() {
   // Instant Book Preview modal state
   const [previewingBook, setPreviewingBook] = useState<LibraryBook | null>(null);
 
+  // Book Delete Confirmation Modal state (replaces iframe-blocked window.confirm)
+  const [deletingBookTarget, setDeletingBookTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeletingBook, setIsDeletingBook] = useState(false);
+
   // Book Modal state
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<LibraryBook | null>(null);
@@ -665,16 +669,22 @@ export default function LibrarianPortalPage() {
     }
   };
 
-  // Delete Book (Optimistic instant UI + background Firestore delete)
-  const handleDeleteBook = async (bookId: string, title: string) => {
-    if (!confirm(`هل أنت متأكد من حذف كتاب (${title}) من المكتبة؟`)) return;
-    if (!firestore) return;
+  // Delete Book (opens iframe-safe React confirmation dialog)
+  const handleDeleteBook = (bookId: string, title: string) => {
+    setDeletingBookTarget({ id: bookId, title });
+  };
 
+  const confirmDeleteBook = async () => {
+    if (!deletingBookTarget || !firestore || isDeletingBook) return;
+    const { id: bookId, title } = deletingBookTarget;
+
+    setIsDeletingBook(true);
     const previousBooks = localBooks;
     const nextBooks = localBooks.filter((b) => b.id !== bookId);
     setLocalBooks(nextBooks);
     AppCache.set('coll_library_books', nextBooks, 86_400_000);
-    toast({ title: '🗑️ تم حذف الكتاب من المكتبة' });
+    setDeletingBookTarget(null);
+    toast({ title: `🗑️ تم حذف "${title}" من المكتبة` });
 
     try {
       await deleteDoc(doc(firestore, 'library_books', bookId));
@@ -682,6 +692,8 @@ export default function LibrarianPortalPage() {
       setLocalBooks(previousBooks);
       AppCache.set('coll_library_books', previousBooks, 86_400_000);
       toast({ variant: 'destructive', title: 'فشل حذف الكتاب', description: err.message });
+    } finally {
+      setIsDeletingBook(false);
     }
   };
 
@@ -1015,7 +1027,7 @@ export default function LibrarianPortalPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0">
             <Button
               onClick={handleOpenCreateBook}
               className="flex-1 md:flex-none h-11 px-5 rounded-2xl bg-[#2563EB] hover:bg-blue-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer"
@@ -1262,12 +1274,13 @@ export default function LibrarianPortalPage() {
 
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => handleDeleteBook(book.id, book.title)}
-                      className="h-8 px-2.5 rounded-xl text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/10 text-xs font-bold cursor-pointer"
-                      title="حذف الكتاب"
+                      className="h-8 px-3 rounded-xl border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-500/20 text-xs font-black flex items-center gap-1 cursor-pointer shrink-0"
+                      title="حذف الكتاب وملفاته"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
+                      <span>حذف</span>
                     </Button>
                   </div>
                 </Card>
@@ -2197,6 +2210,43 @@ export default function LibrarianPortalPage() {
               </div>
             </div>
 
+            {/* Main Direct PDF Attachment (if uploaded directly on book) */}
+            <div className="space-y-2 text-right">
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">ملف PDF الرئيسي للكتاب (اختياري)</Label>
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className={`w-4 h-4 shrink-0 ${bookPdfUrl ? 'text-[#3B82F6]' : 'text-slate-400'}`} />
+                  <span className={`text-xs truncate ${bookPdfUrl ? 'text-[#3B82F6] font-bold' : 'text-slate-500'}`}>
+                    {bookPdfUrl ? 'ملف PDF رئيسي مرفق وجاهز' : 'لا يوجد ملف PDF رئيسي (يمكنك استخدام الوحدات بالأسفل)'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {bookPdfUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setBookPdfUrl('')}
+                      className="h-8 px-2.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>حذف PDF</span>
+                    </Button>
+                  )}
+                  <label className="h-8 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs">
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>{bookPdfUrl ? 'تغيير PDF' : 'رفع PDF'}</span>
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      className="hidden"
+                      onChange={(e) => handleCloudinaryUpload(e, 'pdf')}
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
             {/* 2. Multiple Book Pages (Images Only) */}
             <div className="space-y-2.5 text-right p-4 rounded-2xl bg-slate-100 dark:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]">
               <div className="flex items-center justify-between gap-3">
@@ -2448,6 +2498,41 @@ export default function LibrarianPortalPage() {
           </form>
         </DialogContent>
       </Dialog>
+      {/* DELETE SINGLE BOOK CONFIRMATION MODAL (iframe-safe) */}
+      <Dialog open={Boolean(deletingBookTarget)} onOpenChange={(open) => { if (!open) setDeletingBookTarget(null); }}>
+        <DialogContent className="max-w-md bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#1E293B] text-slate-900 dark:text-white rounded-3xl p-6 shadow-2xl" dir="rtl">
+          <DialogHeader className="text-right space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-500 flex items-center justify-center">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <DialogTitle className="text-base font-black text-slate-950 dark:text-white">
+              تأكيد حذف الكتاب / ملفات الـ PDF
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            هل أنت متأكد من حذف <span className="font-black text-slate-950 dark:text-white">&quot;{deletingBookTarget?.title}&quot;</span> وكل ملفات الـ PDF والصور المرفوعة بداخله من المكتبة؟ لا يمكن التراجع عن هذا الإجراء.
+          </p>
+          <DialogFooter className="flex-row items-center gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingBookTarget(null)}
+              className="flex-1 h-10 rounded-xl border-slate-300 dark:border-[#1E293B] text-xs font-bold cursor-pointer"
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmDeleteBook}
+              disabled={isDeletingBook}
+              className="flex-1 h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black cursor-pointer"
+            >
+              {isDeletingBook ? 'جارٍ الحذف...' : 'نعم، احذف الكتاب'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* LIVE BOOK PREVIEW MODAL FOR LIBRARIAN */}
       {previewingBook && (
         <ProtectedBookReader

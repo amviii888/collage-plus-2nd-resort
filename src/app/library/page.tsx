@@ -179,29 +179,7 @@ export default function LibraryPage() {
     };
   }, [user, auth, firestore]);
 
-  // Seed default starter books only when the authorized librarian visits an empty library
-  useEffect(() => {
-    if (!firestore || isBooksLoading || hasSeeded || !isLibrarian) return;
-    if (remoteBooks && remoteBooks.length === 0) {
-      setHasSeeded(true);
-      const seedInitialBooks = async () => {
-        try {
-          for (let i = 0; i < STARTER_BOOKS.length; i++) {
-            const starter = STARTER_BOOKS[i];
-            const newRef = doc(collection(firestore, 'library_books'));
-            await setDoc(newRef, {
-              ...starter,
-              id: newRef.id,
-              createdAt: serverTimestamp(),
-            });
-          }
-        } catch (e) {
-          console.error('Error seeding starter books:', e);
-        }
-      };
-      seedInitialBooks();
-    }
-  }, [firestore, remoteBooks, isBooksLoading, hasSeeded, isLibrarian]);
+  // Keep library books strictly synced with Firestore (do not auto-reseed sample books when cleared)
 
   // Set of unlocked book IDs
   const unlockedBookIds = useMemo(() => {
@@ -250,7 +228,7 @@ export default function LibraryPage() {
   // Available categories (Section/Subject)
   const categories = useMemo(() => {
     const list = ['الكل'];
-    const books = remoteBooks && remoteBooks.length > 0 ? remoteBooks : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
+    const books = remoteBooks || [];
     books.forEach(b => {
       const cat = (b.category || '').trim();
       if (cat && !list.includes(cat)) {
@@ -263,7 +241,7 @@ export default function LibraryPage() {
   // Available authors
   const authors = useMemo(() => {
     const list = ['الكل'];
-    const books = remoteBooks && remoteBooks.length > 0 ? remoteBooks : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
+    const books = remoteBooks || [];
     books.forEach(b => {
       const author = (b.author || '').trim();
       if (author && !list.includes(author)) {
@@ -275,9 +253,7 @@ export default function LibraryPage() {
 
   // Filtered books (by search + Section/Category + Author)
   const filteredBooks = useMemo(() => {
-    const source = (remoteBooks && remoteBooks.length > 0)
-      ? remoteBooks
-      : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
+    const source = remoteBooks || [];
 
     const q = searchQuery.trim().toLowerCase();
     return source.filter(book => {

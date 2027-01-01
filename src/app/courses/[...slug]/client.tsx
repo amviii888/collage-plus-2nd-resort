@@ -614,6 +614,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const lastRealTimeUpdateRef = useRef<number>(0);
     const hasConfirmedIframePlayRef = useRef<boolean>(false);
     const lastExternalSpeedFixRef = useRef<number>(0);
+    const bunnyIframeSupportsSpeedRef = useRef<boolean>(true);
+    const speedHintShownRef = useRef<boolean>(false);
 
     const currentVideo = useMemo(() => flatVideos.find(v => v.id === currentVideoId) || flatVideos[0] || null, [flatVideos, currentVideoId]);
     const parsedVideo = useMemo<ParsedVideoSource | null>(() => parseVideoSource(currentVideo?.url || ''), [currentVideo?.url]);
@@ -809,26 +811,37 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
         // 3. Bunny Stream official Player.js SDK instance (iframe fallback mode)
         const bunnyPlayer = bunnyPlayerRef.current;
+        let sentViaBunnySdk = false;
         if (isBunnyVideo && !useNativeVideo && bunnyPlayer) {
             try {
+                if (playerReadyRef.current) {
+                    bunnyPlayer.isReady = true;
+                    bunnyPlayer.loaded = true;
+                }
                 if (method === 'play') {
                     bunnyPlayer.play?.();
+                    sentViaBunnySdk = true;
                 } else if (method === 'pause') {
                     bunnyPlayer.pause?.();
+                    sentViaBunnySdk = true;
                 } else if (method === 'mute') {
                     bunnyPlayer.mute?.();
+                    sentViaBunnySdk = true;
                 } else if (method === 'unmute') {
                     bunnyPlayer.unmute?.();
+                    sentViaBunnySdk = true;
                 } else if (method === 'setCurrentTime' || method === 'seek') {
                     const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
                     bunnyPlayer.setCurrentTime?.(targetSec);
+                    sentViaBunnySdk = true;
                 } else if (method === 'setPlaybackRate') {
                     const rate = Number(value) || 1;
                     if (typeof bunnyPlayer.setPlaybackRate === 'function') {
                         bunnyPlayer.setPlaybackRate(rate);
-                    }
-                    if (typeof bunnyPlayer.send === 'function') {
+                        sentViaBunnySdk = Boolean(bunnyPlayer.isReady);
+                    } else if (typeof bunnyPlayer.send === 'function') {
                         bunnyPlayer.send({ method: 'setPlaybackRate', value: rate });
+                        sentViaBunnySdk = Boolean(bunnyPlayer.isReady);
                     }
                 }
             } catch {}
@@ -860,22 +873,26 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
             }
 
             if (method === 'setPlaybackRate') {
-                const rate = Number(value) || 1;
-                cw.postMessage(JSON.stringify({
-                    context: 'player.js',
-                    version: '0.0.11',
-                    method: 'setPlaybackRate',
-                    value: rate,
-                }), target);
+                if (!sentViaBunnySdk) {
+                    const rate = Number(value) || 1;
+                    cw.postMessage(JSON.stringify({
+                        context: 'player.js',
+                        version: '0.0.11',
+                        method: 'setPlaybackRate',
+                        value: rate,
+                    }), target);
+                }
             } else if (method === 'setCurrentTime' || method === 'seek') {
-                const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
-                cw.postMessage(JSON.stringify({
-                    context: 'player.js',
-                    version: '0.0.11',
-                    method: 'setCurrentTime',
-                    value: targetSec,
-                }), target);
-            } else {
+                if (!sentViaBunnySdk) {
+                    const targetSec = typeof value === 'number' ? value : (Array.isArray(value) ? value[0] : 0);
+                    cw.postMessage(JSON.stringify({
+                        context: 'player.js',
+                        version: '0.0.11',
+                        method: 'setCurrentTime',
+                        value: targetSec,
+                    }), target);
+                }
+            } else if (!sentViaBunnySdk) {
                 cw.postMessage(JSON.stringify({
                     context: 'player.js',
                     version: '0.0.11',
@@ -930,9 +947,28 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         lastExternalSpeedFixRef.current = Date.now();
         setPlaybackSpeed(speed);
         setIsSpeedMenuOpen(false);
+        if (useNativeVideo && nativeVideoRef.current) {
+            try {
+                nativeVideoRef.current.defaultPlaybackRate = speed;
+                nativeVideoRef.current.playbackRate = speed;
+            } catch {}
+        }
         applyPlaybackSpeed(speed);
+        if (isBunnyVideo && !useNativeVideo && speed !== 1 && !speedHintShownRef.current) {
+            setTimeout(() => {
+                if (!bunnyIframeSupportsSpeedRef.current && !speedHintShownRef.current) {
+                    speedHintShownRef.current = true;
+                    toast({
+                        title: isArabic ? 'تغيير السرعة من إعدادات المشغل' : 'Change Speed in Player Settings',
+                        description: isArabic
+                            ? 'للفيديوهات المحمية بتشفير DRM، اضغط على أيقونة الترس (⚙️) داخل الفيديو لاختيار السرعة.'
+                            : 'For DRM-protected videos, tap the gear icon (⚙️) inside the video player to set speed.',
+                    });
+                }
+            }, 450);
+        }
         scheduleControlsHide();
-    }, [applyPlaybackSpeed, scheduleControlsHide]);
+    }, [useNativeVideo, isBunnyVideo, applyPlaybackSpeed, scheduleControlsHide, toast, isArabic]);
 
     const applyHlsQuality = useCallback((hls: Hls | null, quality: VideoQualityOption, isInitialStartup = false) => {
         if (!hls || !Array.isArray(hls.levels) || hls.levels.length === 0) return;
@@ -1419,12 +1455,22 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 });
 
                 player.on('playbackratechange', (val: any) => {
-                    if (Date.now() - lastSpeedSetAtRef.current < 600) return;
                     const reportedRate = Number(val?.playbackRate ?? val?.value ?? val);
+                    if (!reportedRate || isNaN(reportedRate)) return;
                     const targetRate = pendingSpeedRef.current || 1;
-                    if (reportedRate && Math.abs(reportedRate - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
-                        lastExternalSpeedFixRef.current = Date.now();
-                        applyPlaybackSpeed(targetRate);
+                    // If the player reset back to 1x right after a seek/start, re-assert our speed
+                    if (Date.now() - lastSpeedSetAtRef.current < 800) return;
+                    if (Date.now() - lastSeekAtRef.current < 1200 && Math.abs(reportedRate - 1) < 0.01 && Math.abs(targetRate - 1) > 0.01) {
+                        if (Date.now() - lastExternalSpeedFixRef.current > 500) {
+                            lastExternalSpeedFixRef.current = Date.now();
+                            applyPlaybackSpeed(targetRate);
+                        }
+                        return;
+                    }
+                    // Otherwise respect the user's speed choice made directly inside Bunny's player gear menu
+                    if (Math.abs(reportedRate - targetRate) > 0.01) {
+                        pendingSpeedRef.current = reportedRate;
+                        setPlaybackSpeed(reportedRate);
                     }
                 });
             };
@@ -1444,7 +1490,13 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
             player.on('ready', () => {
                 playerReadyRef.current = true;
+                player.isReady = true;
                 player.loaded = true;
+                if (typeof player.supports === 'function') {
+                    try {
+                        bunnyIframeSupportsSpeedRef.current = Boolean(player.supports('method', 'setPlaybackRate'));
+                    } catch {}
+                }
                 bindPlayerListeners();
                 try {
                     player.getDuration?.((d: number) => {
@@ -1497,6 +1549,8 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         playerReadyRef.current = false;
         bunnyPlayerRef.current = null;
         hasConfirmedIframePlayRef.current = false;
+        bunnyIframeSupportsSpeedRef.current = true;
+        speedHintShownRef.current = false;
         lastRealTimeUpdateRef.current = 0;
         lastSeekAtRef.current = 0;
         isSeekingRef.current = false;
@@ -1638,8 +1692,21 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 }
 
                 const evtName = data.event || data.method || data.type;
+                if (evtName === 'error' && data.context === 'player.js') {
+                    const errMsg = String(data.value?.msg || data.value || '').toLowerCase();
+                    if (errMsg.includes('setplaybackrate') || errMsg.includes('playbackrate')) {
+                        bunnyIframeSupportsSpeedRef.current = false;
+                    }
+                }
                 if (evtName === 'ready' || (data.context === 'player.js' && !playerReadyRef.current)) {
                     playerReadyRef.current = true;
+                    if (Array.isArray(data.value?.methods)) {
+                        bunnyIframeSupportsSpeedRef.current = data.value.methods.includes('setPlaybackRate');
+                    }
+                    if (bunnyPlayerRef.current) {
+                        bunnyPlayerRef.current.isReady = true;
+                        bunnyPlayerRef.current.loaded = true;
+                    }
                     if (!bunnyPlayerRef.current) {
                         sendPlayerCommand('addEventListener', 'play');
                         sendPlayerCommand('addEventListener', 'pause');
@@ -1670,12 +1737,18 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     setIsPlaying(false);
                     setIsBuffering(false);
                 } else if (evtName === 'playbackratechange' || evtName === 'ratechange' || evtName === 'playbackRate') {
-                    if (Date.now() - lastSpeedSetAtRef.current < 600) return;
                     const reportedRate = Number(data.value?.playbackRate ?? data.value ?? data.playbackRate);
+                    if (!reportedRate || isNaN(reportedRate)) return;
                     const targetRate = pendingSpeedRef.current || 1;
-                    if (reportedRate && Math.abs(reportedRate - targetRate) > 0.01 && Date.now() - lastExternalSpeedFixRef.current > 500) {
-                        lastExternalSpeedFixRef.current = Date.now();
-                        applyPlaybackSpeed(targetRate);
+                    if (Date.now() - lastSpeedSetAtRef.current < 800) return;
+                    if (Date.now() - lastSeekAtRef.current < 1200 && Math.abs(reportedRate - 1) < 0.01 && Math.abs(targetRate - 1) > 0.01) {
+                        if (Date.now() - lastExternalSpeedFixRef.current > 500) {
+                            lastExternalSpeedFixRef.current = Date.now();
+                            applyPlaybackSpeed(targetRate);
+                        }
+                    } else if (Math.abs(reportedRate - targetRate) > 0.01) {
+                        pendingSpeedRef.current = reportedRate;
+                        setPlaybackSpeed(reportedRate);
                     }
                 } else if (evtName === 'timeupdate' || evtName === 'progress') {
                     lastRealTimeUpdateRef.current = Date.now();

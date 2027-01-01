@@ -279,25 +279,24 @@ async function resolveBunnySignedStream(
 
     const html = await embedRes.text();
 
-    // If video is missing, still encoding, or uses Bunny MediaCage /.drm/ session ping+keys,
-    // signal the client immediately to render Bunny's official embed player instead of stalling.
-    if (
-      /<title>\s*404/i.test(html) ||
-      html.includes('mediadelivery.net/.drm/') ||
-      html.includes('/.drm/')
-    ) {
-      const drmEntry: CachedBunnyStreamAuth = {
+    if (/<title>\s*404/i.test(html)) {
+      const missingEntry: CachedBunnyStreamAuth = {
         cdnHost: fallbackCdn,
         unproxyable: true,
-        expiresAt: now + 120_000,
+        expiresAt: now + 60_000,
       };
-      resolvedStreamCache.set(cacheKey, drmEntry);
-      return drmEntry;
+      resolvedStreamCache.set(cacheKey, missingEntry);
+      return missingEntry;
     }
 
-    const normalizedHtml = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    const normalizedHtml = html
+      .replace(/\\\//g, '/')
+      .replace(/\\u0026/gi, '&')
+      .replace(/&#x26;|&#38;|&amp;/gi, '&');
+
+    // Look for a signed Bunny CDN playlist.m3u8 URL inside the embed page HTML
     const playlistMatch = normalizedHtml.match(
-      /https:\/\/([a-z0-9][a-z0-9-]*\.b-cdn\.net)(\/[^"'\s<>]*?playlist\.m3u8[^"'\s<>]*)/i
+      /https:\/\/([a-z0-9][a-z0-9-]*\.b-cdn\.net)(\/[^"'\s<>\\]*?playlist\.m3u8[^"'\s<>\\]*)/i
     );
 
     if (playlistMatch) {
@@ -458,7 +457,7 @@ export async function GET(req: NextRequest) {
     const isManifest = safePath.toLowerCase().endsWith('.m3u8');
     if (isManifest) {
       const text = await upstreamRes.text();
-      if (!text.trimStart().startsWith('#EXTM3U')) {
+      if (!text.trimStart().startsWith('#EXTM3U') || text.includes('/.drm/')) {
         resolvedStreamCache.set(cacheKey, {
           cdnHost: safeCdn,
           unproxyable: true,
