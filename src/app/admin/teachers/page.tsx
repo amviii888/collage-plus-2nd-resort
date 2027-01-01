@@ -49,6 +49,7 @@ import {
   getActiveRegisteredProfessors,
   getAdminCustomTeacherCodes, 
   getDeletedBuiltinProfessors,
+  unmarkDeletedBuiltinProfessor,
   saveAdminTeacherCodeMapping, 
   saveTeacherCodeMappingToCloudAndLocal,
   deleteAdminTeacherCodeMapping,
@@ -57,6 +58,8 @@ import {
   DEFAULT_CUSTOM_PROFESSOR_IMAGE,
   getTeacherCustomAvatar
 } from '@/lib/professors-registry';
+import { buildAuthHeaders } from '@/lib/admin-client';
+import { AppCache } from '@/lib/cache';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Teacher } from '@/lib/types';
@@ -95,8 +98,10 @@ export default function AdminTeacherManagementPage() {
     const [activeTab, setActiveTab] = useState<'codes' | 'create'>('codes');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Code mappings state
+    // Code mappings state + instant optimistic lists
     const [customCodes, setCustomCodes] = useState<Record<string, ProfessorItem>>({});
+    const [localAddedTeachers, setLocalAddedTeachers] = useState<any[]>([]);
+    const [localDeletedIds, setLocalDeletedIds] = useState<Set<string>>(new Set());
     const [refreshKey, setRefreshKey] = useState(0);
     const [selectedTeacherForMapping, setSelectedTeacherForMapping] = useState<any | null>(null);
     const [isMappingModalOpen, setIsMappingModalOpen] = useState(false);
@@ -328,12 +333,23 @@ export default function AdminTeacherManagementPage() {
         return () => window.removeEventListener('admin_teacher_codes_updated', loadCodes);
     }, [firestore]);
 
-    // Ensure any already-linked teacher in teachers collection is synced to teacher_codes + public_teachers
+    // Ensure any already-linked active teacher in teachers collection is synced to teacher_codes + public_teachers
     useEffect(() => {
         if (!firestore || !cloudTeachers || cloudTeachers.length === 0) return;
+        const deletedRaw = getDeletedBuiltinProfessors();
+        const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
         cloudTeachers.forEach((t: any) => {
             const rawCode = String(t?.code || t?.teacherCode || '').trim().toUpperCase();
             if (!/^[A-Z0-9]{2,4}$/.test(rawCode)) return;
+            if (
+                localDeletedIds.has(t.id) ||
+                deletedRaw.includes(t.id) ||
+                deletedUpper.includes(t.id.toUpperCase()) ||
+                deletedUpper.includes(rawCode) ||
+                (t.name && (deletedRaw.includes(t.name) || deletedUpper.includes(String(t.name).toUpperCase())))
+            ) {
+                return;
+            }
             const avatar = normalizeImagePath(t.profilePictureUrl || t.avatarUrl || t.appIconPath || '');
             const hero = normalizeImagePath(t.heroImageUrl || '');
             const subj = Array.isArray(t.subjects) && t.subjects[0] ? String(t.subjects[0]) : (t.subject || 'الجامعة');
@@ -371,9 +387,9 @@ export default function AdminTeacherManagementPage() {
                 assignedThemeId: t.assignedThemeId || t.customTheme?.themeClass || 'default',
             }, { merge: true }).catch(() => {});
         });
-    }, [firestore, cloudTeachers]);
+    }, [firestore, cloudTeachers, localDeletedIds]);
 
-    // Unified list combining cloud teachers, active built-in professors, and custom code mappings
+    // Unified list combining cloud teachers, optimistic newly created teachers, active built-in professors, and custom code mappings
     const allManageableTeachers = useMemo(() => {
         const list: Array<{
             id: string;
@@ -393,15 +409,25 @@ export default function AdminTeacherManagementPage() {
         const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
 
         const isDeleted = (id?: string, name?: string, code?: string) => {
+            if (id && localDeletedIds.has(id)) return true;
             if (id && (deletedRaw.includes(id) || deletedUpper.includes(id.toUpperCase()))) return true;
             if (name && (deletedRaw.includes(name) || deletedUpper.includes(name.toUpperCase()))) return true;
             if (code && (deletedRaw.includes(code) || deletedUpper.includes(code.toUpperCase()))) return true;
             return false;
         };
 
-        // 1. Add cloud registered teachers
+        // 1. Add cloud + optimistically created registered teachers
+        const mergedCloudTeachers = [...localAddedTeachers];
         if (cloudTeachers) {
-            cloudTeachers.forEach((t: any) => {
+            cloudTeachers.forEach((ct: any) => {
+                if (!mergedCloudTeachers.some((m) => m.id === ct.id)) {
+                    mergedCloudTeachers.push(ct);
+                }
+            });
+        }
+
+        if (mergedCloudTeachers.length > 0) {
+            mergedCloudTeachers.forEach((t: any) => {
                 const cloudCode = (t.code || t.teacherCode || '').trim().toUpperCase();
                 const custom = Object.values(customCodes).find(c => c.id === t.id || c.name === t.name || (cloudCode && c.code === cloudCode));
                 const effectiveCode = (custom?.code || cloudCode || '').trim().toUpperCase();
@@ -485,7 +511,7 @@ export default function AdminTeacherManagementPage() {
         }
 
         return list;
-    }, [cloudTeachers, customCodes, searchFilter, refreshKey]);
+    }, [cloudTeachers, localAddedTeachers, localDeletedIds, customCodes, searchFilter, refreshKey]);
 
     // Open link modal for specific teacher
     const handleOpenMappingForTeacher = (teacher: any) => {
@@ -597,18 +623,15 @@ export default function AdminTeacherManagementPage() {
         const { code, teacherId, teacherName, teacherEmail } = pendingDeleteTeacher;
         setIsDeletingTeacher(true);
         try {
-            const headers: Record<string, string> = {
+            const headers = await buildAuthHeaders(auth, {
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'Mol5satyClient',
-            };
-            try {
-                const token = await auth?.currentUser?.getIdToken();
-                if (token) headers.Authorization = `Bearer ${token}`;
-            } catch {}
+            });
 
             const res = await fetch('/api/admin/delete-teacher', {
                 method: 'POST',
                 headers,
+                credentials: 'include',
                 body: JSON.stringify({
                     teacherId: teacherId || '',
                     teacherCode: code || '',
@@ -620,13 +643,29 @@ export default function AdminTeacherManagementPage() {
                 throw new Error(data?.error || 'Failed to cascade-delete teacher.');
             }
 
-            await deleteProfessorCompletely(code, firestore);
+            if (code) {
+                await deleteProfessorCompletely(code, firestore);
+            }
             if (teacherId && teacherId !== code) {
                 await deleteProfessorCompletely(teacherId, firestore);
             }
             if (teacherName) {
                 await deleteProfessorCompletely(teacherName, firestore);
             }
+
+            // Immediately remove from UI & invalidate Firestore collection cache
+            if (teacherId) {
+                setLocalDeletedIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(teacherId);
+                    return next;
+                });
+                setLocalAddedTeachers((prev) => prev.filter((item) => item.id !== teacherId));
+            }
+            AppCache.clear('coll_teachers');
+            AppCache.clear('query_teachers');
+            AppCache.clear('coll_teacher_codes');
+            AppCache.clear('coll_public_teachers');
 
             const current = getAdminCustomTeacherCodes();
             setCustomCodes({ ...current });
@@ -686,48 +725,74 @@ export default function AdminTeacherManagementPage() {
             return;
         }
 
+        // Check duplicate code against active teachers BEFORE creating the Firebase Auth user
+        if (cleanInitialCode) {
+            const conflicting = allManageableTeachers.find(
+                (item) => (item.code || '').trim().toUpperCase() === cleanInitialCode
+            );
+            if (conflicting) {
+                toast({
+                    variant: 'destructive',
+                    title: 'كود الانضمام مستخدم بالفعل',
+                    description: `الكود [${cleanInitialCode}] مرتبط حالياً بالدكتور ${conflicting.name}. اختر كوداً آخر أو اتركه فارغاً.`,
+                });
+                return;
+            }
+        }
+
         setIsSubmitting(true);
         const basicPlan = teacherPlans.find(p => p.id === 'basic');
+        let secondaryApp: any = null;
+        let secondaryAuth: any = null;
 
         try {
             const { initializeApp, deleteApp } = await import('firebase/app');
             const { getAuth, createUserWithEmailAndPassword, signOut } = await import('firebase/auth');
             const { firebaseConfig } = await import('@/firebase/config');
 
-            let secondaryApp;
-            let secondaryAuth;
-            const appName = `temp-teacher-register-${Date.now()}`;
-            
+            const appName = `temp-teacher-register-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             try {
                 secondaryApp = initializeApp(firebaseConfig, appName);
                 secondaryAuth = getAuth(secondaryApp);
             } catch (initErr) {
-                console.error("Secondary app init failed, falling back", initErr);
+                console.error("Secondary app init failed:", initErr);
+                throw new Error('تعذر تهيئة جلسة التسجيل المنفصلة. أعد تحميل الصفحة وحاول مجدداً.');
             }
 
-            let teacherId;
-            if (secondaryAuth) {
-                const userCredential = await createUserWithEmailAndPassword(secondaryAuth, data.email, data.password);
+            let teacherId: string;
+            try {
+                const userCredential = await createUserWithEmailAndPassword(secondaryAuth, data.email.trim(), data.password);
                 teacherId = userCredential.user.uid;
-                await signOut(secondaryAuth);
-                if (secondaryApp) await deleteApp(secondaryApp);
-            } else {
-                const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-                teacherId = userCredential.user.uid;
+            } finally {
+                if (secondaryAuth) {
+                    await signOut(secondaryAuth).catch(() => {});
+                }
+                if (secondaryApp) {
+                    await deleteApp(secondaryApp).catch(() => {});
+                }
             }
+
+            // Clear any stale delete tombstone so the new teacher/code is never filtered out
+            unmarkDeletedBuiltinProfessor([teacherId, data.name.trim(), cleanInitialCode]);
+            setLocalDeletedIds((prev) => {
+                if (!prev.has(teacherId)) return prev;
+                const next = new Set(prev);
+                next.delete(teacherId);
+                return next;
+            });
 
             const assistantCode = 'ASST' + Math.random().toString(36).substring(2, 8).toUpperCase();
-            // No default picture: stay blank unless explicitly uploaded so the teacher sets up their own profile
             const finalPfp = normalizeImagePath(data.profilePictureUrl || '');
             const finalHero = normalizeImagePath(data.heroImageUrl || '');
             const finalSubjects = (data.subjects || []).map(s => s.trim()).filter(Boolean);
             const finalGrades = (data.gradesTaught || []).filter(Boolean);
+            const createdIso = new Date().toISOString();
 
-            const teacherRef = doc(firestore, 'teachers', teacherId);
-            await setDoc(teacherRef, {
-                id: teacherId, 
-                name: data.name, 
-                email: data.email, 
+            const newTeacherPayload = {
+                id: teacherId,
+                uid: teacherId,
+                name: data.name.trim(),
+                email: data.email.trim(),
                 bio: data.bio || '',
                 profilePictureUrl: finalPfp,
                 avatarUrl: finalPfp,
@@ -738,24 +803,28 @@ export default function AdminTeacherManagementPage() {
                 gradesTaught: finalGrades,
                 approved: true,
                 assistantCode,
-                planId: basicPlan?.id || 'basic', 
+                planId: basicPlan?.id || 'basic',
                 planName: basicPlan?.title || 'Basic',
-                createdAt: new Date().toISOString()
-            });
+                createdAt: createdIso,
+            };
+
+            const teacherRef = doc(firestore, 'teachers', teacherId);
+            await setDoc(teacherRef, newTeacherPayload);
 
             const userRef = doc(firestore, 'users', teacherId);
             await setDoc(userRef, {
                 uid: teacherId,
-                email: data.email,
-                name: data.name,
+                email: data.email.trim(),
+                name: data.name.trim(),
                 role: 'teacher',
+                teacherId,
                 profilePictureUrl: finalPfp,
-                createdAt: new Date().toISOString()
+                createdAt: createdIso,
             });
 
             await setDoc(doc(firestore, 'public_teachers', teacherId), {
                 id: teacherId,
-                name: data.name,
+                name: data.name.trim(),
                 code: cleanInitialCode || '',
                 teacherCode: cleanInitialCode || '',
                 subject: finalSubjects[0] || '',
@@ -765,48 +834,73 @@ export default function AdminTeacherManagementPage() {
                 gradesTaught: finalGrades,
                 coursesCount: 0,
                 studentsCount: 0,
-                updatedAt: new Date().toISOString(),
+                updatedAt: createdIso,
             }, { merge: true }).catch(() => {});
 
+            let codeWarning = '';
             if (cleanInitialCode) {
-                await saveTeacherCodeMappingToCloudAndLocal({
-                    id: teacherId,
-                    code: cleanInitialCode,
-                    name: data.name,
-                    titleAr: finalSubjects[0] ? `أستاذ ${finalSubjects[0]}` : 'أستاذ جامعي',
-                    titleEn: finalSubjects[0] ? `Professor of ${finalSubjects[0]}` : 'Professor',
-                    subjectAr: finalSubjects[0] || '',
-                    subjectEn: finalSubjects[0] || '',
-                    facultyAr: '',
-                    facultyEn: '',
-                    avatarUrl: finalPfp,
-                    heroImageUrl: finalHero,
-                    appIconPath: finalPfp,
-                    appIconEmoji: '',
-                    appNameAr: `منصة ${data.name} [${cleanInitialCode}]`,
-                    appNameEn: `${data.name} Portal [${cleanInitialCode}]`,
-                    themeColor: '#2563eb',
-                    coursesCount: 0,
-                    studentsCount: 0,
-                    descriptionAr: data.bio || '',
-                    descriptionEn: '',
-                    assignedThemeId: 'default',
-                }, firestore).catch(() => {});
+                try {
+                    await saveTeacherCodeMappingToCloudAndLocal({
+                        id: teacherId,
+                        code: cleanInitialCode,
+                        name: data.name.trim(),
+                        titleAr: finalSubjects[0] ? `أستاذ ${finalSubjects[0]}` : 'أستاذ جامعي',
+                        titleEn: finalSubjects[0] ? `Professor of ${finalSubjects[0]}` : 'Professor',
+                        subjectAr: finalSubjects[0] || '',
+                        subjectEn: finalSubjects[0] || '',
+                        facultyAr: '',
+                        facultyEn: '',
+                        avatarUrl: finalPfp,
+                        heroImageUrl: finalHero,
+                        appIconPath: finalPfp,
+                        appIconEmoji: '',
+                        appNameAr: `منصة ${data.name.trim()} [${cleanInitialCode}]`,
+                        appNameEn: `${data.name.trim()} Portal [${cleanInitialCode}]`,
+                        themeColor: '#2563eb',
+                        coursesCount: 0,
+                        studentsCount: 0,
+                        descriptionAr: data.bio || '',
+                        descriptionEn: '',
+                        assignedThemeId: 'default',
+                    }, firestore);
+                } catch (codeErr: any) {
+                    codeWarning = codeErr?.message || 'تم إنشاء الحساب لكن تعذر ربط الكود تلقائياً، يمكنك ربطه من القائمة.';
+                }
             }
+
+            // Immediately reflect newly created teacher in UI & bust cache
+            setLocalAddedTeachers((prev) => [newTeacherPayload, ...prev.filter((tItem) => tItem.id !== teacherId)]);
+            AppCache.clear('coll_teachers');
+            AppCache.clear('query_teachers');
+            setCustomCodes({ ...getAdminCustomTeacherCodes() });
+            setRefreshKey((prev) => prev + 1);
 
             setCreatedTeacherConfirm({
                 id: teacherId,
-                name: data.name,
-                email: data.email,
+                name: data.name.trim(),
+                email: data.email.trim(),
                 code: cleanInitialCode || undefined,
                 hasPicture: Boolean(finalPfp),
             });
 
-            toast({ title: 'تم إنشاء حساب الأستاذ بنجاح ✓', description: `${data.name} (${data.email})` });
+            if (codeWarning) {
+                toast({ variant: 'destructive', title: 'تم إنشاء الحساب مع تنبيه بالكود', description: codeWarning });
+            } else {
+                toast({ title: 'تم إنشاء حساب الأستاذ بنجاح ✓', description: `${data.name.trim()} (${data.email.trim()})` });
+            }
             form.reset();
             setActiveTab('codes');
         } catch (error: any) {
-            toast({ variant: 'destructive', title: t('Registration Failed'), description: error.message || t('An unknown error occurred.') });
+            const code = error?.code || '';
+            let friendlyMessage = error?.message || t('An unknown error occurred.');
+            if (code === 'auth/email-already-in-use') {
+                friendlyMessage = 'هذا البريد الإلكتروني مسجل مسبقاً في النظام. استخدم بريداً مختلفاً أو احذف الحساب القديم أولاً.';
+            } else if (code === 'auth/weak-password') {
+                friendlyMessage = 'كلمة المرور ضعيفة جداً. يجب أن تكون 6 أحرف على الأقل.';
+            } else if (code === 'auth/invalid-email') {
+                friendlyMessage = 'صيغة البريد الإلكتروني غير صحيحة.';
+            }
+            toast({ variant: 'destructive', title: t('Registration Failed'), description: friendlyMessage });
         } finally {
             setIsSubmitting(false);
         }

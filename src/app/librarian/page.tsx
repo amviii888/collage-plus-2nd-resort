@@ -144,8 +144,10 @@ export default function LibrarianPortalPage() {
     } catch {}
   }, []);
 
-  // Search queries
+  // Search & categorization filters
   const [searchBookQuery, setSearchBookQuery] = useState('');
+  const [selectedBookCategoryFilter, setSelectedBookCategoryFilter] = useState('الكل');
+  const [selectedBookAuthorFilter, setSelectedBookAuthorFilter] = useState('الكل');
   const [searchRequestQuery, setSearchRequestQuery] = useState('');
 
   // Server-verified Librarian authorization (zero hardcoded emails)
@@ -237,14 +239,18 @@ export default function LibrarianPortalPage() {
   const availableCategories = useMemo(() => {
     const defaults = [
       'الطب البشري',
+      'العلوم الصحية والطبية',
       'الصيدلة',
       'طب الأسنان',
       'العلاج الطبيعي',
       'التمريض',
-      'الهندسة',
+      'علوم الحاسب والبرمجة',
+      'تكنولوجيا المعلومات',
       'الحاسبات والمعلومات',
+      'الهندسة',
       'العلوم',
-      'التجارة',
+      'التجارة وإدارة الأعمال',
+      'اللغات والترجمة',
       'عام',
     ];
     const fromBooks = localBooks.map((b) => (b.category || '').trim()).filter(Boolean);
@@ -258,6 +264,41 @@ export default function LibrarianPortalPage() {
     );
     return merged;
   }, [localBooks, customCategories, bookCategory]);
+
+  const catalogCategories = useMemo(() => {
+    const set = new Set<string>(['الكل']);
+    localBooks.forEach((b) => {
+      const cat = (b.category || '').trim();
+      if (cat) set.add(cat);
+    });
+    return Array.from(set);
+  }, [localBooks]);
+
+  const catalogAuthors = useMemo(() => {
+    const set = new Set<string>(['الكل']);
+    localBooks.forEach((b) => {
+      const author = (b.author || '').trim();
+      if (author) set.add(author);
+    });
+    return Array.from(set);
+  }, [localBooks]);
+
+  const filteredBooksList = useMemo(() => {
+    const q = searchBookQuery.trim().toLowerCase();
+    return localBooks.filter((b) => {
+      const matchesQuery =
+        !q ||
+        b.title.toLowerCase().includes(q) ||
+        (b.author || '').toLowerCase().includes(q) ||
+        (b.category || '').toLowerCase().includes(q) ||
+        (b.description || '').toLowerCase().includes(q);
+      const matchesCat =
+        selectedBookCategoryFilter === 'الكل' || (b.category || '').trim() === selectedBookCategoryFilter;
+      const matchesAuthor =
+        selectedBookAuthorFilter === 'الكل' || (b.author || '').trim() === selectedBookAuthorFilter;
+      return matchesQuery && matchesCat && matchesAuthor;
+    });
+  }, [localBooks, searchBookQuery, selectedBookCategoryFilter, selectedBookAuthorFilter]);
 
   const handleAddCustomCategory = () => {
     const clean = newCategoryName.trim();
@@ -1077,9 +1118,63 @@ export default function LibrarianPortalPage() {
 
         {/* TAB 1: BOOKS CATALOG */}
         {activeTab === 'books' && (
-          <div className="space-y-6 pt-2">
+          <div className="space-y-5 pt-2">
+            {/* Categorization & Filtering Bar (Search + Section + Author) */}
+            {books && books.length > 0 && (
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-300/80 dark:border-[#1E293B] space-y-3 shadow-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      value={searchBookQuery}
+                      onChange={(e) => setSearchBookQuery(e.target.value)}
+                      placeholder="ابحث بالاسم أو المؤلف أو القسم..."
+                      className="h-9 pr-9 text-xs bg-slate-50 dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] rounded-xl"
+                    />
+                  </div>
+                  <select
+                    value={selectedBookCategoryFilter}
+                    onChange={(e) => setSelectedBookCategoryFilter(e.target.value)}
+                    className="h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B] text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+                  >
+                    <option value="الكل">كل الأقسام ({catalogCategories.length - 1})</option>
+                    {catalogCategories.filter((c) => c !== 'الكل').map((cat) => (
+                      <option key={cat} value={cat}>القسم: {cat}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={selectedBookAuthorFilter}
+                    onChange={(e) => setSelectedBookAuthorFilter(e.target.value)}
+                    className="h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B] text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+                  >
+                    <option value="الكل">كل المؤلفين ({catalogAuthors.length - 1})</option>
+                    {catalogAuthors.filter((a) => a !== 'الكل').map((author) => (
+                      <option key={author} value={author}>المؤلف: {author}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {(selectedBookCategoryFilter !== 'الكل' || selectedBookAuthorFilter !== 'الكل' || searchBookQuery.trim()) && (
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                    <span className="tabular-nums">عرض {filteredBooksList.length} من أصل {books.length} كتاب</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchBookQuery('');
+                        setSelectedBookCategoryFilter('الكل');
+                        setSelectedBookAuthorFilter('الكل');
+                      }}
+                      className="text-[#2563EB] dark:text-[#3B82F6] hover:underline cursor-pointer"
+                    >
+                      إلغاء التصفية
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {books?.map((book) => (
+              {filteredBooksList.map((book) => (
                 <Card 
                   key={book.id}
                   className="bg-white dark:bg-[#0F172A] border-slate-300/80 dark:border-[#1E293B] rounded-3xl overflow-hidden shadow-md flex flex-col justify-between"
@@ -1376,29 +1471,34 @@ export default function LibrarianPortalPage() {
                 </div>
 
                 {/* Live Diagonal Preview */}
-                {readerSecurity.showDiagonalWatermark && (
-                  <div
-                    className="absolute inset-0 pointer-events-none select-none overflow-hidden"
-                    style={{ opacity: readerSecurity.diagonalOpacity }}
-                    dir="ltr"
-                  >
-                    <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                      <defs>
-                        <pattern id="librarian-preview-diag" width="380" height="150" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
-                          <text x="16" y="55" fill="#ffffff" fontSize="12" fontWeight="700" fontFamily="monospace" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
-                            {[
-                              readerSecurity.diagonalShowName ? 'أحمد محمد' : '',
-                              readerSecurity.diagonalShowCode ? 'ID: 91157' : '',
-                              readerSecurity.diagonalShowPhone ? '01012345678' : '',
-                              readerSecurity.customWatermarkText?.trim() || '',
-                            ].filter(Boolean).join(' • ') || 'MOL5SATY'}
-                          </text>
-                        </pattern>
-                      </defs>
-                      <rect width="100%" height="100%" fill="url(#librarian-preview-diag)" />
-                    </svg>
-                  </div>
-                )}
+                {readerSecurity.showDiagonalWatermark && (() => {
+                  const previewSize = Math.max(10, Math.min(36, readerSecurity.diagonalFontSize ?? 14));
+                  const tileW = Math.max(360, previewSize * 26);
+                  const tileH = Math.max(130, previewSize * 9);
+                  return (
+                    <div
+                      className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+                      style={{ opacity: readerSecurity.diagonalOpacity }}
+                      dir="ltr"
+                    >
+                      <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                          <pattern id="librarian-preview-diag" width={tileW} height={tileH} patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
+                            <text x="16" y={Math.round(tileH * 0.45)} fill="#ffffff" fontSize={previewSize} fontWeight="700" fontFamily="monospace" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
+                              {[
+                                readerSecurity.diagonalShowName ? 'أحمد محمد' : '',
+                                readerSecurity.diagonalShowCode ? 'ID: 91157' : '',
+                                readerSecurity.diagonalShowPhone ? '01012345678' : '',
+                                readerSecurity.customWatermarkText?.trim() || '',
+                              ].filter(Boolean).join(' • ') || 'MOL5SATY'}
+                            </text>
+                          </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#librarian-preview-diag)" />
+                      </svg>
+                    </div>
+                  );
+                })()}
 
                 {/* Live Moving Badge Preview */}
                 {readerSecurity.showMovingWatermark && (
@@ -1486,6 +1586,34 @@ export default function LibrarianPortalPage() {
                         }
                         className="w-full accent-[#2563EB] cursor-pointer"
                       />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700 dark:text-slate-300">حجم خط العلامة المائية (Size)</span>
+                        <span className="font-mono text-[#2563EB] dark:text-[#3B82F6] tabular-nums">
+                          {readerSecurity.diagonalFontSize ?? 14}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={36}
+                        step={1}
+                        value={readerSecurity.diagonalFontSize ?? 14}
+                        onChange={(e) =>
+                          setReaderSecurity((prev) => ({
+                            ...prev,
+                            diagonalFontSize: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#2563EB] cursor-pointer"
+                      />
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                        <span>صغير (10px)</span>
+                        <span>متوسط (18px)</span>
+                        <span>كبير (36px)</span>
+                      </div>
                     </div>
 
                     <div className="space-y-2">

@@ -19,10 +19,12 @@ import {
   MoreVertical,
   Info
 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy } from 'firebase/firestore';
 import type { Teacher } from '@/lib/types';
 import { getDeletedBuiltinProfessors } from '@/lib/professors-registry';
+import { buildAuthHeaders } from '@/lib/admin-client';
+import { AppCache } from '@/lib/cache';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -59,8 +61,10 @@ import {
 import { TeacherInfoModal } from '@/components/admin/education/TeacherInfoModal';
 
 export function TeacherCodesManager() {
+  const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [localDeletedIds, setLocalDeletedIds] = useState<Set<string>>(new Set());
   
   // Teachers from Firestore
   const teachersQuery = useMemoFirebase(() => {
@@ -114,6 +118,7 @@ export function TeacherCodesManager() {
     const deletedUpper = deletedRaw.map(d => (d || '').toUpperCase());
 
     const isDeleted = (id?: string, name?: string, code?: string) => {
+      if (id && localDeletedIds.has(id)) return true;
       if (id && (deletedRaw.includes(id) || deletedUpper.includes(id.toUpperCase()))) return true;
       if (name && (deletedRaw.includes(name) || deletedUpper.includes(name.toUpperCase()))) return true;
       if (code && (deletedRaw.includes(code) || deletedUpper.includes(code.toUpperCase()))) return true;
@@ -161,22 +166,56 @@ export function TeacherCodesManager() {
     });
 
     return list;
-  }, [remoteTeachers, adminMappings]);
+  }, [remoteTeachers, adminMappings, localDeletedIds]);
 
   const handleDeleteTeacher = async (teacher: any) => {
-    const code = teacher.code || teacher.id;
+    const code = teacher.code || '';
     try {
-      await deleteProfessorCompletely(code, firestore);
+      const headers = await buildAuthHeaders(auth, {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'Mol5satyClient',
+      });
+      const res = await fetch('/api/admin/delete-teacher', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          teacherId: teacher.id || '',
+          teacherCode: code,
+          teacherEmail: teacher.email || '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'فشل حذف بيانات الأستاذ من السيرفر.');
+      }
+
+      if (code) {
+        await deleteProfessorCompletely(code, firestore);
+      }
       if (teacher.id && teacher.id !== code) {
         await deleteProfessorCompletely(teacher.id, firestore);
       }
       if (teacher.name) {
         await deleteProfessorCompletely(teacher.name, firestore);
       }
+
+      if (teacher.id) {
+        setLocalDeletedIds((prev) => {
+          const next = new Set(prev);
+          next.add(teacher.id);
+          return next;
+        });
+      }
+      AppCache.clear('coll_teachers');
+      AppCache.clear('query_teachers');
+      AppCache.clear('coll_teacher_codes');
+      AppCache.clear('coll_public_teachers');
+
       refreshMappings();
       toast({
         title: 'تم حذف الأستاذ بنجاح! 🗑️',
-        description: `تم إزالة الأستاذ (${teacher.name}) وكوده [${code}] من النظام بالكامل.`,
+        description: `تم إزالة الأستاذ (${teacher.name}) وكوده [${code || teacher.id}] من النظام بالكامل.`,
       });
     } catch (e: any) {
       toast({
@@ -263,8 +302,12 @@ export function TeacherCodesManager() {
     };
 
     try {
-      // 1. Save locally and to Firestore teacher_codes & teachers collections
-      await saveTeacherCodeMappingToCloudAndLocal(mappingData, firestore);
+      // 1. Save locally and to Firestore teacher_codes & teachers collections (cleaning up old code if renamed)
+      const previousCode =
+        selectedTeacher.code ||
+        Object.values(adminMappings).find((m) => m.id === selectedTeacher.id)?.code ||
+        '';
+      await saveTeacherCodeMappingToCloudAndLocal(mappingData, firestore, { previousCode });
 
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('app_branding_changed'));

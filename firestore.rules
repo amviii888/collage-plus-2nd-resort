@@ -390,13 +390,21 @@ service cloud.firestore {
     match /teacher_codes/{codeId} {
       allow get: if isValidId(codeId);
       allow list: if isAdmin() || isTeacherUser();
-      allow write: if (
+      allow create, update: if (
           isAdmin() ||
           isTeacherUser() ||
           (isSignedIn() && 'id' in incoming() && isTeacherProfileOwner(incoming().id))
         )
         && noPlaintextPasswordFields()
         && !incoming().keys().hasAny(['email', 'phoneNumber', 'password', 'passcode', 'initialPassword', 'assistantCode']);
+      allow delete: if isAdmin() || isTeacherUser() || (
+          isSignedIn() && existing() != null && 'id' in existing() && isTeacherProfileOwner(existing().id)
+        );
+    }
+
+    match /system_deleted_teachers/{docId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
 
     match /studentSyncData/{barcodeId} {

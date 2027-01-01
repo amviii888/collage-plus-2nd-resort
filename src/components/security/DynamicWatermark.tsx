@@ -19,6 +19,7 @@ interface DynamicWatermarkProps {
   enableAudioTts?: boolean;
   enableVisualWatermark?: boolean;
   isVideoPlaying?: boolean;
+  sessionKey?: string;
   // Mock data for preview mode in teacher settings
   previewStudent?: {
     name?: string;
@@ -37,6 +38,7 @@ export function DynamicWatermark({
   enableAudioTts,
   enableVisualWatermark,
   isVideoPlaying,
+  sessionKey,
   previewStudent,
 }: DynamicWatermarkProps) {
   const pathname = usePathname();
@@ -384,67 +386,120 @@ export function DynamicWatermark({
   // 4. Text-To-Speech (Audio Watermark - Web Speech API)
   // ----------------------------------------------------
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const activeUtteranceStartedAtRef = useRef<number>(0);
+  const utteranceSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speakDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasSpokenOnStartRef = useRef(false);
   const lastSpokenAtRef = useRef(0);
+  const activePlaybackMsRef = useRef(0);
 
   const isTtsAllowed = useMemo(() => {
     return Boolean(cfg.ttsEnabled) && enableAudioTts !== false;
   }, [cfg.ttsEnabled, enableAudioTts]);
 
   const ttsIntervalMs = useMemo(() => {
-    const mins = Math.max(5, Number(cfg.ttsIntervalMinutes) || 15);
+    const mins = Math.max(1, Number(cfg.ttsIntervalMinutes) || 15);
     return mins * 60 * 1000;
   }, [cfg.ttsIntervalMinutes]);
 
-  const speakWatermarkAudio = useCallback((isManualTest = false) => {
+  const clearTtsTimers = useCallback(() => {
+    if (utteranceSafetyTimerRef.current) {
+      clearTimeout(utteranceSafetyTimerRef.current);
+      utteranceSafetyTimerRef.current = null;
+    }
+    if (speakDelayTimerRef.current) {
+      clearTimeout(speakDelayTimerRef.current);
+      speakDelayTimerRef.current = null;
+    }
+  }, []);
+
+  // Reset per-video TTS state when switching to a different lesson/video
+  useEffect(() => {
+    hasSpokenOnStartRef.current = false;
+    lastSpokenAtRef.current = 0;
+    activePlaybackMsRef.current = 0;
+    activeUtteranceRef.current = null;
+    activeUtteranceStartedAtRef.current = 0;
+    clearTtsTimers();
+  }, [sessionKey, clearTtsTimers]);
+
+  const speakWatermarkAudio = useCallback((isManualTest = false, forceScheduled = false) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (previewStudent && !isManualTest) return;
 
     if (!isTtsAllowed && !isManualTest) {
+      clearTtsTimers();
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
           window.speechSynthesis.cancel();
         }
       } catch (e) {}
       activeUtteranceRef.current = null;
+      activeUtteranceStartedAtRef.current = 0;
       return;
     }
 
-    // Strict cooldown guard for automatic TTS so it can NEVER repeat before the full configured interval
+    const now = Date.now();
+    // Auto-clear stale active utterance reference (browsers frequently drop onend when video audio plays)
+    if (
+      activeUtteranceRef.current &&
+      activeUtteranceStartedAtRef.current > 0 &&
+      now - activeUtteranceStartedAtRef.current > 12000
+    ) {
+      activeUtteranceRef.current = null;
+      activeUtteranceStartedAtRef.current = 0;
+    }
+
+    // Guard against duplicate rapid triggers while NEVER blocking a genuine scheduled interval
+    if (!isManualTest && !forceScheduled) {
+      const isFreshActive =
+        Boolean(activeUtteranceRef.current) &&
+        now - activeUtteranceStartedAtRef.current < 12000;
+      if (isFreshActive) {
+        return;
+      }
+      if (lastSpokenAtRef.current > 0 && now - lastSpokenAtRef.current < Math.max(4000, ttsIntervalMs - 2000)) {
+        return;
+      }
+    }
+
     if (!isManualTest) {
-      const now = Date.now();
-      if (window.speechSynthesis.speaking || activeUtteranceRef.current) {
-        return;
-      }
-      if (lastSpokenAtRef.current > 0 && now - lastSpokenAtRef.current < ttsIntervalMs - 2000) {
-        return;
-      }
-      // Stamp immediately to block any concurrent or rapid re-entry
       lastSpokenAtRef.current = now;
     }
 
+    clearTtsTimers();
+
     try {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
+      const synth = window.speechSynthesis;
+      if (synth.paused) {
+        synth.resume();
       }
-      window.speechSynthesis.cancel();
+      synth.cancel();
 
       const uniPhrase = cfg.showUniversity && studentUniversity ? `، ${studentUniversity}` : '';
       const arabicPhrase = `تنبيه أمني. محتوى مرخص للطالب ${studentName}، كود الطالب ${studentCode}، هاتف ${studentPhone}${uniPhrase}.`;
       const utterance = new SpeechSynthesisUtterance(arabicPhrase);
       activeUtteranceRef.current = utterance;
+      activeUtteranceStartedAtRef.current = Date.now();
 
       utterance.pitch = 1.0;
       utterance.rate = 0.94;
       utterance.volume = 1.0;
       utterance.lang = 'ar-SA';
 
-      utterance.onend = () => {
-        activeUtteranceRef.current = null;
+      const finishUtterance = () => {
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+          activeUtteranceStartedAtRef.current = 0;
+        }
+        if (utteranceSafetyTimerRef.current) {
+          clearTimeout(utteranceSafetyTimerRef.current);
+          utteranceSafetyTimerRef.current = null;
+        }
       };
-      utterance.onerror = () => {
-        activeUtteranceRef.current = null;
-      };
+
+      utterance.onend = finishUtterance;
+      utterance.onerror = finishUtterance;
 
       let spoken = false;
       const applyVoiceAndSpeak = () => {
@@ -452,11 +507,11 @@ export function DynamicWatermark({
         spoken = true;
         try {
           if (!isTtsAllowed && !isManualTest) {
-            window.speechSynthesis.cancel();
-            activeUtteranceRef.current = null;
+            synth.cancel();
+            finishUtterance();
             return;
           }
-          const voices = window.speechSynthesis.getVoices() || [];
+          const voices = synth.getVoices() || [];
           const arVoices = voices.filter(v =>
             v.lang?.toLowerCase().startsWith('ar') ||
             v.name?.toLowerCase().includes('arabic') ||
@@ -474,32 +529,44 @@ export function DynamicWatermark({
             utterance.voice = voices[0];
           }
 
-          if (window.speechSynthesis.paused) {
-            window.speechSynthesis.resume();
+          if (synth.paused) {
+            synth.resume();
           }
           if (!isManualTest) {
             lastSpokenAtRef.current = Date.now();
           }
-          window.speechSynthesis.speak(utterance);
-        } catch {}
+          activeUtteranceStartedAtRef.current = Date.now();
+          synth.speak(utterance);
+
+          // Safety cleanup so a dropped browser onend event can never permanently lock future intervals
+          utteranceSafetyTimerRef.current = setTimeout(() => {
+            finishUtterance();
+          }, 15000);
+        } catch {
+          finishUtterance();
+        }
       };
 
-      const initialVoices = window.speechSynthesis.getVoices();
-      if (!initialVoices || initialVoices.length === 0) {
-        window.speechSynthesis.onvoiceschanged = () => {
-          applyVoiceAndSpeak();
-          window.speechSynthesis.onvoiceschanged = null;
-        };
-        setTimeout(() => {
-          if (!spoken && !window.speechSynthesis.speaking) {
+      // Yield ~60ms after synth.cancel() so Chromium/Edge does not silently cancel the newly queued utterance
+      speakDelayTimerRef.current = setTimeout(() => {
+        speakDelayTimerRef.current = null;
+        const initialVoices = synth.getVoices();
+        if (!initialVoices || initialVoices.length === 0) {
+          synth.onvoiceschanged = () => {
             applyVoiceAndSpeak();
-          }
-        }, 250);
-      } else {
-        applyVoiceAndSpeak();
-      }
+            synth.onvoiceschanged = null;
+          };
+          setTimeout(() => {
+            if (!spoken) {
+              applyVoiceAndSpeak();
+            }
+          }, 220);
+        } else {
+          applyVoiceAndSpeak();
+        }
+      }, 60);
     } catch {}
-  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent, ttsIntervalMs]);
+  }, [studentName, studentCode, studentPhone, studentUniversity, cfg.showUniversity, isTtsAllowed, previewStudent, ttsIntervalMs, clearTtsTimers]);
 
   const speakWatermarkRef = useRef(speakWatermarkAudio);
   useEffect(() => {
@@ -509,7 +576,7 @@ export function DynamicWatermark({
   // Event listener for explicit manual test trigger & mobile Safari/Chrome Play gesture unlock
   useEffect(() => {
     const handleManualTTS = () => {
-      speakWatermarkRef.current(true);
+      speakWatermarkRef.current(true, true);
     };
     const handleTtsUnlock = () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -532,24 +599,29 @@ export function DynamicWatermark({
   // Stop any active speech immediately when leaving the player / unmounting
   useEffect(() => {
     return () => {
+      clearTtsTimers();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
         } catch {}
       }
       activeUtteranceRef.current = null;
+      activeUtteranceStartedAtRef.current = 0;
     };
-  }, []);
+  }, [clearTtsTimers]);
 
-  // Live playback TTS lifecycle: silent in preview, speaks ONCE on first Play, then repeats strictly after ttsIntervalMs ONLY while playing
+  // Live playback TTS lifecycle: silent in preview, speaks ONCE on first Play,
+  // then repeats accurately after every ttsIntervalMs of active playback
   useEffect(() => {
     if (previewStudent) return;
 
     if (!isTtsAllowed) {
+      clearTtsTimers();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch {}
       }
       activeUtteranceRef.current = null;
+      activeUtteranceStartedAtRef.current = 0;
       return;
     }
 
@@ -557,24 +629,31 @@ export function DynamicWatermark({
       return;
     }
 
-    // Speak once when playback starts for the first time in this viewing session
+    // Speak once when playback starts for the first time in this lesson
     if (!hasSpokenOnStartRef.current) {
       hasSpokenOnStartRef.current = true;
-      speakWatermarkRef.current(false);
+      activePlaybackMsRef.current = 0;
+      speakWatermarkRef.current(false, false);
     }
 
-    // Poll cleanly every 15s while playing and ONLY speak if the full configured interval has elapsed
+    // Track active playback time accurately at 1-second resolution so repeats fire right on schedule
+    let lastTickAt = Date.now();
     const ticker = setInterval(() => {
-      const elapsed = Date.now() - lastSpokenAtRef.current;
-      if (lastSpokenAtRef.current > 0 && elapsed >= ttsIntervalMs) {
-        speakWatermarkRef.current(false);
+      const now = Date.now();
+      const delta = Math.max(0, now - lastTickAt);
+      lastTickAt = now;
+      activePlaybackMsRef.current += delta;
+
+      if (activePlaybackMsRef.current >= ttsIntervalMs) {
+        activePlaybackMsRef.current = 0;
+        speakWatermarkRef.current(false, true);
       }
-    }, 15000);
+    }, 1000);
 
     return () => {
       clearInterval(ticker);
     };
-  }, [previewStudent, isTtsAllowed, effectiveIsPlaying, ttsIntervalMs]);
+  }, [previewStudent, isTtsAllowed, effectiveIsPlaying, ttsIntervalMs, clearTtsTimers]);
 
   // ----------------------------------------------------
   // 5. Anti-Inspect & DevTools Lock (Block F12, Shortcuts, ContextMenu)

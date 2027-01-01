@@ -19,6 +19,7 @@ export interface LibraryReaderSecurityConfig {
   // Diagonal repeating watermark
   showDiagonalWatermark: boolean;
   diagonalOpacity: number; // 0.05 to 0.60
+  diagonalFontSize?: number; // 10 to 36 (px)
   diagonalShowName: boolean;
   diagonalShowCode: boolean;
   diagonalShowPhone: boolean;
@@ -44,6 +45,7 @@ export interface LibraryReaderSecurityConfig {
 export const DEFAULT_LIBRARY_READER_SECURITY: LibraryReaderSecurityConfig = {
   showDiagonalWatermark: true,
   diagonalOpacity: 0.14,
+  diagonalFontSize: 14,
   diagonalShowName: true,
   diagonalShowCode: true,
   diagonalShowPhone: false,

@@ -3,9 +3,10 @@
 import type { LibraryBook } from '@/lib/library-types';
 
 const DB_NAME = 'mol5saty_offline_library_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const BOOKS_STORE = 'books';
 const BLOBS_STORE = 'blobs';
+const ANNOTATIONS_STORE = 'annotations';
 
 const ALLOWED_PROXY_HOSTS = [
   'res.cloudinary.com',
@@ -31,6 +32,29 @@ interface StoredBlobRecord {
   savedAt: number;
 }
 
+export interface PageStrokePoint {
+  x: number;
+  y: number;
+}
+
+export interface PageAnnotationStroke {
+  id: string;
+  tool: 'highlighter' | 'pencil';
+  color: string;
+  width: number; // normalized fraction of canvas width
+  opacity: number;
+  points: PageStrokePoint[];
+}
+
+export interface DocumentAnnotationsRecord {
+  docKey: string;
+  studentId: string;
+  bookId: string;
+  resourceKey: string;
+  pages: Record<number, PageAnnotationStroke[]>;
+  updatedAt: number;
+}
+
 function isBrowserIndexedDbAvailable(): boolean {
   return typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
 }
@@ -50,6 +74,10 @@ function openVaultDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(BLOBS_STORE)) {
         const blobStore = db.createObjectStore(BLOBS_STORE, { keyPath: 'url' });
         blobStore.createIndex('by_bookId', 'bookId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(ANNOTATIONS_STORE)) {
+        const annStore = db.createObjectStore(ANNOTATIONS_STORE, { keyPath: 'docKey' });
+        annStore.createIndex('by_bookId', 'bookId', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -93,7 +121,18 @@ async function fetchAssetBlob(url: string, isPdf: boolean): Promise<Blob> {
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html') || contentType.includes('application/json')) {
+    throw new Error(`Unexpected response content-type: ${contentType}`);
+  }
   const blob = await res.blob();
+  if (!blob || blob.size === 0) {
+    throw new Error('Empty asset response');
+  }
+  const blobType = (blob.type || contentType).toLowerCase();
+  if (blobType.includes('text/html') || blobType.includes('application/json')) {
+    throw new Error(`Invalid cached blob type: ${blobType}`);
+  }
   if (isPdf && blob.type !== 'application/pdf') {
     return new Blob([blob], { type: 'application/pdf' });
   }
@@ -126,14 +165,41 @@ async function getBlobRecord(url: string): Promise<StoredBlobRecord | null> {
 }
 
 /**
+ * Retrieve raw Blob directly from IndexedDB for in-app PDF canvas rendering.
+ */
+export async function getOfflineAssetBlob(originalUrl?: string): Promise<Blob | null> {
+  if (!originalUrl) return null;
+  const record = await getBlobRecord(originalUrl.trim());
+  if (!record || !record.blob || record.blob.size === 0) return null;
+  return record.blob;
+}
+
+/**
  * Retrieve a local Blob URL from IndexedDB if this PDF or image is cached offline.
  * Caller is responsible for revoking the returned object URL when done.
  */
 export async function getOfflineAssetObjectUrl(originalUrl?: string): Promise<string | null> {
-  if (!originalUrl) return null;
-  const record = await getBlobRecord(originalUrl.trim());
-  if (!record || !record.blob || record.blob.size === 0) return null;
-  return URL.createObjectURL(record.blob);
+  const blob = await getOfflineAssetBlob(originalUrl);
+  if (!blob) return null;
+  return URL.createObjectURL(blob);
+}
+
+/**
+ * Evict a single corrupted or broken asset blob from IndexedDB so the reader can self-heal.
+ */
+export async function removeOfflineAssetBlob(originalUrl?: string): Promise<void> {
+  if (!isBrowserIndexedDbAvailable() || !originalUrl) return;
+  try {
+    const db = await openVaultDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(BLOBS_STORE, 'readwrite');
+      tx.objectStore(BLOBS_STORE).delete(originalUrl.trim());
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore cleanup errors
+  }
 }
 
 /**
@@ -323,3 +389,79 @@ export function formatOfflineBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/**
+ * Persist student PDF/page highlights & pencil strokes locally in IndexedDB.
+ */
+export async function saveDocumentAnnotations(record: DocumentAnnotationsRecord): Promise<void> {
+  if (!isBrowserIndexedDbAvailable() || !record.docKey) return;
+  const db = await openVaultDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(ANNOTATIONS_STORE, 'readwrite');
+    tx.objectStore(ANNOTATIONS_STORE).put({
+      ...record,
+      updatedAt: Date.now(),
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Retrieve saved highlights & pencil strokes for a specific book resource.
+ */
+export async function getDocumentAnnotations(docKey: string): Promise<DocumentAnnotationsRecord | null> {
+  if (!isBrowserIndexedDbAvailable() || !docKey) return null;
+  try {
+    const db = await openVaultDb();
+    return await new Promise<DocumentAnnotationsRecord | null>((resolve, reject) => {
+      const tx = db.transaction(ANNOTATIONS_STORE, 'readonly');
+      const req = tx.objectStore(ANNOTATIONS_STORE).get(docKey);
+      req.onsuccess = () => resolve((req.result as DocumentAnnotationsRecord) || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Summarize saved highlight/drawing counts per bookId for the student profile "My PDFs" list.
+ */
+export async function getBookAnnotationSummary(
+  studentId?: string
+): Promise<Record<string, { strokeCount: number; updatedAt: number }>> {
+  if (!isBrowserIndexedDbAvailable()) return {};
+  try {
+    const db = await openVaultDb();
+    const all = await new Promise<DocumentAnnotationsRecord[]>((resolve, reject) => {
+      const tx = db.transaction(ANNOTATIONS_STORE, 'readonly');
+      const req = tx.objectStore(ANNOTATIONS_STORE).getAll();
+      req.onsuccess = () => resolve((req.result as DocumentAnnotationsRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    const summary: Record<string, { strokeCount: number; updatedAt: number }> = {};
+    for (const rec of all) {
+      if (studentId && rec.studentId && rec.studentId !== studentId && rec.studentId !== 'student') {
+        continue;
+      }
+      const pagesObj = rec.pages || {};
+      let count = 0;
+      for (const pageStrokes of Object.values(pagesObj)) {
+        if (Array.isArray(pageStrokes)) count += pageStrokes.length;
+      }
+      if (count <= 0) continue;
+      const existing = summary[rec.bookId];
+      if (!existing) {
+        summary[rec.bookId] = { strokeCount: count, updatedAt: rec.updatedAt || 0 };
+      } else {
+        existing.strokeCount += count;
+        existing.updatedAt = Math.max(existing.updatedAt, rec.updatedAt || 0);
+      }
+    }
+    return summary;
+  } catch {
+    return {};
+  }
+}
+

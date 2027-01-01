@@ -5,7 +5,7 @@ import { doc, runTransaction, serverTimestamp, setDoc, arrayUnion, Timestamp, in
 import type { Course, CourseRating, Teacher, WatchHistory, Video, CourseAccess, Unit, CourseRequest } from '@/lib/types';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Star, Download, FileText, Info, User, BookOpen, Clock, CheckCircle, ArrowLeft, Lock, ClipboardList, ShoppingCart, KeyRound, Play, Pause, ShieldCheck, Layers, Maximize2, Minimize2, RotateCcw, RotateCw, Volume2, VolumeX, Gauge, Settings2 } from 'lucide-react';
+import { Star, Download, FileText, Info, User, BookOpen, Clock, CheckCircle, ArrowLeft, Lock, ClipboardList, ShoppingCart, KeyRound, Play, Pause, ShieldCheck, Layers, Maximize2, Minimize2, RotateCcw, RotateCw, Volume2, VolumeX, Gauge, Settings2, Loader2 } from 'lucide-react';
 import { cn, toJsDate } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -588,7 +588,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
     const [hlsLoadSourceFallbackDirect, setHlsLoadSourceFallbackDirect] = useState(false);
     const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
+    const [isBuffering, setIsBuffering] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
+    const wantToPlayRef = useRef<boolean>(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [isMuted, setIsMuted] = useState(false);
@@ -727,8 +729,17 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         if (useNativeVideo && nativeVid) {
             try {
                 if (method === 'play') {
+                    nativeVid.defaultPlaybackRate = pendingSpeedRef.current || 1;
                     nativeVid.playbackRate = pendingSpeedRef.current || 1;
-                    nativeVid.play().catch(() => {});
+                    const playPromise = nativeVid.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {
+                            // Keep wantToPlayRef active if video is still buffering so onCanPlay/onLoadedData resumes it automatically
+                            if (nativeVid.readyState >= 3) {
+                                setIsBuffering(false);
+                            }
+                        });
+                    }
                 } else if (method === 'pause') {
                     nativeVid.pause();
                 } else if (method === 'mute') {
@@ -909,7 +920,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         scheduleControlsHide();
     }, [applyPlaybackSpeed, scheduleControlsHide]);
 
-    const applyHlsQuality = useCallback((hls: Hls | null, quality: VideoQualityOption) => {
+    const applyHlsQuality = useCallback((hls: Hls | null, quality: VideoQualityOption, isInitialStartup = false) => {
         if (!hls || !Array.isArray(hls.levels) || hls.levels.length === 0) return;
 
         // Strictly cap selectable HLS levels to 720p max and pick exact or closest level to 720 or 480
@@ -942,8 +953,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
         if (bestIdx >= 0) {
             hls.autoLevelCapping = bestIdx;
-            hls.nextLevel = bestIdx;
-            hls.currentLevel = bestIdx;
+            if (isInitialStartup) {
+                // Set start/load level BEFORE startLoad() so HLS fetches only the target quality once with zero buffer flush
+                hls.startLevel = bestIdx;
+                hls.loadLevel = bestIdx;
+                hls.nextLevel = bestIdx;
+            } else {
+                hls.nextLevel = bestIdx;
+                hls.currentLevel = bestIdx;
+            }
         }
 
         const vid = nativeVideoRef.current;
@@ -1023,10 +1041,16 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 let recoveredMediaError = false;
                 let retriedNetworkError = false;
                 // Disable worker (blob: Web Worker fails under strict CSP / Service Workers / WebViews outside dev preview)
+                // autoStartLoad: false lets us lock the exact target quality in MANIFEST_PARSED before downloading a single segment,
+                // eliminating the double-fetch + buffer-flush startup lag.
                 const hls = new Hls({
                     enableWorker: false,
+                    autoStartLoad: false,
+                    startFragPrefetch: true,
                     lowLatencyMode: false,
-                    backBufferLength: 60,
+                    maxBufferLength: 15,
+                    maxMaxBufferLength: 45,
+                    backBufferLength: 30,
                     capLevelToPlayerSize: false,
                     startLevel: -1,
                 });
@@ -1042,7 +1066,18 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                     } catch {}
 
                     setAvailableQualities([720, 480]);
-                    applyHlsQuality(hls, selectedQualityRef.current);
+                    applyHlsQuality(hls, selectedQualityRef.current, true);
+                    hls.startLoad(0);
+
+                    if (wantToPlayRef.current && videoEl.paused) {
+                        videoEl.play().catch(() => {});
+                    }
+                });
+
+                hls.on(Hls.Events.FRAG_BUFFERED, () => {
+                    if (wantToPlayRef.current && videoEl.paused && videoEl.readyState >= 2) {
+                        videoEl.play().catch(() => {});
+                    }
                 });
 
                 hls.on(Hls.Events.LEVEL_SWITCHED, () => {
@@ -1167,6 +1202,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                 const dur = e.target.getDuration?.();
                                 if (typeof dur === 'number' && dur > 0) setDuration(dur);
                                 e.target.setPlaybackRate?.(pendingSpeedRef.current || 1);
+                                if (wantToPlayRef.current) {
+                                    e.target.playVideo?.();
+                                }
                             } catch {}
                         },
                         onStateChange: (e: any) => {
@@ -1174,6 +1212,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                             const st = e.data;
                             if (st === 1) {
                                 setIsPlaying(true);
+                                setIsBuffering(false);
                                 setHasStarted(true);
                                 try {
                                     const dur = e.target.getDuration?.();
@@ -1183,8 +1222,12 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                         e.target.setPlaybackRate?.(targetRate);
                                     }
                                 } catch {}
+                            } else if (st === 3) {
+                                setIsBuffering(true);
                             } else if (st === 2 || st === 0 || st === -1) {
+                                wantToPlayRef.current = false;
                                 setIsPlaying(false);
+                                setIsBuffering(false);
                             }
                         },
                         onPlaybackRateChange: (e: any) => {
@@ -1276,6 +1319,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                 player.on('play', () => {
                     hasConfirmedIframePlayRef.current = true;
                     setIsPlaying(true);
+                    setIsBuffering(false);
                     setHasStarted(true);
                     if (pendingSpeedRef.current !== 1) {
                         applyPlaybackSpeed(pendingSpeedRef.current);
@@ -1284,11 +1328,15 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 player.on('pause', () => {
                     hasConfirmedIframePlayRef.current = false;
+                    wantToPlayRef.current = false;
                     setIsPlaying(false);
+                    setIsBuffering(false);
                 });
                 player.on('ended', () => {
                     hasConfirmedIframePlayRef.current = false;
+                    wantToPlayRef.current = false;
                     setIsPlaying(false);
+                    setIsBuffering(false);
                 });
 
                 player.on('seeked', () => {
@@ -1317,6 +1365,11 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
                 if (pendingSpeedRef.current !== 1) {
                     applyPlaybackSpeed(pendingSpeedRef.current);
+                }
+                if (wantToPlayRef.current) {
+                    try {
+                        player.play?.();
+                    } catch {}
                 }
             });
         } catch {}
@@ -1367,7 +1420,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
         setSelectedQuality(720);
         setAvailableQualities([]);
         clearSpeedRetryTimers();
+        wantToPlayRef.current = false;
         setIsPlaying(false);
+        setIsBuffering(false);
         setHasStarted(false);
         setCurrentTime(0);
         setDuration(0);
@@ -1378,18 +1433,35 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
 
     const togglePlayPause = useCallback(() => {
         const nativeVid = nativeVideoRef.current;
-        const currentlyPlaying = (useNativeVideo && nativeVid)
-            ? !nativeVid.paused
+        const currentlyActive = (useNativeVideo && nativeVid)
+            ? (!nativeVid.paused || wantToPlayRef.current)
             : (isYouTubeVideo && ytPlayerRef.current && ytReadyRef.current)
-                ? ytPlayerRef.current.getPlayerState?.() === 1
-                : isPlaying;
+                ? (ytPlayerRef.current.getPlayerState?.() === 1 || wantToPlayRef.current)
+                : (isPlaying || wantToPlayRef.current);
 
-        const next = !currentlyPlaying;
+        const next = !currentlyActive;
+        wantToPlayRef.current = next;
+
         if (useNativeVideo && nativeVid) {
-            if (next) setHasStarted(true);
+            if (next) {
+                setHasStarted(true);
+                if (nativeVid.readyState < 3) {
+                    setIsBuffering(true);
+                }
+                if (hlsInstanceRef.current) {
+                    try { hlsInstanceRef.current.startLoad(); } catch {}
+                }
+            } else {
+                setIsBuffering(false);
+            }
         } else {
-            setIsPlaying(next);
-            if (next) setHasStarted(true);
+            if (next) {
+                setHasStarted(true);
+                setIsBuffering(true);
+            } else {
+                setIsPlaying(false);
+                setIsBuffering(false);
+            }
         }
 
         if (next && typeof window !== 'undefined') {
@@ -2098,7 +2170,7 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                     key={currentVideo?.id || 'native-video'}
                                                     className="relative z-10 w-full h-full object-contain bg-black"
                                                     playsInline
-                                                    preload="metadata"
+                                                    preload="auto"
                                                     controls={false}
                                                     controlsList="nodownload noplaybackrate"
                                                     disablePictureInPicture
@@ -2119,6 +2191,9 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                         const targetRate = pendingSpeedRef.current || 1;
                                                         vid.defaultPlaybackRate = targetRate;
                                                         vid.playbackRate = targetRate;
+                                                        if (wantToPlayRef.current && vid.paused) {
+                                                            vid.play().catch(() => {});
+                                                        }
                                                     }}
                                                     onCanPlay={(e) => {
                                                         const vid = e.currentTarget;
@@ -2127,12 +2202,32 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             vid.defaultPlaybackRate = targetRate;
                                                             vid.playbackRate = targetRate;
                                                         }
+                                                        if (wantToPlayRef.current && vid.paused) {
+                                                            vid.play().catch(() => {});
+                                                        } else if (!vid.paused || !wantToPlayRef.current) {
+                                                            setIsBuffering(false);
+                                                        }
+                                                    }}
+                                                    onWaiting={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        if (wantToPlayRef.current || (!vid.paused && !vid.ended)) {
+                                                            setIsBuffering(true);
+                                                        }
+                                                    }}
+                                                    onStalled={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        if (wantToPlayRef.current || (!vid.paused && !vid.ended)) {
+                                                            setIsBuffering(true);
+                                                        }
                                                     }}
                                                     onSeeked={(e) => {
                                                         const vid = e.currentTarget;
                                                         const targetRate = pendingSpeedRef.current || 1;
                                                         vid.defaultPlaybackRate = targetRate;
                                                         vid.playbackRate = targetRate;
+                                                        if (vid.readyState >= 3) {
+                                                            setIsBuffering(false);
+                                                        }
                                                     }}
                                                     onRateChange={(e) => {
                                                         if (Date.now() - lastSpeedSetAtRef.current < 600) return;
@@ -2149,31 +2244,51 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                             setCurrentTime(vid.currentTime || 0);
                                                             const actualPlaying = !vid.paused && !vid.ended;
                                                             setIsPlaying(prev => prev === actualPlaying ? prev : actualPlaying);
+                                                            if (actualPlaying && vid.readyState >= 3) {
+                                                                setIsBuffering(false);
+                                                            }
                                                         }
                                                         if (vid.duration && !isNaN(vid.duration) && isFinite(vid.duration)) {
                                                             setDuration(vid.duration);
                                                         }
                                                     }}
-                                                    onPlay={() => {
-                                                        setIsPlaying(true);
+                                                    onPlay={(e) => {
+                                                        const vid = e.currentTarget;
+                                                        wantToPlayRef.current = true;
                                                         setHasStarted(true);
-                                                        if (nativeVideoRef.current) {
-                                                            nativeVideoRef.current.defaultPlaybackRate = pendingSpeedRef.current || 1;
-                                                            nativeVideoRef.current.playbackRate = pendingSpeedRef.current || 1;
+                                                        if (vid.readyState >= 3) {
+                                                            setIsPlaying(true);
+                                                            setIsBuffering(false);
+                                                        } else {
+                                                            setIsBuffering(true);
                                                         }
+                                                        vid.defaultPlaybackRate = pendingSpeedRef.current || 1;
+                                                        vid.playbackRate = pendingSpeedRef.current || 1;
                                                     }}
                                                     onPlaying={(e) => {
                                                         const vid = e.currentTarget;
+                                                        wantToPlayRef.current = true;
                                                         setIsPlaying(true);
+                                                        setIsBuffering(false);
+                                                        setHasStarted(true);
                                                         const targetRate = pendingSpeedRef.current || 1;
                                                         if (Math.abs(vid.playbackRate - targetRate) > 0.01) {
                                                             vid.defaultPlaybackRate = targetRate;
                                                             vid.playbackRate = targetRate;
                                                         }
                                                     }}
-                                                    onPause={() => setIsPlaying(false)}
-                                                    onEnded={() => setIsPlaying(false)}
+                                                    onPause={() => {
+                                                        wantToPlayRef.current = false;
+                                                        setIsPlaying(false);
+                                                        setIsBuffering(false);
+                                                    }}
+                                                    onEnded={() => {
+                                                        wantToPlayRef.current = false;
+                                                        setIsPlaying(false);
+                                                        setIsBuffering(false);
+                                                    }}
                                                     onError={() => {
+                                                        setIsBuffering(false);
                                                         if (isBunnyVideo) {
                                                             setAvailableQualities([720, 480]);
                                                             setUseBunnyIframeFallback(true);
@@ -2218,12 +2333,36 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                 onDragStart={(e) => e.preventDefault()}
                                             />
 
+                                            {/* Pre-Play Centered Button & Active Buffering Indicator (eliminates silent black screen) */}
+                                            {isBuffering ? (
+                                                <div className="absolute inset-0 z-[25] pointer-events-none flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
+                                                    <div className="flex flex-col items-center gap-2.5 px-5 py-3.5 rounded-2xl bg-[#0F172A]/90 border border-slate-700/70 shadow-2xl">
+                                                        <Loader2 className="w-7 h-7 text-blue-400 animate-spin" />
+                                                        <span className="text-xs font-bold text-slate-200">
+                                                            {isArabic ? 'جاري تحميل الفيديو...' : 'Loading video...'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ) : !hasStarted && !isPlaying ? (
+                                                <div className="absolute inset-0 z-[25] pointer-events-none flex items-center justify-center bg-gradient-to-t from-black/70 via-black/25 to-black/40">
+                                                    <div className="flex flex-col items-center gap-3">
+                                                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#2563EB]/95 border-2 border-white/25 shadow-2xl shadow-blue-600/40 flex items-center justify-center">
+                                                            <Play className="w-7 h-7 sm:w-8 sm:h-8 text-white fill-white ms-1" />
+                                                        </div>
+                                                        <span className="px-3.5 py-1 rounded-full bg-black/70 border border-white/15 text-xs font-bold text-white backdrop-blur-sm">
+                                                            {isArabic ? 'اضغط لتشغيل المحاضرة' : 'Click to Play Lesson'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ) : null}
+
                                             {/* Dynamic Ultra Watermark: Always visible over the video frame */}
                                             <DynamicWatermark 
                                                 studentId={activeStudentId || user?.uid || 'viewer'} 
                                                 teacherId={teacherId}
                                                 config={teacher?.watermarkConfig}
                                                 isVideoPlaying={isPlaying}
+                                                sessionKey={currentVideo?.id || currentVideo?.url || courseId}
                                                 enableQrStamp={currentVideo?.enableQrStamp ?? displayCourse?.enableQrStamp ?? true}
                                                 enableAudioTts={currentVideo?.enableAudioTts ?? displayCourse?.enableAudioTts ?? true}
                                                 enableVisualWatermark={currentVideo?.enableVisualWatermark ?? displayCourse?.enableVisualWatermark ?? true}
@@ -2303,8 +2442,20 @@ export default function CoursePlayerClient({ teacherId, courseId }: { teacherId:
                                                 onClick={togglePlayPause}
                                                 className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                                             >
-                                                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
-                                                <span>{isPlaying ? (isArabic ? 'إيقاف' : 'Pause') : (isArabic ? 'تشغيل' : 'Play')}</span>
+                                                {isBuffering && !isPlaying ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                ) : isPlaying ? (
+                                                    <Pause className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <Play className="w-3.5 h-3.5 fill-white" />
+                                                )}
+                                                <span>
+                                                    {isBuffering && !isPlaying
+                                                        ? (isArabic ? 'جاري التحميل...' : 'Loading...')
+                                                        : isPlaying
+                                                            ? (isArabic ? 'إيقاف' : 'Pause')
+                                                            : (isArabic ? 'تشغيل' : 'Play')}
+                                                </span>
                                             </button>
 
                                             <button

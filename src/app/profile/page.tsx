@@ -77,6 +77,7 @@ import {
 import { getStudentConnectedProfessors, findProfessorByCode, setActiveProfessorBranding, ProfessorItem, getAdminCustomTeacherCodes, REGISTERED_PROFESSORS, normalizeImagePath, DEFAULT_CUSTOM_PROFESSOR_IMAGE, getTeacherCustomAvatar } from '@/lib/professors-registry';
 import { AttendanceHistoryModal } from '@/components/AttendanceHistoryModal';
 import { SeasonalHubCard } from '@/components/SeasonalHubCard';
+import { StudentMyPdfsDialog } from '@/components/library/StudentMyPdfsDialog';
 import { calculateLevelFromXP, getDisplayLevel, getStoredSeasons, getStoredRewards, getStudentClaimedRewards, claimStudentRewardLocally, SeasonReward, Season, AppThemeAsset } from '@/lib/seasons';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useStudent, useCollection, useAuth } from '@/firebase';
 import { doc, updateDoc, collection, setDoc, onSnapshot, getDocs, getDoc } from 'firebase/firestore';
@@ -1258,6 +1259,7 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
     const [avatarTab, setAvatarTab] = useState<'avatar' | 'theme' | 'icons'>('avatar');
     const [academicYearModalOpen, setAcademicYearModalOpen] = useState(false);
     const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+    const [myPdfsModalOpen, setMyPdfsModalOpen] = useState(false);
     const [libraryThemesList, setLibraryThemesList] = useState<AppThemeAsset[]>([]);
     const [isDarkMode, setIsDarkMode] = useState(false);
 
@@ -1857,8 +1859,17 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         </div>
                     </div>
 
-                    {/* Action Buttons: Unified Avatar & Theme Customizer + Library Access + Settings */}
+                    {/* Action Buttons: My PDFs + Library Access + Unified Avatar & Theme Customizer + Settings */}
                     <div className="flex items-center gap-2.5 w-full md:w-auto z-10 shrink-0 flex-wrap">
+                        <Button
+                            type="button"
+                            onClick={() => setMyPdfsModalOpen(true)}
+                            variant="outline"
+                            className="flex-1 sm:flex-initial h-11 px-4 rounded-2xl border-blue-500/35 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 font-bold text-xs gap-2 transition-all hover:scale-105 shadow-xs cursor-pointer"
+                        >
+                            <FileText className="w-4 h-4 text-blue-500" />
+                            <span>{isArabic ? 'ملفاتي (PDF)' : 'My PDFs'}</span>
+                        </Button>
                         <Button
                             asChild
                             variant="outline"
@@ -2667,6 +2678,17 @@ function StudentProfile({ studentId }: { studentId?: string | null }) {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
+
+                {/* 3b. Student Unlocked & Offline PDFs Vault with Saved Annotations */}
+                <StudentMyPdfsDialog
+                    open={myPdfsModalOpen}
+                    onOpenChange={setMyPdfsModalOpen}
+                    studentId={activeStudentId || student.id || ''}
+                    studentName={studentDisplayName}
+                    studentBarcode={student.barcodeId || activeStudentId || ''}
+                    studentPhone={student.phoneNumber || ''}
+                    isArabic={isArabic}
+                />
 
                 {/* 4. Interactive Academic Year Changer Modal */}
                 <Dialog open={academicYearModalOpen} onOpenChange={setAcademicYearModalOpen}>

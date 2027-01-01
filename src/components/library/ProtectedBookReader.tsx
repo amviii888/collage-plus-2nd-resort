@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   X,
   ShieldAlert,
@@ -9,9 +9,7 @@ import {
   Maximize2,
   Minimize2,
   BookOpen,
-  Lock,
   AlertTriangle,
-  Download,
   ChevronLeft,
   ChevronRight,
   FolderOpen,
@@ -21,13 +19,18 @@ import {
   Square,
   PanelBottomClose,
   PanelBottomOpen,
-  RefreshCw,
   Image as ImageIcon,
   ChevronDown,
   Check,
   Bookmark,
   BookmarkCheck,
   Loader2,
+  Highlighter,
+  Pencil,
+  Eraser,
+  Undo2,
+  Trash2,
+  Hand,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -43,11 +46,30 @@ import type {
 import { DEFAULT_LIBRARY_READER_SECURITY } from '@/lib/library-types';
 import {
   getOfflineAssetObjectUrl,
-  cacheSingleAssetInBackground,
+  removeOfflineAssetBlob,
   saveBookForOfflineReading,
   isBookSavedOffline,
   removeSavedOfflineBook,
+  getDocumentAnnotations,
+  saveDocumentAnnotations,
+  type PageAnnotationStroke,
 } from '@/lib/offline-library-vault';
+import { InAppPdfCanvasViewer } from '@/components/library/InAppPdfCanvasViewer';
+import { PageAnnotationCanvas, type AnnotationTool } from '@/components/library/PageAnnotationCanvas';
+
+const HIGHLIGHTER_COLORS = [
+  { id: 'yellow', hex: '#facc15', label: 'أصفر' },
+  { id: 'green', hex: '#4ade80', label: 'أخضر' },
+  { id: 'pink', hex: '#f472b6', label: 'وردي' },
+  { id: 'sky', hex: '#38bdf8', label: 'أزرق سماوي' },
+];
+
+const PENCIL_COLORS = [
+  { id: 'red', hex: '#ef4444', label: 'أحمر' },
+  { id: 'blue', hex: '#2563eb', label: 'أزرق' },
+  { id: 'dark', hex: '#0f172a', label: 'أسود' },
+  { id: 'emerald', hex: '#10b981', label: 'أخضر' },
+];
 
 interface ProtectedBookReaderProps {
   book: LibraryBook;
@@ -61,8 +83,6 @@ interface ProtectedBookReaderProps {
   onOfflineSavedChange?: () => void;
   onClose: () => void;
 }
-
-const ALLOWED_PROXY_HOSTS = ['res.cloudinary.com', 'firebasestorage.googleapis.com', 'storage.googleapis.com'];
 
 function isValidUrlString(str?: string): boolean {
   if (!str || typeof str !== 'string') return false;
@@ -98,15 +118,6 @@ function isImageResource(url?: string, explicitType?: string): boolean {
   );
 }
 
-function canUseInlineProxy(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && ALLOWED_PROXY_HOSTS.includes(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
 export function ProtectedBookReader({
   book,
   studentId,
@@ -120,24 +131,23 @@ export function ProtectedBookReader({
   const firestore = useFirestore();
   const [zoom, setZoom] = useState<number>(100);
   const [currentPage, setCurrentPage] = useState<number>(0);
+  const [pdfPageCount, setPdfPageCount] = useState<number>(0);
   const [viewMode, setViewMode] = useState<'single' | 'scroll'>('scroll');
   const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [securityWarning, setSecurityWarning] = useState<string | null>(null);
-  const [pdfEngine, setPdfEngine] = useState<'native' | 'gview'>('native');
-  const [pdfLoadError, setPdfLoadError] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
-  // Detect mobile UA so PDFs automatically default to Google Docs Embed Viewer on mobile where native PDF iframes fail
-  useEffect(() => {
-    if (typeof navigator !== 'undefined') {
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-      if (isMobile) {
-        setPdfEngine('gview');
-      }
-    }
-  }, []);
+  // Annotation Editor state (Highlighter / Pencil / Eraser + Persistent IndexedDB save)
+  const [annotationTool, setAnnotationTool] = useState<AnnotationTool>('none');
+  const [highlighterColor, setHighlighterColor] = useState<string>(HIGHLIGHTER_COLORS[0].hex);
+  const [pencilColor, setPencilColor] = useState<string>(PENCIL_COLORS[0].hex);
+  const [pencilThick, setPencilThick] = useState<boolean>(false);
+  const [annotationsByPage, setAnnotationsByPage] = useState<Record<number, PageAnnotationStroke[]>>({});
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const undoStackRef = useRef<Array<{ pageIndex: number; prev: PageAnnotationStroke[] }>>([]);
+  const [canUndo, setCanUndo] = useState<boolean>(false);
 
   // Load librarian-configured reader security settings
   const [securityConfig, setSecurityConfig] = useState<LibraryReaderSecurityConfig>(() => {
@@ -298,7 +308,7 @@ export function ProtectedBookReader({
   // Sync content mode when switching sections, units, or files
   useEffect(() => {
     setCurrentPage(0);
-    setPdfLoadError(false);
+    setPdfPageCount(0);
     if (activePdfUrl && activePages.length === 0) {
       setContentMode('pdf');
     } else if (!activePdfUrl && activePages.length > 0) {
@@ -310,13 +320,134 @@ export function ProtectedBookReader({
 
   const showingImages = contentMode === 'images' && activePages.length > 0;
   const showingPdf = contentMode === 'pdf' && Boolean(activePdfUrl);
-  const totalPagesCount = activePages.length;
+  const totalPagesCount = showingPdf ? pdfPageCount : activePages.length;
 
-  // Offline IndexedDB Vault: resolve local cached PDF & images + background auto-cache
-  const [offlinePdfBlobUrl, setOfflinePdfBlobUrl] = useState<string | null>(null);
+  // Unique persistence key for the active resource (book + unit/file/pages)
+  const activeResourceKey = useMemo(() => {
+    if (showingPdf && activePdfUrl) return `pdf::${activePdfUrl}`;
+    if (activeSection === 'pages') return 'book_pages';
+    if (activeUnitFile?.id) return `unit_file::${activeUnitFile.id}`;
+    if (activeUnit?.id) return `unit::${activeUnit.id}::${selectedFileIndex}`;
+    return 'default';
+  }, [showingPdf, activePdfUrl, activeSection, activeUnitFile?.id, activeUnit?.id, selectedFileIndex]);
+
+  const activeDocAnnotationKey = useMemo(
+    () => `${studentId || 'student'}::${book.id}::${activeResourceKey}`,
+    [studentId, book.id, activeResourceKey]
+  );
+
+  // Load saved annotations for this book/file from IndexedDB
+  useEffect(() => {
+    let cancelled = false;
+    undoStackRef.current = [];
+    setCanUndo(false);
+    setLastSavedAt(null);
+    getDocumentAnnotations(activeDocAnnotationKey).then((rec) => {
+      if (cancelled) return;
+      setAnnotationsByPage(rec?.pages || {});
+      if (rec?.updatedAt) setLastSavedAt(rec.updatedAt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDocAnnotationKey]);
+
+  const persistAnnotations = useCallback(
+    (nextMap: Record<number, PageAnnotationStroke[]>) => {
+      const now = Date.now();
+      setLastSavedAt(now);
+      saveDocumentAnnotations({
+        docKey: activeDocAnnotationKey,
+        studentId: studentId || 'student',
+        bookId: book.id,
+        resourceKey: activeResourceKey,
+        pages: nextMap,
+        updatedAt: now,
+      })
+        .then(() => {
+          onOfflineSavedChange?.();
+        })
+        .catch(() => {});
+    },
+    [activeDocAnnotationKey, studentId, book.id, activeResourceKey, onOfflineSavedChange]
+  );
+
+  const handlePageStrokesChange = useCallback(
+    (pageIndex: number, nextStrokes: PageAnnotationStroke[]) => {
+      setAnnotationsByPage((prev) => {
+        const previousPageStrokes = prev[pageIndex] || [];
+        undoStackRef.current = [
+          ...undoStackRef.current.slice(-24),
+          { pageIndex, prev: previousPageStrokes },
+        ];
+        setCanUndo(true);
+        const updated = { ...prev, [pageIndex]: nextStrokes };
+        persistAnnotations(updated);
+        return updated;
+      });
+    },
+    [persistAnnotations]
+  );
+
+  const handleUndoAnnotation = () => {
+    const lastEntry = undoStackRef.current.pop();
+    setCanUndo(undoStackRef.current.length > 0);
+    if (!lastEntry) return;
+    setAnnotationsByPage((prev) => {
+      const updated = { ...prev, [lastEntry.pageIndex]: lastEntry.prev };
+      persistAnnotations(updated);
+      return updated;
+    });
+  };
+
+  const handleClearCurrentPageAnnotations = () => {
+    const targetIdx = Math.max(0, currentPage);
+    const existing = annotationsByPage[targetIdx] || [];
+    if (existing.length === 0) return;
+    handlePageStrokesChange(targetIdx, []);
+  };
+
+  const activeStrokeColor = annotationTool === 'highlighter' ? highlighterColor : pencilColor;
+  const activeStrokeWidth =
+    annotationTool === 'highlighter' ? 0.032 : pencilThick ? 0.0075 : 0.0038;
+
+  // Offline IndexedDB Vault: resolve local cached images + save/remove book
   const [offlineImageMap, setOfflineImageMap] = useState<Record<string, string>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [imageRetryKeys, setImageRetryKeys] = useState<Record<string, number>>({});
   const [isSavedOffline, setIsSavedOffline] = useState<boolean>(false);
   const [isSavingOffline, setIsSavingOffline] = useState<boolean>(false);
+
+  const safeImageIndex = Math.max(0, Math.min(Math.max(0, activePages.length - 1), currentPage));
+
+  const handleBookImageError = useCallback((pgUrl: string) => {
+    if (!pgUrl) return;
+    // If a corrupted local IndexedDB blob failed on this device, evict it and fall back to the live URL automatically
+    setOfflineImageMap((prev) => {
+      if (prev[pgUrl]) {
+        const next = { ...prev };
+        delete next[pgUrl];
+        removeOfflineAssetBlob(pgUrl).catch(() => {});
+        return next;
+      }
+      // Live URL also failed — show clean inline retry state
+      setFailedImages((f) => ({ ...f, [pgUrl]: true }));
+      return prev;
+    });
+  }, []);
+
+  const handleRetryBookImage = useCallback((pgUrl: string) => {
+    setFailedImages((prev) => {
+      const next = { ...prev };
+      delete next[pgUrl];
+      return next;
+    });
+    setImageRetryKeys((prev) => ({ ...prev, [pgUrl]: (prev[pgUrl] || 0) + 1 }));
+  }, []);
+
+  useEffect(() => {
+    setFailedImages({});
+  }, [activePages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -327,37 +458,6 @@ export function ProtectedBookReader({
       cancelled = true;
     };
   }, [book.id]);
-
-  // Resolve cached PDF blob from IndexedDB first (enables 100% offline protected viewing)
-  useEffect(() => {
-    let cancelled = false;
-    let createdBlobUrl: string | null = null;
-    setOfflinePdfBlobUrl(null);
-
-    if (!activePdfUrl) return;
-
-    (async () => {
-      const localUrl = await getOfflineAssetObjectUrl(activePdfUrl);
-      if (cancelled) {
-        if (localUrl) URL.revokeObjectURL(localUrl);
-        return;
-      }
-      if (localUrl) {
-        createdBlobUrl = localUrl;
-        setOfflinePdfBlobUrl(localUrl);
-      } else if (typeof navigator === 'undefined' || navigator.onLine) {
-        // Quietly cache PDF in IndexedDB for future offline access inside the app
-        cacheSingleAssetInBackground(activePdfUrl, book.id, true).catch(() => {});
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      if (createdBlobUrl) {
-        URL.revokeObjectURL(createdBlobUrl);
-      }
-    };
-  }, [activePdfUrl, book.id]);
 
   // Resolve cached Image blobs from IndexedDB for offline viewing
   useEffect(() => {
@@ -406,11 +506,6 @@ export function ProtectedBookReader({
         await saveBookForOfflineReading(book, studentId);
         setIsSavedOffline(true);
         onOfflineSavedChange?.();
-        // Immediately resolve newly cached PDF blob if open
-        if (activePdfUrl && !offlinePdfBlobUrl) {
-          const freshBlob = await getOfflineAssetObjectUrl(activePdfUrl);
-          if (freshBlob) setOfflinePdfBlobUrl(freshBlob);
-        }
       }
     } catch {
       // ignore storage quota errors gracefully
@@ -418,21 +513,6 @@ export function ProtectedBookReader({
       setIsSavingOffline(false);
     }
   };
-
-  // Compute safe PDF iframe URL (prefers local offline IndexedDB blob when available!)
-  const pdfIframeSrc = useMemo(() => {
-    if (!activePdfUrl) return '';
-    if (offlinePdfBlobUrl) {
-      return `${offlinePdfBlobUrl}#toolbar=0&navpanes=0&view=FitH`;
-    }
-    if (pdfEngine === 'gview') {
-      return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(activePdfUrl)}`;
-    }
-    if (canUseInlineProxy(activePdfUrl)) {
-      return `/api/library/pdf-proxy?url=${encodeURIComponent(activePdfUrl)}#toolbar=0&navpanes=0&view=FitH`;
-    }
-    return `${activePdfUrl}#toolbar=0&navpanes=0&view=FitH`;
-  }, [activePdfUrl, offlinePdfBlobUrl, pdfEngine]);
 
   // Moving watermark animation state (smooth corner cycle or gentle bounce)
   const [cornerIdx, setCornerIdx] = useState(0);
@@ -536,7 +616,7 @@ export function ProtectedBookReader({
         onClose();
         return;
       }
-      if (showingImages && viewMode === 'single' && totalPagesCount > 1) {
+      if ((showingImages || showingPdf) && viewMode === 'single' && totalPagesCount > 1) {
         if (e.key === 'ArrowLeft') {
           setCurrentPage((prev) => Math.min(totalPagesCount - 1, prev + 1));
         } else if (e.key === 'ArrowRight') {
@@ -547,7 +627,7 @@ export function ProtectedBookReader({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, showingImages, viewMode, totalPagesCount, openDropdownUnitIdx]);
+  }, [onClose, showingImages, showingPdf, viewMode, totalPagesCount, openDropdownUnitIdx]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -604,7 +684,9 @@ export function ProtectedBookReader({
       ? 'bottom-4 right-4'
       : 'bottom-4 left-4';
 
-  const activeDownloadUrl = activePdfUrl || activePages[0] || book.pdfUrl || (book.pages && book.pages[0]) || '';
+  const diagonalFontSize = Math.max(10, Math.min(36, securityConfig.diagonalFontSize ?? 14));
+  const diagonalTileW = Math.max(460, diagonalFontSize * 34);
+  const diagonalTileH = Math.max(200, diagonalFontSize * 15);
 
   return (
     <div
@@ -665,27 +747,8 @@ export function ProtectedBookReader({
             </div>
           )}
 
-          {/* PDF Engine Switcher (Direct Inline Proxy vs Google Docs Viewer) */}
-          {showingPdf && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setPdfLoadError(false);
-                setPdfEngine((prev) => (prev === 'native' ? 'gview' : 'native'));
-              }}
-              className="h-8 px-2.5 rounded-xl border border-slate-700/80 bg-[#131C2E] hover:bg-slate-800 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
-              title="تبديل عارض PDF إذا لم يظهر الملف على جهازك"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-400" />
-              <span className="hidden sm:inline">
-                {pdfEngine === 'native' ? 'عارض بديل للموبايل' : 'العارض المباشر'}
-              </span>
-            </Button>
-          )}
-
-          {/* Image Reading Controls: Scroll vs Single Page, Zoom, Thumbnails */}
-          {showingImages && (
+          {/* Unified In-App Reading Controls (PDF Canvas + Page Images): Scroll vs Single Page, Zoom, Thumbnails */}
+          {(showingImages || showingPdf) && (
             <>
               {totalPagesCount > 1 && (
                 <div className="flex items-center bg-[#131C2E] border border-slate-700/80 rounded-xl p-0.5 text-[11px] font-bold">
@@ -768,7 +831,7 @@ export function ProtectedBookReader({
                 </button>
               </div>
 
-              {totalPagesCount > 1 && viewMode === 'single' && (
+              {showingImages && totalPagesCount > 1 && viewMode === 'single' && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -786,7 +849,7 @@ export function ProtectedBookReader({
             </>
           )}
 
-          {/* Save to In-App Offline Protected Vault button */}
+          {/* Save to In-App Offline Protected Vault button (Strictly In-App — External Viewers Disabled) */}
           <Button
             size="sm"
             variant="ghost"
@@ -810,18 +873,6 @@ export function ProtectedBookReader({
               {isSavingOffline ? 'جارٍ الحفظ...' : isSavedOffline ? 'محفوظ بدون إنترنت' : 'حفظ بدون إنترنت'}
             </span>
           </Button>
-
-          {/* Download button only if allowed by librarian */}
-          {book.allowDownload && activeDownloadUrl && (
-            <Button
-              size="sm"
-              onClick={() => window.open(activeDownloadUrl, '_blank', 'noopener,noreferrer')}
-              className="h-8 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">تحميل</span>
-            </Button>
-          )}
 
           <Button
             size="sm"
@@ -1114,6 +1165,148 @@ export function ProtectedBookReader({
         </div>
       )}
 
+      {/* In-App PDF & Page Annotation Toolbar (Highlighter, Pencil, Eraser, Undo, Auto-Save) */}
+      {(showingPdf || showingImages) && (
+        <div className="border-b border-slate-800/90 bg-[#0A101E] px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Read / Scroll mode */}
+            <button
+              type="button"
+              onClick={() => setAnnotationTool('none')}
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+                annotationTool === 'none'
+                  ? 'bg-blue-600 border-blue-500 text-white'
+                  : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title="وضع القراءة والتمرير"
+            >
+              <Hand className="w-3.5 h-3.5" />
+              <span>تصفح</span>
+            </button>
+
+            {/* Highlighter */}
+            <button
+              type="button"
+              onClick={() =>
+                setAnnotationTool((prev) => (prev === 'highlighter' ? 'none' : 'highlighter'))
+              }
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+                annotationTool === 'highlighter'
+                  ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                  : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title="قلم التحديد (Highlighter)"
+            >
+              <Highlighter className="w-3.5 h-3.5 text-amber-300" />
+              <span>تحديد</span>
+            </button>
+
+            {/* Pencil */}
+            <button
+              type="button"
+              onClick={() => setAnnotationTool((prev) => (prev === 'pencil' ? 'none' : 'pencil'))}
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+                annotationTool === 'pencil'
+                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                  : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title="قلم رسم وكتابة (Pencil)"
+            >
+              <Pencil className="w-3.5 h-3.5 text-emerald-300" />
+              <span>قلم</span>
+            </button>
+
+            {/* Eraser */}
+            <button
+              type="button"
+              onClick={() => setAnnotationTool((prev) => (prev === 'eraser' ? 'none' : 'eraser'))}
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition-all cursor-pointer ${
+                annotationTool === 'eraser'
+                  ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                  : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title="ممحاة لإزالة التحديد أو الرسم"
+            >
+              <Eraser className="w-3.5 h-3.5 text-rose-300" />
+              <span>ممحاة</span>
+            </button>
+
+            {/* Color picker swatches when Highlighter or Pencil is active */}
+            {annotationTool === 'highlighter' && (
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#131C2E] border border-slate-800">
+                {HIGHLIGHTER_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setHighlighterColor(c.hex)}
+                    title={c.label}
+                    className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                      highlighterColor === c.hex ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {annotationTool === 'pencil' && (
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#131C2E] border border-slate-800">
+                {PENCIL_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setPencilColor(c.hex)}
+                    title={c.label}
+                    className={`w-4 h-4 rounded-full border border-white/25 cursor-pointer transition-transform ${
+                      pencilColor === c.hex ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+                <span className="h-3.5 w-px bg-slate-700 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={() => setPencilThick((prev) => !prev)}
+                  className="text-[10px] font-bold text-slate-300 hover:text-white px-1 cursor-pointer"
+                  title="تبديل سُمك القلم"
+                >
+                  {pencilThick ? 'عريض' : 'رفيع'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {lastSavedAt && (
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400/90 px-2">
+                <Check className="w-3 h-3" />
+                <span>تم حفظ ملاحظاتك تلقائياً</span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleUndoAnnotation}
+              disabled={!canUndo}
+              className="h-7 px-2 rounded-lg bg-[#131C2E] border border-slate-800 text-slate-300 hover:text-white disabled:opacity-30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              title="تراجع عن آخر خطوة"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">تراجع</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleClearCurrentPageAnnotations}
+              disabled={(annotationsByPage[Math.max(0, currentPage)] || []).length === 0}
+              className="h-7 px-2 rounded-lg bg-[#131C2E] border border-slate-800 text-rose-300 hover:bg-rose-500/15 disabled:opacity-30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              title="مسح التحديد والرسوم من الصفحة الحالية"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">مسح الصفحة</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Security Warning Banner */}
       {securityWarning && (
         <div className="bg-amber-500/20 border-b border-amber-500/40 text-amber-200 text-xs px-4 py-2 flex items-center justify-between shrink-0 z-30">
@@ -1136,39 +1329,20 @@ export function ProtectedBookReader({
         {/* Scrollable Content Layer */}
         <div className="absolute inset-0 overflow-auto">
           {showingPdf && activePdfUrl ? (
-            <div className="w-full h-full min-h-full flex flex-col">
-              {pdfLoadError ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                    <FileText className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1 max-w-md">
-                    <h3 className="text-base font-black text-white">تعذر عرض ملف PDF في العارض المباشر</h3>
-                    <p className="text-xs text-slate-400">
-                      يمكنك التبديل إلى العارض السحابي البديل لعرض جميع صفحات الملف داخل التطبيق بنفس طبقة الحماية.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => {
-                      setPdfLoadError(false);
-                      setPdfEngine((prev) => (prev === 'native' ? 'gview' : 'native'));
-                    }}
-                    className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 h-10 cursor-pointer"
-                  >
-                    <RefreshCw className="w-4 h-4 ml-1.5" />
-                    تبديل عارض PDF الآن
-                  </Button>
-                </div>
-              ) : (
-                <iframe
-                  key={`${pdfEngine}-${pdfIframeSrc}`}
-                  src={pdfIframeSrc}
-                  className="w-full h-full border-0 bg-[#0D1321]"
-                  title={book.title}
-                  onError={() => setPdfLoadError(true)}
-                />
-              )}
-            </div>
+            <InAppPdfCanvasViewer
+              pdfUrl={activePdfUrl}
+              bookId={book.id}
+              zoom={zoom}
+              viewMode={viewMode}
+              currentPage={currentPage}
+              onTotalPagesChange={setPdfPageCount}
+              onCurrentPageChange={setCurrentPage}
+              tool={annotationTool}
+              color={activeStrokeColor}
+              strokeWidth={activeStrokeWidth}
+              annotationsByPage={annotationsByPage}
+              onPageStrokesChange={handlePageStrokesChange}
+            />
           ) : showingImages ? (
             <div className="min-h-full w-full flex flex-col items-center py-5 sm:py-8 px-3 sm:px-8">
               {viewMode === 'scroll' ? (
@@ -1177,28 +1351,59 @@ export function ProtectedBookReader({
                   className="flex flex-col items-center gap-5 sm:gap-7 transition-all duration-150"
                   style={{ width: `${Math.min(100, zoom)}%`, maxWidth: `${Math.round(920 * (zoom / 100))}px` }}
                 >
-                  {activePages.map((pgUrl, idx) => (
-                    <div
-                      key={`${pgUrl}-${idx}`}
-                      className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={offlineImageMap[pgUrl] || pgUrl}
-                        alt={`صفحة ${idx + 1}`}
-                        loading={idx < 2 ? 'eager' : 'lazy'}
-                        className="w-full h-auto block select-none pointer-events-none"
-                        onContextMenu={(e) => e.preventDefault()}
-                        draggable={false}
-                      />
-                      {totalPagesCount > 1 && (
-                        <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-sm text-[10px] font-mono text-slate-200 border border-white/10">
-                          {idx + 1} / {totalPagesCount}
-                        </div>
-                      )}
-                      <div className="absolute inset-0 select-none" onContextMenu={(e) => e.preventDefault()} />
-                    </div>
-                  ))}
+                  {activePages.map((pgUrl, idx) => {
+                    const retryCount = imageRetryKeys[pgUrl] || 0;
+                    const resolvedSrc = offlineImageMap[pgUrl] || (retryCount > 0 ? `${pgUrl}${pgUrl.includes('?') ? '&' : '?'}retry=${retryCount}` : pgUrl);
+                    const isFailed = Boolean(failedImages[pgUrl]);
+                    return (
+                      <div
+                        key={`${pgUrl}-${idx}`}
+                        className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl"
+                        onPointerDown={() => setCurrentPage(idx)}
+                      >
+                        {isFailed ? (
+                          <div className="min-h-[260px] flex flex-col items-center justify-center gap-3 p-6 text-center">
+                            <AlertTriangle className="w-8 h-8 text-amber-400" />
+                            <p className="text-xs font-bold text-slate-200">
+                              تعذر تحميل صورة الصفحة {idx + 1} على هذا الجهاز
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => handleRetryBookImage(pgUrl)}
+                              className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                            >
+                              إعادة تحميل الصورة
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolvedSrc}
+                              alt={`صفحة ${idx + 1}`}
+                              loading={idx < 2 ? 'eager' : 'lazy'}
+                              className="w-full h-auto block select-none pointer-events-none"
+                              onContextMenu={(e) => e.preventDefault()}
+                              onError={() => handleBookImageError(pgUrl)}
+                              draggable={false}
+                            />
+                            <PageAnnotationCanvas
+                              tool={annotationTool}
+                              color={activeStrokeColor}
+                              strokeWidth={activeStrokeWidth}
+                              strokes={annotationsByPage[idx] || []}
+                              onChangeStrokes={(next) => handlePageStrokesChange(idx, next)}
+                            />
+                          </>
+                        )}
+                        {totalPagesCount > 1 && (
+                          <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-sm text-[10px] font-mono text-slate-200 border border-white/10 pointer-events-none z-10">
+                            {idx + 1} / {totalPagesCount}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 /* Single-Page Cinema Mode */
@@ -1206,17 +1411,53 @@ export function ProtectedBookReader({
                   className="my-auto flex flex-col items-center transition-all duration-150"
                   style={{ width: `${Math.min(100, zoom)}%`, maxWidth: `${Math.round(920 * (zoom / 100))}px` }}
                 >
-                  <div className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl flex items-center justify-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={offlineImageMap[activePages[currentPage]] || activePages[currentPage]}
-                      alt={`صفحة ${currentPage + 1}`}
-                      className="w-full h-auto max-h-[82vh] object-contain select-none pointer-events-none"
-                      onContextMenu={(e) => e.preventDefault()}
-                      draggable={false}
-                    />
-                    <div className="absolute inset-0 select-none" onContextMenu={(e) => e.preventDefault()} />
-                  </div>
+                  {(() => {
+                    const activeSingleUrl = activePages[safeImageIndex];
+                    if (!activeSingleUrl) return null;
+                    const retryCount = imageRetryKeys[activeSingleUrl] || 0;
+                    const resolvedSingleSrc =
+                      offlineImageMap[activeSingleUrl] ||
+                      (retryCount > 0 ? `${activeSingleUrl}${activeSingleUrl.includes('?') ? '&' : '?'}retry=${retryCount}` : activeSingleUrl);
+                    const isFailed = Boolean(failedImages[activeSingleUrl]);
+                    return (
+                      <div className="w-full relative rounded-2xl overflow-hidden border border-slate-800/80 bg-[#0D1321] shadow-2xl flex items-center justify-center">
+                        {isFailed ? (
+                          <div className="min-h-[300px] flex flex-col items-center justify-center gap-3 p-6 text-center">
+                            <AlertTriangle className="w-8 h-8 text-amber-400" />
+                            <p className="text-xs font-bold text-slate-200">
+                              تعذر تحميل صورة الصفحة {safeImageIndex + 1} على هذا الجهاز
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => handleRetryBookImage(activeSingleUrl)}
+                              className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                            >
+                              إعادة تحميل الصورة
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolvedSingleSrc}
+                              alt={`صفحة ${safeImageIndex + 1}`}
+                              className="w-full h-auto max-h-[82vh] object-contain select-none pointer-events-none"
+                              onContextMenu={(e) => e.preventDefault()}
+                              onError={() => handleBookImageError(activeSingleUrl)}
+                              draggable={false}
+                            />
+                            <PageAnnotationCanvas
+                              tool={annotationTool}
+                              color={activeStrokeColor}
+                              strokeWidth={activeStrokeWidth}
+                              strokes={annotationsByPage[safeImageIndex] || []}
+                              onChangeStrokes={(next) => handlePageStrokesChange(safeImageIndex, next)}
+                            />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -1254,7 +1495,7 @@ export function ProtectedBookReader({
           )}
         </div>
 
-        {/* PROTECTION LAYER 1: Configurable Diagonal Watermark (spacious & non-cluttered) */}
+        {/* PROTECTION LAYER 1: Configurable Diagonal Watermark (Dynamic Size & Opacity) */}
         {securityConfig.showDiagonalWatermark && (
           <div
             className="absolute inset-0 pointer-events-none select-none z-20 overflow-hidden"
@@ -1265,16 +1506,16 @@ export function ProtectedBookReader({
               <defs>
                 <pattern
                   id="library-clean-diagonal-watermark"
-                  width="520"
-                  height="240"
+                  width={diagonalTileW}
+                  height={diagonalTileH}
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(-22)"
                 >
                   <text
                     x="30"
-                    y="80"
+                    y={Math.round(diagonalTileH * 0.35)}
                     fill="#ffffff"
-                    fontSize="14"
+                    fontSize={diagonalFontSize}
                     fontWeight="700"
                     fontFamily="system-ui, -apple-system, monospace"
                     style={{ textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}
@@ -1282,10 +1523,10 @@ export function ProtectedBookReader({
                     {diagonalStampText}
                   </text>
                   <text
-                    x="280"
-                    y="200"
+                    x={Math.round(diagonalTileW * 0.52)}
+                    y={Math.round(diagonalTileH * 0.85)}
                     fill="#93c5fd"
-                    fontSize="13"
+                    fontSize={Math.max(10, diagonalFontSize - 1)}
                     fontWeight="700"
                     fontFamily="system-ui, -apple-system, monospace"
                     style={{ textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}

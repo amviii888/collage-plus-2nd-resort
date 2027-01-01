@@ -83,12 +83,12 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
+    let teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
     const teacherCode = typeof body.teacherCode === 'string' ? body.teacherCode.trim().toUpperCase() : '';
     const teacherEmail = typeof body.teacherEmail === 'string' ? body.teacherEmail.trim().toLowerCase() : '';
 
-    if (!teacherId && !teacherCode) {
-      return NextResponse.json({ ok: false, error: 'teacherId or teacherCode is required.' }, { status: 400 });
+    if (!teacherId && !teacherCode && !teacherEmail) {
+      return NextResponse.json({ ok: false, error: 'teacherId, teacherCode, or teacherEmail is required.' }, { status: 400 });
     }
 
     const adminApp = getFirebaseAdmin();
@@ -98,6 +98,14 @@ export async function POST(req: NextRequest) {
 
     const db = adminApp.db();
     const auth = adminApp.auth();
+
+    // If teacherId was not provided, try to discover it from teacher_codes/{teacherCode}
+    if (!teacherId && teacherCode) {
+      const codeSnap = await db.collection('teacher_codes').doc(teacherCode).get().catch(() => null);
+      if (codeSnap?.exists && typeof codeSnap.data()?.id === 'string') {
+        teacherId = codeSnap.data()!.id.trim();
+      }
+    }
 
     // Protect admin accounts from accidental deletion
     if (teacherId) {
@@ -111,7 +119,8 @@ export async function POST(req: NextRequest) {
     const codesToDelete = new Set<string>();
     if (teacherCode) codesToDelete.add(teacherCode);
 
-    // Discover any code stored on teachers/{teacherId}
+    // Discover any code or email stored on teachers/{teacherId}
+    let discoveredEmail = teacherEmail;
     if (teacherId) {
       const tSnap = await db.collection('teachers').doc(teacherId).get().catch(() => null);
       if (tSnap?.exists) {
@@ -120,6 +129,9 @@ export async function POST(req: NextRequest) {
         const c2 = typeof tData.teacherCode === 'string' ? tData.teacherCode.trim().toUpperCase() : '';
         if (c1) codesToDelete.add(c1);
         if (c2) codesToDelete.add(c2);
+        if (!discoveredEmail && typeof tData.email === 'string') {
+          discoveredEmail = tData.email.trim().toLowerCase();
+        }
       }
 
       // 1. Delete all teacher subcollections (plus dynamic listCollections if supported)
@@ -136,8 +148,9 @@ export async function POST(req: NextRequest) {
         deletedDocs += await deleteCollectionDocs(db, teacherRef.collection(sub));
       }
 
-      // 2. Delete matching documents in root collections where teacherId == id or creatorId == id
-      for (const colName of ROOT_COLLECTIONS_WITH_TEACHER_ID) {
+      // 2. Delete matching documents in root collections where teacherId == id
+      const rootCols = [...ROOT_COLLECTIONS_WITH_TEACHER_ID, 'featuredCourses'];
+      for (const colName of rootCols) {
         try {
           const snap = await db.collection(colName).where('teacherId', '==', teacherId).limit(300).get();
           if (!snap.empty) {
@@ -157,6 +170,7 @@ export async function POST(req: NextRequest) {
         if (!tcSnap.empty) {
           const batch = db.batch();
           tcSnap.docs.forEach((d: any) => {
+            codesToDelete.add(d.id.toUpperCase());
             batch.delete(d.ref);
             deletedDocs++;
           });
@@ -182,27 +196,27 @@ export async function POST(req: NextRequest) {
       deletedDocs++;
     }
 
-    // 6. Delete Firebase Auth account so deleted teacher can never sign back in
+    // 6. Delete Firebase Auth account so deleted teacher can never sign back in and email can be reused cleanly
     let authDeleted = false;
     if (teacherId && !teacherId.startsWith('teacher_')) {
       try {
         await auth.deleteUser(teacherId);
         authDeleted = true;
       } catch {
-        // Fallback by email if UID didn't match
-        if (teacherEmail) {
-          try {
-            const rec = await auth.getUserByEmail(teacherEmail);
-            if (rec?.uid) {
-              const admSnap = await db.collection('admins').doc(rec.uid).get().catch(() => null);
-              if (!admSnap?.exists) {
-                await auth.deleteUser(rec.uid);
-                authDeleted = true;
-              }
-            }
-          } catch {}
-        }
+        // Fallback to email lookup below
       }
+    }
+    if (!authDeleted && discoveredEmail) {
+      try {
+        const rec = await auth.getUserByEmail(discoveredEmail);
+        if (rec?.uid) {
+          const admSnap = await db.collection('admins').doc(rec.uid).get().catch(() => null);
+          if (!admSnap?.exists) {
+            await auth.deleteUser(rec.uid);
+            authDeleted = true;
+          }
+        }
+      } catch {}
     }
 
     return NextResponse.json({

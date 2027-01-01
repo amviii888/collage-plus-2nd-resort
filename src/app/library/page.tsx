@@ -97,6 +97,7 @@ export default function LibraryPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('الكل');
+  const [selectedAuthor, setSelectedAuthor] = useState('الكل');
   const [selectedBookForRequest, setSelectedBookForRequest] = useState<LibraryBook | null>(null);
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [activeReadingBook, setActiveReadingBook] = useState<LibraryBook | null>(null);
@@ -111,9 +112,19 @@ export default function LibraryPage() {
     ? (localStorage.getItem('student_barcode') || localStorage.getItem('studentBarcode') || '')
     : '';
 
-  const studentName = typeof window !== 'undefined'
-    ? (JSON.parse(localStorage.getItem('mol5saty_active_student_profile') || '{}')?.name || user?.displayName || 'Student')
-    : 'Student';
+  const studentName = useMemo(() => {
+    if (typeof window === 'undefined') return 'Student';
+    try {
+      const raw = localStorage.getItem('mol5saty_active_student_profile');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.name && typeof parsed.name === 'string') return parsed.name;
+      }
+    } catch {
+      // Ignore malformed local cache
+    }
+    return user?.displayName || 'Student';
+  }, [user?.displayName]);
 
   // 1. Fetch library books from Firestore
   const booksQuery = useMemoFirebase(() => {
@@ -236,36 +247,56 @@ export default function LibraryPage() {
     return ids;
   }, [studentRequests, activeStudentId]);
 
-  // Available categories
+  // Available categories (Section/Subject)
   const categories = useMemo(() => {
     const list = ['الكل'];
     const books = remoteBooks && remoteBooks.length > 0 ? remoteBooks : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
     books.forEach(b => {
-      if (b.category && !list.includes(b.category)) {
-        list.push(b.category);
+      const cat = (b.category || '').trim();
+      if (cat && !list.includes(cat)) {
+        list.push(cat);
       }
     });
     return list;
   }, [remoteBooks]);
 
-  // Filtered books
+  // Available authors
+  const authors = useMemo(() => {
+    const list = ['الكل'];
+    const books = remoteBooks && remoteBooks.length > 0 ? remoteBooks : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
+    books.forEach(b => {
+      const author = (b.author || '').trim();
+      if (author && !list.includes(author)) {
+        list.push(author);
+      }
+    });
+    return list;
+  }, [remoteBooks]);
+
+  // Filtered books (by search + Section/Category + Author)
   const filteredBooks = useMemo(() => {
     const source = (remoteBooks && remoteBooks.length > 0)
       ? remoteBooks
       : STARTER_BOOKS.map((b, i) => ({ ...b, id: `seed_${i}` }));
 
+    const q = searchQuery.trim().toLowerCase();
     return source.filter(book => {
-      const matchesSearch = 
-        book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        book.author?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        book.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch =
+        !q ||
+        book.title.toLowerCase().includes(q) ||
+        book.author?.toLowerCase().includes(q) ||
+        book.category?.toLowerCase().includes(q) ||
+        book.description?.toLowerCase().includes(q);
 
-      const matchesCategory = 
-        selectedCategory === 'الكل' || book.category === selectedCategory;
+      const matchesCategory =
+        selectedCategory === 'الكل' || (book.category || '').trim() === selectedCategory;
 
-      return matchesSearch && matchesCategory;
+      const matchesAuthor =
+        selectedAuthor === 'الكل' || (book.author || '').trim() === selectedAuthor;
+
+      return matchesSearch && matchesCategory && matchesAuthor;
     });
-  }, [remoteBooks, searchQuery, selectedCategory]);
+  }, [remoteBooks, searchQuery, selectedCategory, selectedAuthor]);
 
   const handleOpenRequest = (book: LibraryBook) => {
     setSelectedBookForRequest(book);
@@ -502,27 +533,68 @@ export default function LibraryPage() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث عن اسم الكتاب، المؤلف، أو المادة..."
+                placeholder="ابحث عن اسم الكتاب، المؤلف، أو القسم..."
                 className="h-11 pr-10 pl-4 bg-white dark:bg-[#090D16] border-slate-300 dark:border-[#1E293B] rounded-2xl text-xs sm:text-sm text-slate-950 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:border-[#3B82F6] shadow-sm"
               />
             </div>
+
+            {/* Author Categorization Selector */}
+            {authors.length > 1 && (
+              <div className="sm:w-56 shrink-0">
+                <select
+                  value={selectedAuthor}
+                  onChange={(e) => setSelectedAuthor(e.target.value)}
+                  aria-label="تصفية حسب المؤلف"
+                  className="h-11 w-full px-3.5 bg-white dark:bg-[#090D16] border border-slate-300 dark:border-[#1E293B] rounded-2xl text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#3B82F6] shadow-sm cursor-pointer"
+                >
+                  <option value="الكل">كل المؤلفين ({authors.length - 1})</option>
+                  {authors.filter((a) => a !== 'الكل').map((author) => (
+                    <option key={author} value={author}>
+                      المؤلف: {author}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pt-4 pb-1 scrollbar-none text-xs">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30 scale-100'
-                    : 'bg-white dark:bg-[#090D16] text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          {/* Section / Subject Categorization Filter Bar */}
+          <div className="pt-4 space-y-2.5 relative z-10">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span>التصنيف حسب القسم / التخصص:</span>
+              </span>
+              {(selectedCategory !== 'الكل' || selectedAuthor !== 'الكل' || searchQuery.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('الكل');
+                    setSelectedAuthor('الكل');
+                    setSearchQuery('');
+                  }}
+                  className="text-[#2563EB] dark:text-[#3B82F6] hover:underline cursor-pointer"
+                >
+                  إعادة ضبط الفلاتر
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-4 py-2 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-[#2563EB] text-white shadow-md shadow-blue-600/30 scale-100'
+                      : 'bg-white dark:bg-[#090D16] text-slate-800 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#131C2E] border border-slate-300 dark:border-[#1E293B]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
         </motion.div>
       </div>

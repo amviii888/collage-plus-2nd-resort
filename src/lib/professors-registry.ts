@@ -278,6 +278,41 @@ export function getAdminCustomTeacherCodes(): Record<string, ProfessorItem> {
 /**
  * Saves/Updates an admin teacher code mapping linking a teacher account to a custom 2-4 letter code and pre-built icon
  */
+export function unmarkDeletedBuiltinProfessor(values: Array<string | undefined | null>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleanValues = values
+      .map((v) => (v || '').trim())
+      .filter(Boolean);
+    if (cleanValues.length === 0) return;
+
+    const cleanUpperSet = new Set(cleanValues.map((v) => v.toUpperCase()));
+    const deleted = getDeletedBuiltinProfessors();
+    const next = deleted.filter((entry) => {
+      const e = (entry || '').trim();
+      return !cleanValues.includes(e) && !cleanUpperSet.has(e.toUpperCase());
+    });
+    if (next.length !== deleted.length) {
+      localStorage.setItem('deleted_builtin_professors', JSON.stringify(next));
+    }
+  } catch {}
+}
+
+function invalidateTeachersCache(teacherId?: string) {
+  if (typeof window === 'undefined') return;
+  import('@/lib/cache')
+    .then(({ AppCache }) => {
+      AppCache.clear('coll_teachers');
+      AppCache.clear('query_teachers');
+      AppCache.clear('coll_teacher_codes');
+      AppCache.clear('coll_public_teachers');
+      if (teacherId) {
+        AppCache.clear(`doc_teachers/${teacherId}`);
+      }
+    })
+    .catch(() => {});
+}
+
 export function saveAdminTeacherCodeMapping(mapping: ProfessorItem) {
   if (typeof window === 'undefined') return;
   try {
@@ -286,6 +321,9 @@ export function saveAdminTeacherCodeMapping(mapping: ProfessorItem) {
     const cleanIcon = normalizeImagePath(mapping.appIconPath);
     const cleanAvatar = normalizeImagePath(mapping.avatarUrl || cleanIcon);
     const cleanHero = normalizeImagePath(mapping.heroImageUrl);
+
+    // Ensure re-added teachers or reused codes are never hidden by stale delete tombstones
+    unmarkDeletedBuiltinProfessor([cleanCode, mapping.id, mapping.name]);
 
     const updated = {
       ...current,
@@ -331,28 +369,38 @@ export async function saveTeacherCodeMappingToCloudAndLocal(
   const cleanCode = mapping.code.trim().toUpperCase();
   const prevCode = (options?.previousCode || '').trim().toUpperCase();
 
-  // If teacher changed their join code, purge old code locally first
-  if (prevCode && prevCode !== cleanCode && typeof window !== 'undefined') {
-    try {
-      const current = getAdminCustomTeacherCodes();
-      delete current[prevCode];
-      localStorage.setItem('admin_custom_teacher_codes', JSON.stringify(current));
-    } catch {}
+  if (!/^[A-Z0-9]{2,4}$/.test(cleanCode)) {
+    throw new Error('الكود يجب أن يتكون من 2 إلى 4 أحرف إنجليزية أو أرقام.');
   }
 
-  const normalizedMapping = {
-    ...mapping,
-    code: cleanCode,
-    appIconPath: cleanIcon,
-    avatarUrl: cleanAvatar,
-    heroImageUrl: cleanHero
-  };
-
-  saveAdminTeacherCodeMapping(normalizedMapping);
+  const resolvedTeacherId = mapping.id || `teacher_${cleanCode.toLowerCase()}`;
 
   if (firestore) {
     try {
-      const { doc, setDoc, deleteDoc, serverTimestamp, collection, getDocs, query, where } = await import('firebase/firestore');
+      const { doc, getDoc, setDoc, deleteDoc, serverTimestamp } = await import('firebase/firestore');
+
+      // 0. Prevent silently hijacking an active code already assigned to a different teacher
+      const codeRef = doc(firestore, 'teacher_codes', cleanCode);
+      const existingCodeSnap = await getDoc(codeRef).catch(() => null);
+      if (existingCodeSnap && existingCodeSnap.exists()) {
+        const existingData = existingCodeSnap.data() || {};
+        const existingOwnerId = typeof existingData.id === 'string' ? existingData.id.trim() : '';
+        if (existingOwnerId && existingOwnerId !== resolvedTeacherId) {
+          // Verify that the existing owner still exists in teachers/ before blocking
+          const ownerDoc = await getDoc(doc(firestore, 'teachers', existingOwnerId)).catch(() => null);
+          if (ownerDoc && ownerDoc.exists()) {
+            const ownerName = ownerDoc.data()?.name || existingData.name || existingOwnerId;
+            throw new Error(`الكود [${cleanCode}] مستخدم بالفعل من قبل أستاذ آخر (${ownerName}). اختر كوداً مختلفاً.`);
+          }
+        }
+      }
+
+      // Clear any previous delete tombstone in Firestore so reused codes/teachers stay active
+      await Promise.allSettled([
+        deleteDoc(doc(firestore, 'system_deleted_teachers', cleanCode)),
+        deleteDoc(doc(firestore, 'system_deleted_teachers', resolvedTeacherId)),
+        ...(mapping.name ? [deleteDoc(doc(firestore, 'system_deleted_teachers', mapping.name.trim().toUpperCase()))] : []),
+      ]);
 
       // Delete old teacher_codes doc when teacher renames their join code
       if (prevCode && prevCode !== cleanCode) {
@@ -361,9 +409,8 @@ export async function saveTeacherCodeMappingToCloudAndLocal(
       }
 
       // 1. Save to central teacher_codes collection
-      const codeRef = doc(firestore, 'teacher_codes', cleanCode);
       await setDoc(codeRef, {
-        id: mapping.id || `teacher_${cleanCode.toLowerCase()}`,
+        id: resolvedTeacherId,
         code: cleanCode,
         name: mapping.name,
         titleAr: mapping.titleAr || '',
@@ -383,8 +430,6 @@ export async function saveTeacherCodeMappingToCloudAndLocal(
         assignedThemeId: mapping.assignedThemeId || 'default',
         updatedAt: serverTimestamp(),
       }, { merge: true });
-
-      const resolvedTeacherId = mapping.id || `teacher_${cleanCode.toLowerCase()}`;
 
       // 2. Sync sanitized zero-PII record to public_teachers (readable publicly on signup)
       await setDoc(doc(firestore, 'public_teachers', resolvedTeacherId), {
@@ -413,7 +458,7 @@ export async function saveTeacherCodeMappingToCloudAndLocal(
       }, { merge: true }).catch(() => {});
 
       // 3. Update direct teacher document if id exists (do not overwrite assistantCode)
-      if (mapping.id) {
+      if (mapping.id && !mapping.id.startsWith('teacher_')) {
         const teacherRef = doc(firestore, 'teachers', mapping.id);
         await setDoc(teacherRef, {
           code: cleanCode,
@@ -430,33 +475,32 @@ export async function saveTeacherCodeMappingToCloudAndLocal(
           updatedAt: serverTimestamp(),
         }, { merge: true });
       }
-
-      // 4. Find and update any matching teacher documents by name to ensure profile sync
-      try {
-        const teachersCol = collection(firestore, 'teachers');
-        const qName = query(teachersCol, where('name', '==', mapping.name));
-        const snap = await getDocs(qName);
-        for (const d of snap.docs) {
-          if (d.id !== mapping.id) {
-            await setDoc(doc(firestore, 'teachers', d.id), {
-              code: cleanCode,
-              teacherCode: cleanCode,
-              profilePictureUrl: cleanAvatar,
-              avatarUrl: cleanAvatar,
-              appIconPath: cleanIcon,
-              heroImageUrl: cleanHero,
-              updatedAt: serverTimestamp(),
-            }, { merge: true });
-          }
-        }
-      } catch (errQ) {
-        console.warn('Syncing extra teachers by name:', errQ);
-      }
     } catch (err) {
       console.error('Failed to sync teacher code mapping to Firestore:', err);
       throw err;
     }
   }
+
+  // If teacher changed their join code, purge old code locally
+  if (prevCode && prevCode !== cleanCode && typeof window !== 'undefined') {
+    try {
+      const current = getAdminCustomTeacherCodes();
+      delete current[prevCode];
+      localStorage.setItem('admin_custom_teacher_codes', JSON.stringify(current));
+    } catch {}
+  }
+
+  const normalizedMapping = {
+    ...mapping,
+    id: resolvedTeacherId,
+    code: cleanCode,
+    appIconPath: cleanIcon,
+    avatarUrl: cleanAvatar,
+    heroImageUrl: cleanHero
+  };
+
+  saveAdminTeacherCodeMapping(normalizedMapping);
+  invalidateTeachersCache(resolvedTeacherId);
 }
 
 /**
@@ -513,7 +557,7 @@ export function deleteAdminTeacherCodeMapping(codeOrIdOrName: string) {
     });
     localStorage.setItem('admin_custom_teacher_codes', JSON.stringify(current));
 
-    // 2. Mark in deleted builtin list if it was a base registered professor or any custom mapped code
+    // 2. Only tombstone exact builtin matches or exact IDs/codes (never broad substring match!)
     const deleted = getDeletedBuiltinProfessors();
     const toAdd = [clean, cleanUpper];
 
@@ -521,9 +565,7 @@ export function deleteAdminTeacherCodeMapping(codeOrIdOrName: string) {
       p.code.toUpperCase() === cleanUpper || 
       (p.id && p.id.toUpperCase() === cleanUpper) ||
       (p.id && p.id === clean) ||
-      p.name === clean ||
-      clean.includes(p.code) ||
-      p.name.includes(clean)
+      p.name === clean
     );
 
     if (matchedProf) {
@@ -586,6 +628,8 @@ export async function deleteProfessorCompletely(teacherIdOrCodeOrName: string, f
       console.warn('Could not delete teacher from Firestore directly:', e);
     }
   }
+
+  invalidateTeachersCache(target);
 
   if (typeof window !== 'undefined') {
     try {
